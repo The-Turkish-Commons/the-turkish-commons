@@ -1,0 +1,78 @@
+# The Turkish Commons
+
+The Turkish Commons (TTC) is an open-source initiative to build a high-quality Turkish text corpus
+**only from public-domain and openly licensed sources**, with reproducible pipelines and full
+provenance for every document.
+
+The goal is to give the community a Turkish corpus that can be used for language model pretraining,
+tokenizer research and NLP research without uncertainty about where the text came from or under
+which terms it can be reused.
+
+> **Status: pre-alpha.** We are building the shared pipeline infrastructure (Phase 0). No dataset
+> has been released yet.
+
+## Principles
+
+- **Allow-list, not block-list.** A document is included only if it has an affirmative legal basis:
+  public domain, an official text covered by Article 31 of the Turkish Copyright Law (FSEK), or an
+  open license (CC0, CC BY, CC BY-SA). Anything else is left out.
+- **No news content**, regardless of license. **No NC or ND licensed content.**
+- **Provenance for every document:** source, URL, snapshot date, license, license evidence and
+  attribution where required.
+- **Personal data is masked** in every subset; some sources are excluded entirely to avoid personal
+  data (for example, Wikipedia biographies of living people).
+- **Subsets by license.** CC BY-SA content is published as its own subset so that its share-alike
+  terms only bind that subset.
+
+See [docs/content-policy.md](docs/content-policy.md) for the full inclusion rules.
+
+## Planned v0.1 sources
+
+| Source | Basis | Subset |
+|---|---|---|
+| Turkish Wikipedia (articles only, excluding living-person biographies) | CC BY-SA 4.0 | `cc_by_sa` |
+| Turkish legislation named in FSEK Art. 31 (kanun, tüzük, yönetmelik, tebliğ, genelge) | Official text | `pd_official` |
+| Turkish Wiktionary (definitions and editor examples; quotations removed) | CC BY-SA | `cc_by_sa` |
+| Turkish Wikibooks | CC BY-SA | `cc_by_sa` |
+| Tatoeba Turkish sentences (per-sentence attribution) | CC BY 2.0 FR | `cc_by` |
+| Turkish Wikisource (original Turkish works by authors who died in 1955 or earlier) | Public domain, served under CC BY-SA | `cc_by_sa` |
+
+## Repository layout
+
+```
+src/ttc/
+├── core/      # framework-independent processing logic (no datatrove imports)
+├── dt/        # thin datatrove adapters around ttc.core
+└── sources/   # one reader per source
+tests/         # unit and architecture tests
+docs/          # content policy, schema, takedown process
+configs/       # pipeline configurations
+```
+
+Data never lives in this repository. On processing hosts it is kept under `data/raw/`,
+`data/interim/` and `data/processed/`, kept strictly separate.
+
+## Development
+
+Requirements: Python 3.11+ and [uv](https://docs.astral.sh/uv/).
+
+```bash
+uv sync                    # create the environment and install dev tools
+uv run ruff check          # lint
+uv run ruff format --check # formatting
+uv run mypy                # type check (strict)
+uv run pytest              # tests
+```
+
+See [CONTRIBUTING.md](CONTRIBUTING.md) for conventions.
+
+## License
+
+- **Code:** [Apache License 2.0](LICENSE). Redistributions must keep the [NOTICE](NOTICE) file.
+- **Datasets:** each subset carries the license of its sources (for example CC BY-SA 4.0 for the
+  `cc_by_sa` subset). Dataset licenses are documented on each dataset card.
+
+## Takedown requests
+
+If you believe content in a TTC dataset should not be there, email **sefa1cem@gmail.com**. Valid
+requests are handled within 30 days. See [docs/takedown.md](docs/takedown.md).

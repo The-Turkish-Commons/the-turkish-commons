@@ -1,0 +1,30 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+
+# Environments
+.venv/
+.env
+
+# Tool caches
+.mypy_cache/
+.pytest_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Data never lives in the repository (see CONTRIBUTING.md)
+data/
+*.parquet
+*.warc.gz
+*.wet.gz
+*.jsonl.gz
+*.xml.bz2
+
+# Editors / OS
+.idea/
+.vscode/
+.DS_Store
