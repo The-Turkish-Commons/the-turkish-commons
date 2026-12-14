@@ -20,9 +20,18 @@ classifiers = [
     "Topic :: Text Processing :: Linguistic",
     "Typing :: Typed",
 ]
-# Runtime dependencies are added with the code that needs them (datatrove,
-# pyarrow and ftfy arrive in PR 2 / PR 3 of Phase 0).
-dependencies = []
+# Runtime dependencies are added with the code that needs them.
+# - datatrove is pinned exactly: it is pre-1.0 and ttc.dt depends on its internals.
+# - orjson and pyarrow are what datatrove's JSONL and Parquet steps need (its
+#   "io" extra would also pull in datasets, warcio and python-magic).
+# - regex is imported by datatrove.pipeline.filters.__init__, so BaseFilter cannot
+#   be imported without it.
+dependencies = [
+    "datatrove==0.11.0",
+    "orjson>=3.10",
+    "pyarrow>=21",
+    "regex>=2024.11.6",
+]
 
 [project.urls]
 Repository = "https://github.com/The-Turkish-Commons/the-turkish-commons"
@@ -31,6 +40,7 @@ Issues = "https://github.com/The-Turkish-Commons/the-turkish-commons/issues"
 [dependency-groups]
 dev = [
     "mypy>=1.13",
+    "packaging>=24.2",
     "pytest>=8.3",
     "ruff>=0.8",
 ]
@@ -64,6 +74,21 @@ select = [
 python_version = "3.11"
 strict = true
 files = ["src", "tests"]
+
+# datatrove ships type hints but no py.typed marker; analyze them anyway so that
+# our subclasses of its steps are type-checked instead of becoming `Any`.
+[[tool.mypy.overrides]]
+module = ["datatrove", "datatrove.*"]
+follow_untyped_imports = true
+
+# Only parts of datatrove's API are annotated; allow calling the rest from adapters.
+[[tool.mypy.overrides]]
+module = ["ttc.dt", "ttc.dt.*"]
+disallow_untyped_calls = false
+
+[[tool.mypy.overrides]]
+module = ["pyarrow", "pyarrow.*"]
+ignore_missing_imports = true
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
