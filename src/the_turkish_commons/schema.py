@@ -15,10 +15,10 @@ from typing import Any
 
 import pyarrow as pa
 
-from ttc.core.decision import is_valid_label
-from ttc.core.ids import document_id
-from ttc.core.language import is_valid_lang_code
-from ttc.core.licenses import RightsBasis, license_rule
+from the_turkish_commons.core.decision import is_valid_label
+from the_turkish_commons.core.ids import document_id
+from the_turkish_commons.core.language import is_valid_lang_code
+from the_turkish_commons.core.licenses import RightsBasis, license_rule
 
 SCHEMA_VERSION = "0.1.0"
 

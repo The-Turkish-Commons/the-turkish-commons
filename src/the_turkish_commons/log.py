@@ -1,6 +1,6 @@
 """Structured logging for TTC entry points.
 
-TTC code logs through the standard ``logging`` module under the ``ttc`` logger.
+TTC code logs through the standard ``logging`` module under the ``the_turkish_commons`` logger.
 ``configure_logging`` makes those records JSON lines. datatrove keeps its own
 per-task logs (loguru) under each stage's logging directory.
 """
@@ -38,10 +38,10 @@ class JsonFormatter(logging.Formatter):
 
 
 def configure_logging(level: int | str = "INFO", stream: IO[str] | None = None) -> None:
-    """Send ``ttc`` log records to ``stream`` (default: stderr) as JSON lines."""
+    """Send ``the_turkish_commons`` log records to ``stream`` (default: stderr) as JSON lines."""
     handler = logging.StreamHandler(stream if stream is not None else sys.stderr)
     handler.setFormatter(JsonFormatter())
-    logger = logging.getLogger("ttc")
+    logger = logging.getLogger("the_turkish_commons")
     logger.handlers[:] = [handler]
     logger.setLevel(level)
     logger.propagate = False

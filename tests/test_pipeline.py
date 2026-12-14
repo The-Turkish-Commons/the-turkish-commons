@@ -23,7 +23,7 @@ from synthetic import (
     toy_spam_rule,
     write_jsonl_gz,
 )
-from ttc.dt.stages import (
+from the_turkish_commons.dt.stages import (
     PROCESS_STAGE,
     SPLIT_STAGE,
     LanguageSettings,
@@ -32,9 +32,9 @@ from ttc.dt.stages import (
     build_split_stage,
     run_stage,
 )
-from ttc.dt.writers import REJECTION_FIELDS
-from ttc.provenance import ManifestMismatchError
-from ttc.schema import ARROW_SCHEMA, SCHEMA_VERSION
+from the_turkish_commons.dt.writers import REJECTION_FIELDS
+from the_turkish_commons.provenance import ManifestMismatchError
+from the_turkish_commons.schema import ARROW_SCHEMA, SCHEMA_VERSION
 
 DOCS = 60
 TASKS = 3

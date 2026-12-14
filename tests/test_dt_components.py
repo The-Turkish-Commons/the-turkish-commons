@@ -6,9 +6,9 @@ import pytest
 from datatrove.data import Document, DocumentsPipeline
 
 from synthetic import make_record, read_jsonl_gz, toy_spam_rule
-from ttc.dt.readers import ShardReader
-from ttc.dt.steps import REJECTION_KEY, SUBSET_KEY, CoreFilter, SchemaValidator
-from ttc.dt.writers import REJECTION_FIELDS, rejection_writer
+from the_turkish_commons.dt.readers import ShardReader
+from the_turkish_commons.dt.steps import REJECTION_KEY, SUBSET_KEY, CoreFilter, SchemaValidator
+from the_turkish_commons.dt.writers import REJECTION_FIELDS, rejection_writer
 
 
 def as_document(record: dict[str, Any]) -> Document:
@@ -111,7 +111,7 @@ class TestShardReader:
 
 
 def test_metadata_cannot_override_rank_in_file_names(tmp_path: Path) -> None:
-    from ttc.dt.writers import shard_writer
+    from the_turkish_commons.dt.writers import shard_writer
 
     record = make_record(1)
     document = as_document(record)
@@ -123,8 +123,8 @@ def test_metadata_cannot_override_rank_in_file_names(tmp_path: Path) -> None:
 
 class TestCoreTransform:
     def test_rewrites_text_and_counts_changes(self) -> None:
-        from ttc.core.pii import mask_pii
-        from ttc.dt.steps import CoreTransform
+        from the_turkish_commons.core.pii import mask_pii
+        from the_turkish_commons.dt.steps import CoreTransform
 
         documents = [
             as_document(make_record(1, email=True)),
@@ -139,8 +139,8 @@ class TestCoreTransform:
         assert "pii_redactions" not in out[0].metadata
 
     def test_step_must_be_label(self) -> None:
-        from ttc.core.normalize import normalize_text
-        from ttc.dt.steps import CoreTransform
+        from the_turkish_commons.core.normalize import normalize_text
+        from the_turkish_commons.dt.steps import CoreTransform
 
         with pytest.raises(ValueError):
             CoreTransform("Normalize Text", normalize_text)
@@ -148,8 +148,8 @@ class TestCoreTransform:
 
 class TestPiiMasker:
     def test_records_redactions(self) -> None:
-        from ttc.core.pii import mask_pii
-        from ttc.dt.steps import PiiMasker
+        from the_turkish_commons.core.pii import mask_pii
+        from the_turkish_commons.dt.steps import PiiMasker
 
         masked, clean = as_document(make_record(1, email=True)), as_document(make_record(2))
         list(PiiMasker("mask_pii", mask_pii).run(pipe([masked, clean])))
@@ -157,8 +157,8 @@ class TestPiiMasker:
         assert clean.metadata["pii_redactions"] == []
 
     def test_merges_with_existing_counts(self) -> None:
-        from ttc.core.pii import mask_pii
-        from ttc.dt.steps import PiiMasker
+        from the_turkish_commons.core.pii import mask_pii
+        from the_turkish_commons.dt.steps import PiiMasker
 
         document = as_document(make_record(1, email=True))
         document.metadata["pii_redactions"] = [{"type": "email", "count": 2}]
@@ -169,7 +169,7 @@ class TestPiiMasker:
 class TestLanguageFilter:
     def test_keeps_expected_language(self) -> None:
         from synthetic import FakeLanguageIdentifier
-        from ttc.dt.steps import LanguageFilter
+        from the_turkish_commons.dt.steps import LanguageFilter
 
         step = LanguageFilter(FakeLanguageIdentifier(), frozenset({"tur_Latn"}), 0.5)
         document = as_document(make_record(1))
@@ -178,7 +178,7 @@ class TestLanguageFilter:
 
     def test_rejects_other_language_and_low_scores(self) -> None:
         from synthetic import FakeLanguageIdentifier
-        from ttc.dt.steps import LanguageFilter
+        from the_turkish_commons.dt.steps import LanguageFilter
 
         english = as_document(make_record(1))
         english.text = "An English sentence."
@@ -191,7 +191,7 @@ class TestLanguageFilter:
 
     def test_settings_are_validated(self) -> None:
         from synthetic import FakeLanguageIdentifier
-        from ttc.dt.steps import LanguageFilter
+        from the_turkish_commons.dt.steps import LanguageFilter
 
         with pytest.raises(ValueError):
             LanguageFilter(FakeLanguageIdentifier(), frozenset({"tr"}), 0.5)

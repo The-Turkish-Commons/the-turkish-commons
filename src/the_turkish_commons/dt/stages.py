@@ -31,13 +31,13 @@ from datatrove.executor.local import LocalPipelineExecutor
 from datatrove.pipeline.base import PipelineStep
 from datatrove.utils.stats import MetricStats, PipelineStats
 
-from ttc.core.decision import TextRule, is_valid_label
-from ttc.core.language import LanguageIdentifier
-from ttc.core.mojibake import fix_mojibake
-from ttc.core.normalize import normalize_text
-from ttc.core.pii import mask_pii
-from ttc.dt.readers import ShardReader
-from ttc.dt.steps import (
+from the_turkish_commons.core.decision import TextRule, is_valid_label
+from the_turkish_commons.core.language import LanguageIdentifier
+from the_turkish_commons.core.mojibake import fix_mojibake
+from the_turkish_commons.core.normalize import normalize_text
+from the_turkish_commons.core.pii import mask_pii
+from the_turkish_commons.dt.readers import ShardReader
+from the_turkish_commons.dt.steps import (
     LANGUAGE_STEP,
     VALIDATE_STEP,
     CoreFilter,
@@ -46,15 +46,20 @@ from ttc.dt.steps import (
     PiiMasker,
     SchemaValidator,
 )
-from ttc.dt.writers import (
+from the_turkish_commons.dt.writers import (
     DEFAULT_PARQUET_FILE_SIZE,
     DEFAULT_SHARD_SIZE,
     processed_writer,
     rejection_writer,
     shard_writer,
 )
-from ttc.provenance import InputFile, RunManifest, ensure_run_manifest, write_json_atomic
-from ttc.schema import SCHEMA_VERSION
+from the_turkish_commons.provenance import (
+    InputFile,
+    RunManifest,
+    ensure_run_manifest,
+    write_json_atomic,
+)
+from the_turkish_commons.schema import SCHEMA_VERSION
 
 logger = logging.getLogger(__name__)
 

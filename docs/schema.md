@@ -3,9 +3,9 @@
 Schema version: **0.1.0** (stored in every Parquet file as the `ttc_schema_version` metadata key).
 Field names may still change until the first dataset release.
 
-The schema is defined in `src/ttc/schema.py` (`ARROW_SCHEMA`) and enforced by the `SchemaValidator`
-step, which runs right before documents are written. Documents that fail validation are rejected,
-not written.
+The schema is defined in `src/the_turkish_commons/schema.py` (`ARROW_SCHEMA`) and enforced by the
+`SchemaValidator` step, which runs right before documents are written. Documents that fail
+validation are rejected, not written.
 
 ## Fields
 
@@ -35,13 +35,13 @@ Optional strings are either a non-empty string or null, never `""`.
 ### Stable IDs
 
 `id` is the hex SHA-256 digest of `source_id`, the character U+001F and `source_doc_id`, encoded as
-UTF-8 (`ttc.core.ids.document_id`). The same source document gets the same ID in every run and
-version, so IDs can be used for deduplication, takedown block lists and release diffs.
+UTF-8 (`the_turkish_commons.core.ids.document_id`). The same source document gets the same ID in
+every run and version, so IDs can be used for deduplication, takedown block lists and release diffs.
 
 ### License allow-list
 
-Defined in `src/ttc/core/licenses.py`. Each license implies a rights basis, a published subset and
-whether attribution is required.
+Defined in `src/the_turkish_commons/core/licenses.py`. Each license implies a rights basis, a
+published subset and whether attribution is required.
 
 | License | Rights basis | Subset | Attribution |
 |---|---|---|---|

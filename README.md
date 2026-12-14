@@ -42,9 +42,9 @@ for how pipelines run and resume.
 ## Repository layout
 
 ```
-src/ttc/
+src/the_turkish_commons/
 ├── core/      # framework-independent processing logic (no datatrove imports)
-├── dt/        # thin datatrove adapters around ttc.core
+├── dt/        # thin datatrove adapters around the_turkish_commons.core
 └── sources/   # one reader per source
 tests/         # unit and architecture tests
 docs/          # content policy, schema, takedown process
