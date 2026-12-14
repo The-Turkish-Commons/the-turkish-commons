@@ -45,7 +45,11 @@ for how pipelines run and resume.
 src/the_turkish_commons/
 ├── core/      # framework-independent processing logic (no datatrove imports)
 ├── dt/        # thin datatrove adapters around the_turkish_commons.core
-└── sources/   # one reader per source
+├── sources/   # one reader per source, listed in sources/registry.py
+├── cli.py     # the `ttc` command
+├── config.py  # TOML run configuration
+├── download.py
+└── runner.py  # inputs -> split -> process for one source
 tests/         # unit and architecture tests
 docs/          # content policy, schema, takedown process
 configs/       # pipeline configurations
@@ -65,6 +69,9 @@ uv run ruff format --check # formatting
 uv run mypy                # type check (strict)
 uv run pytest              # tests
 ```
+
+Run a source with `uv run ttc run path/to/config.toml`; see
+[docs/pipeline.md](docs/pipeline.md#running-a-source-ttc-run) for the configuration format.
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) for conventions.
 

@@ -25,6 +25,8 @@ SUBSET_KEY = "subset"
 
 VALIDATE_STEP = "validate"
 LANGUAGE_STEP = "language"
+READER_STEP = "reader"
+"""Step name for exclusions decided by a source reader (e.g. living persons, disambiguation)."""
 
 
 def mark_rejected(document: Document, step: str, reason: str, detail: str | None) -> None:
@@ -114,6 +116,29 @@ class CoreFilter(BaseFilter):
             raise AssertionError("reject decision without reason")
         mark_rejected(doc, self.step, reason, decision.detail)
         return False, reason
+
+
+class ReaderRejections(BaseFilter):
+    """Drop the documents a source reader marked as rejected, with a rejection record.
+
+    Some exclusions are decided while reading a source (a living person's
+    biography, a disambiguation page, a sentence with a licensing issue). The
+    reader marks such a document with ``mark_rejected(document, READER_STEP,
+    reason, detail)`` and still yields it, so that the decision is recorded like
+    any other step's instead of the document silently disappearing.
+    """
+
+    name = "ttc:reader_rejections"
+
+    def __init__(self, rejections: DiskWriter | None = None) -> None:
+        # datatrove annotates exclusion_writer as DiskWriter but defaults it to None.
+        super().__init__(exclusion_writer=rejections)  # type: ignore[arg-type]
+
+    def filter(self, doc: Document) -> bool | tuple[bool, str]:
+        info = doc.metadata.get(REJECTION_KEY)
+        if not info:
+            return True
+        return False, str(info.get("reason") or "unspecified")
 
 
 class SchemaValidator(BaseFilter):

@@ -1,0 +1,71 @@
+"""Command line interface: ``ttc``.
+
+``ttc run CONFIG [--resume] [--workers N]`` downloads a source's inputs and runs
+its split and process stages (see ``docs/pipeline.md``). ``ttc sources`` lists
+the sources that can be run.
+
+Exit codes: 0 success, 1 run error, 2 invalid configuration or usage.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+from collections.abc import Sequence
+from pathlib import Path
+
+from the_turkish_commons.config import ConfigError, load_config
+from the_turkish_commons.download import DownloadError
+from the_turkish_commons.log import configure_logging
+from the_turkish_commons.provenance import ManifestMismatchError
+from the_turkish_commons.runner import InputError, OutputExistsError, run_source
+from the_turkish_commons.sources.registry import available_sources, get_source
+
+
+def _parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(prog="ttc", description="The Turkish Commons pipelines.")
+    commands = parser.add_subparsers(dest="command", required=True)
+    run = commands.add_parser("run", help="prepare a source's inputs and run its stages")
+    run.add_argument("config", type=Path, help="TOML run configuration")
+    run.add_argument(
+        "--resume", action="store_true", help="continue an interrupted run (same run_id)"
+    )
+    run.add_argument(
+        "--workers", type=int, default=None, help="worker processes (default: the config's)"
+    )
+    commands.add_parser("sources", help="list the sources that can be run")
+    return parser
+
+
+def main(argv: Sequence[str] | None = None) -> int:
+    parser = _parser()
+    args = parser.parse_args(argv)
+    if args.command == "sources":
+        for name in available_sources():
+            print(f"{name}\t{get_source(name).description}")
+        return 0
+    if args.workers is not None and args.workers < 1:
+        parser.error("--workers must be at least 1")
+    configure_logging()
+    try:
+        config = load_config(args.config)
+        result = run_source(config, resume=args.resume, workers=args.workers)
+    except ConfigError as error:
+        print(f"ttc: error: {error}", file=sys.stderr)
+        return 2
+    except (OutputExistsError, InputError, DownloadError, ManifestMismatchError) as error:
+        print(f"ttc: error: {error}", file=sys.stderr)
+        return 1
+    summary = {
+        "raw_files": [str(path) for path in result.raw_files],
+        "interim_dir": str(result.interim_dir),
+        "processed_dir": str(result.processed_dir),
+        "reports": {stage: str(path) for stage, path in result.reports.items()},
+    }
+    print(json.dumps(summary, indent=2))
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
