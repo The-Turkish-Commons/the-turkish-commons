@@ -66,6 +66,19 @@ news reporting).
 PII masking runs on every subset. An open license does not remove obligations under the Turkish
 data protection law (KVKK).
 
+The `mask_pii` step replaces:
+
+- e-mail addresses with `<EMAIL>`,
+- IBANs that pass the mod-97 check with `<IBAN>`,
+- TC identity numbers that pass the checksum with `<TCKN>`,
+- Turkish landline and mobile numbers with `<PHONE>`. Corporate (0850), toll-free (0800) and
+  premium (0900) numbers are not personal data and are kept.
+
+Numbers are only masked when they match these formats and checks, so that law numbers, dates, amounts
+and tax numbers are left alone. Names and postal addresses are not masked by this step; sources where
+they matter are excluded or filtered at source level (for example, Wikipedia biographies of living
+people and the personal-data sections of the Official Gazette).
+
 ## Publication
 
 Datasets are published as separate configurations by rights basis and license (for example

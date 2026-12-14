@@ -17,6 +17,7 @@ import pyarrow as pa
 
 from ttc.core.decision import is_valid_label
 from ttc.core.ids import document_id
+from ttc.core.language import is_valid_lang_code
 from ttc.core.licenses import RightsBasis, license_rule
 
 SCHEMA_VERSION = "0.1.0"
@@ -184,6 +185,8 @@ def validate_document(doc_id: str, text: str, metadata: Mapping[str, Any]) -> li
     check.optional_str("rg_section")
 
     lang = check.optional_str("lang")
+    if lang is not None and not is_valid_lang_code(lang):
+        check.error("lang", "bad_format")
     lang_score = metadata.get("lang_score")
     if lang_score is not None and not (_is_number(lang_score) and 0.0 <= lang_score <= 1.0):
         check.error("lang_score", "bad_value")

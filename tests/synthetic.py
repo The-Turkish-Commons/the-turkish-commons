@@ -5,11 +5,13 @@ from __future__ import annotations
 import gzip
 import json
 from collections.abc import Iterable
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
 from ttc.core.decision import KEEP, Decision, reject
 from ttc.core.ids import document_id
+from ttc.core.language import LanguagePrediction
 from ttc.core.licenses import license_rule
 
 SOURCE_ID = "fixture_src"
@@ -20,9 +22,16 @@ def doc_token(index: int) -> str:
     return f"[doc-{index:05d}]"
 
 
-def make_metadata(source_doc_id: str, *, license_id: str = "CC-BY-SA-4.0") -> dict[str, Any]:
+def make_metadata(
+    source_doc_id: str, *, license_id: str = "CC-BY-SA-4.0", pii_checked: bool = False
+) -> dict[str, Any]:
+    """Metadata as a reader would produce it.
+
+    ``pii_redactions`` is set by the PII step, so it is only included with
+    ``pii_checked=True`` (for tests of steps that come after it).
+    """
     rule = license_rule(license_id)
-    return {
+    metadata: dict[str, Any] = {
         "source_id": SOURCE_ID,
         "source_doc_id": source_doc_id,
         "url": f"https://example.org/{source_doc_id}",
@@ -39,45 +48,108 @@ def make_metadata(source_doc_id: str, *, license_id: str = "CC-BY-SA-4.0") -> di
         "rg_section": None,
         "lang": None,
         "lang_score": None,
-        "pii_redactions": [],
     }
+    if pii_checked:
+        metadata["pii_redactions"] = []
+    return metadata
 
 
-def make_record(
-    index: int, *, license_id: str = "CC-BY-SA-4.0", spam: bool = False
-) -> dict[str, Any]:
-    """A raw JSONL record: ``{"id", "text", "metadata"}``."""
-    source_doc_id = f"doc-{index:05d}"
+def clean_text(index: int, *, email: bool = False, spam: bool = False) -> str:
     text = (
         f"Bu, sentetik bir belgedir {doc_token(index)}. "
         "Ağaç, çiçek ve şehir sözcükleri Türkçe karakter içerir."
     )
+    if email:
+        text += f" İletişim: ornek{index}@example.org"
     if spam:
         text += " SPAM"
+    return text
+
+
+def make_record(
+    index: int,
+    *,
+    license_id: str = "CC-BY-SA-4.0",
+    spam: bool = False,
+    email: bool = False,
+    mojibake: bool = False,
+    messy: bool = False,
+    pii_checked: bool = False,
+) -> dict[str, Any]:
+    """A raw JSONL record: ``{"id", "text", "metadata"}``.
+
+    ``mojibake`` stores the text as UTF-8 misread as Windows-1252; ``messy``
+    adds a byte order mark, no-break spaces, CRLF line breaks and extra blank
+    lines.
+    """
+    text = clean_text(index, email=email, spam=spam)
+    if messy:
+        body = text.replace(". ", ".\N{NO-BREAK SPACE}\r\n\r\n\r\n")
+        text = "\N{ZERO WIDTH NO-BREAK SPACE}  " + body + "  \n"
+    if mojibake:
+        text = text.encode("utf-8").decode("cp1252")
+    source_doc_id = f"doc-{index:05d}"
     return {
         "id": document_id(SOURCE_ID, source_doc_id),
         "text": text,
-        "metadata": make_metadata(source_doc_id, license_id=license_id),
+        "metadata": make_metadata(source_doc_id, license_id=license_id, pii_checked=pii_checked),
     }
 
 
-def mixed_records(count: int) -> list[dict[str, Any]]:
-    """Records with a known mix of outcomes.
+@dataclass(frozen=True)
+class Case:
+    """What synthetic document ``index`` of ``mixed_records`` contains."""
 
-    - every 10th starting at 3 contains "SPAM" (rejected by ``toy_spam_rule``),
-    - every 10th starting at 7 has a non-commercial license (rejected by validation),
-    - the rest are kept: CC0 when the index is divisible by 3, CC BY-SA otherwise.
-    """
-    records = []
-    for index in range(count):
-        if index % 10 == 7:
-            license_id = "CC-BY-NC-4.0"
-        elif index % 3 == 0:
-            license_id = "CC0-1.0"
-        else:
-            license_id = "CC-BY-SA-4.0"
-        records.append(make_record(index, license_id=license_id, spam=index % 10 == 3))
-    return records
+    index: int
+
+    @property
+    def spam(self) -> bool:
+        """Rejected by ``toy_spam_rule``."""
+        return self.index % 10 == 3
+
+    @property
+    def email(self) -> bool:
+        """Masked by the PII step."""
+        return self.index % 11 == 5
+
+    @property
+    def mojibake(self) -> bool:
+        """Repaired by the mojibake step."""
+        return self.index % 13 == 9
+
+    @property
+    def messy(self) -> bool:
+        """Cleaned by the normalization step."""
+        return self.index % 17 == 2
+
+    @property
+    def license_id(self) -> str:
+        if self.index % 10 == 7:
+            return "CC-BY-NC-4.0"  # rejected by validation
+        return "CC0-1.0" if self.index % 3 == 0 else "CC-BY-SA-4.0"
+
+    def record(self) -> dict[str, Any]:
+        return make_record(
+            self.index,
+            license_id=self.license_id,
+            spam=self.spam,
+            email=self.email,
+            mojibake=self.mojibake,
+            messy=self.messy,
+        )
+
+    def expected_text(self) -> str:
+        """The text after the standard transforms."""
+        text = clean_text(self.index, email=self.email, spam=self.spam)
+        if self.email:
+            text = text.replace(f"ornek{self.index}@example.org", "<EMAIL>")
+        if self.messy:
+            text = text.replace(". ", ".\n\n")
+        return text
+
+
+def mixed_records(count: int) -> list[dict[str, Any]]:
+    return [Case(index).record() for index in range(count)]
 
 
 def write_jsonl_gz(path: Path, records: Iterable[dict[str, Any]]) -> Path:
@@ -112,3 +184,14 @@ class CrashingRule:
         if self.token in text and self.flag.exists():
             raise RuntimeError("simulated crash")
         return KEEP
+
+
+@dataclass(frozen=True)
+class FakeLanguageIdentifier:
+    """Calls a text Turkish if it contains "ğ", otherwise English, with a fixed score."""
+
+    score: float = 0.9
+
+    def predict(self, text: str) -> LanguagePrediction:
+        lang = "tur_Latn" if "ğ" in text else "eng_Latn"
+        return LanguagePrediction(lang, self.score)

@@ -25,9 +25,9 @@ not written.
 | `attribution` | string | yes | Required for CC BY and CC BY-SA licenses |
 | `doc_type` | string | yes | Legislation type (kanun, yönetmelik, ...) |
 | `rg_section` | string | yes | Official Gazette section |
-| `lang` | string | yes | Language identification result; null until language identification runs |
+| `lang` | string | yes | ISO 639-3 code plus script, e.g. `tur_Latn`; null if language identification did not run |
 | `lang_score` | float32 | yes | Confidence in [0, 1]; set together with `lang` |
-| `pii_redactions` | list of struct | no | `{type, count}` per masked PII type, set by the PII step; `[]` if nothing was masked |
+| `pii_redactions` | list of struct | no | `{type, count}` per masked PII type (`email`, `iban`, `tckn`, `phone`), set by the `mask_pii` step; `[]` if nothing was masked |
 | `pipeline_version` | string | no | Git commit of the code that wrote the file (`-dirty` if it had uncommitted changes) |
 
 Optional strings are either a non-empty string or null, never `""`.

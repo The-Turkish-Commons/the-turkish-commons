@@ -91,6 +91,7 @@ def _environment() -> dict[str, str]:
         "the-turkish-commons": _package_version("the-turkish-commons"),
         "datatrove": _package_version("datatrove"),
         "pyarrow": _package_version("pyarrow"),
+        "ftfy": _package_version("ftfy"),
     }
 
 

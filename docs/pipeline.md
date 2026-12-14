@@ -10,15 +10,45 @@ Each source run has two stages (`src/ttc/dt/stages.py`):
 1. **split**: a source reader turns raw files into JSONL shards. datatrove assigns whole files to
    tasks, so a single large dump would otherwise be processed by one task. Small shards let the next
    stage run in parallel and resume at a fine granularity.
-2. **process**: shards go through the filters in order, then `SchemaValidator`, then the Parquet
-   writer. Each filter writes its rejections to its own directory.
+2. **process**: shards go through the standard transforms, the source's filters, optional language
+   identification, `SchemaValidator` and the Parquet writer. Each rejecting step writes its
+   rejections to its own directory.
 
 ```
-raw files ─► reader ─► shards/ ─► ShardReader ─► filter … filter ─► SchemaValidator ─► Parquet
-                                                    │                    │
-                                                    ▼                    ▼
-                                        rejections/<step>/   rejections/validate/
+shards/ ─► ShardReader ─► fix_mojibake ─► normalize ─► mask_pii ─► filters … ─► language ─► validate ─► Parquet
+                                                                      │            │           │
+                                                                      ▼            ▼           ▼
+                                                          rejections/<step>/  …/language/  …/validate/
 ```
+
+### Standard transforms
+
+These always run first, in this order, and cannot be turned off: the schema requires NFC text and
+the content policy requires PII masking in every subset.
+
+| Step | What it does (`ttc.core`) |
+|---|---|
+| `fix_mojibake` | Repairs UTF-8 text decoded with the wrong code page (via ftfy's encoding fixer, which changes nothing else), then Turkish Latin-5 text read as Latin-1 (`þ ð ý` → `ş ğ ı`), conservatively |
+| `normalize` | Line breaks to `\n`, removes invisible characters (controls, soft hyphen, zero-width space, bidi controls, BOM), non-standard spaces to U+0020, NFC, trailing spaces, at most one blank line in a row. No lowercasing; indentation and punctuation are kept |
+| `mask_pii` | Replaces e-mail addresses, IBANs (mod-97 checked), TC identity numbers (checksum checked) and Turkish phone numbers with `<EMAIL>`, `<IBAN>`, `<TCKN>`, `<PHONE>`, and records the counts in `pii_redactions` |
+
+### Filters
+
+Source-specific and quality filters are passed to `build_process_stage` as `(step, rule)` pairs. They
+run after the transforms and before language identification, so that cheaper and more specific
+filters give the rejection reason. Available rules:
+
+- `AsciiTurkishRule` (`ttc.core.ascii_turkish`): rejects Turkish written without Turkish letters
+  (`ascii_turkish`). Its thresholds are provisional.
+
+Step names `fix_mojibake`, `normalize`, `mask_pii`, `language` and `validate` are reserved.
+
+### Language identification
+
+With `LanguageSettings` (identifier, accepted languages, minimum score), the `language` step stores
+the prediction in `lang` / `lang_score` and rejects other languages (`wrong_language`) and low scores
+(`low_language_score`). Labels are ISO 639-3 plus script, e.g. `tur_Latn`. The model is chosen in
+Phase 2; until then `lang` and `lang_score` stay null.
 
 ## Run layout
 
@@ -50,6 +80,8 @@ data/processed/<version>/<subset>/   Parquet files
 
 - A filter returns a `Decision`. Rejections are counted as `dropped_<reason>` in the step's stats
   and written as rejection records (see `schema.md`).
+- A transform returns a `Transformed`; each kind of change is counted under its label (e.g.
+  `email`, `nfc`) and `changed` counts modified documents.
 - `SchemaValidator` also counts each failed check as `invalid_<field>_<code>`.
 - `ShardReader` fails the task on a malformed shard line instead of skipping it, because a silently
   skipped line would leave no rejection record.
