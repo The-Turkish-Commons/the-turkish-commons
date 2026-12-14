@@ -13,15 +13,15 @@ Each source run has two stages (`src/the_turkish_commons/dt/stages.py`):
    stage run in parallel and resume at a fine granularity. Exclusions the reader decides itself
    (e.g. living persons, disambiguation pages) are marked with `mark_rejected(document, "reader",
    reason, detail)`; `ReaderRejections` drops them here with records in `rejections/reader/`.
-2. **process**: shards go through the standard transforms, the source's filters, optional language
-   identification, `SchemaValidator` and the Parquet writer. Each rejecting step writes its
-   rejections to its own directory.
+2. **process**: shards go through the standard transforms, foreign-script marking, the source's
+   filters, optional language identification, `SchemaValidator` and the Parquet writer. Each
+   rejecting step writes its rejections to its own directory.
 
 ```
-shards/ ─► ShardReader ─► fix_mojibake ─► normalize ─► mask_pii ─► filters … ─► language ─► validate ─► Parquet
-                                                                      │            │           │
-                                                                      ▼            ▼           ▼
-                                                          rejections/<step>/  …/language/  …/validate/
+shards/ ─► ShardReader ─► fix_mojibake ─► normalize ─► mask_pii ─► script ─► filters … ─► language ─► validate ─► Parquet
+                                                                                │             │           │
+                                                                                ▼             ▼           ▼
+                                                                       rejections/<step>/  …/language/  …/validate/
 ```
 
 ### Standard transforms
@@ -35,6 +35,21 @@ the content policy requires PII masking in every subset.
 | `normalize` | Line breaks to `\n`, removes invisible characters (controls, soft hyphen, zero-width space, bidi controls, BOM), non-standard spaces to U+0020, NFC, trailing spaces, at most one blank line in a row. No lowercasing; indentation and punctuation are kept |
 | `mask_pii` | Replaces e-mail addresses, IBANs (mod-97 checked), TC identity numbers (checksum checked) and Turkish phone numbers with `<EMAIL>`, `<IBAN>`, `<TCKN>`, `<PHONE>`, and records the counts in `pii_redactions` |
 
+### Foreign-script marking
+
+The `script` step (`ScriptMarker`; rules in `the_turkish_commons.core.script`) runs right after the
+transforms on every document. It never changes the text and never drops a document. It counts
+letters by Unicode script (digits, punctuation, symbols and combining marks are not letters; IPA
+marks such as `ˈ` and `ː` are Common script, so they are not counted) and records:
+
+- `non_latin_ratio`: the share of letters that are not Latin script;
+- the `non_latin_paragraph` quality flag, if a paragraph (text between blank lines) has at least
+  `min_paragraph_letters` letters (default 20) and more than `paragraph_threshold` of them
+  (default 0.30) are not Latin.
+
+Short inline spans, such as a name in Cyrillic or a Greek letter in a formula, are left alone. The
+default threshold is provisional and is to be set from a labelled sample before the first release.
+
 ### Filters
 
 Source-specific and quality filters are passed to `build_process_stage` as `(step, rule)` pairs. They
@@ -44,14 +59,22 @@ filters give the rejection reason. Available rules:
 - `AsciiTurkishRule` (`the_turkish_commons.core.ascii_turkish`): rejects Turkish written without
   Turkish letters (`ascii_turkish`). Its thresholds are provisional.
 
-Step names `fix_mojibake`, `normalize`, `mask_pii`, `reader`, `language` and `validate` are reserved.
+A filter step can run in flag mode (`flag_steps` in `build_process_stage`, `SourceSpec.flag_steps`
+for `ttc run`): instead of dropping a document, it adds the reason to `quality_flags`. This is for
+rules whose thresholds still have to be tuned: the flagged documents stay in the output, where they
+can be counted and reviewed.
+
+Step names `fix_mojibake`, `normalize`, `mask_pii`, `script`, `reader`, `language` and `validate`
+are reserved.
 
 ### Language identification
 
 With `LanguageSettings` (identifier, accepted languages, minimum score), the `language` step stores
 the prediction in `lang` / `lang_score` and rejects other languages (`wrong_language`) and low scores
-(`low_language_score`). Labels are ISO 639-3 plus script, e.g. `tur_Latn`. The model is chosen in
-Phase 2; until then `lang` and `lang_score` stay null.
+(`low_language_score`). Labels are ISO 639-3 plus script, e.g. `tur_Latn`. It also stores the
+probability of Turkish in `lid_score`, whatever the predicted language is; if the identifier reports
+only the most likely language, `lid_score` is known only when that language is Turkish. The model is
+chosen in Phase 2; until then `lang`, `lang_score` and `lid_score` stay null.
 
 ## Running a source: `ttc run`
 
@@ -134,7 +157,10 @@ data/processed/<version>/<subset>/   Parquet files
 ## Rejections and stats
 
 - A filter returns a `Decision`. Rejections are counted as `dropped_<reason>` in the step's stats
-  and written as rejection records (see `schema.md`).
+  and written as rejection records (see `schema.md`). In flag mode they are counted as `flagged`
+  and `flagged_<reason>` instead, and nothing is written to `rejections/`.
+- `ScriptMarker` counts documents with any non-Latin letter (`has_non_latin`), flagged documents
+  (`non_latin_paragraph`) and flagged paragraphs (`non_latin_paragraphs`).
 - A transform returns a `Transformed`; each kind of change is counted under its label (e.g.
   `email`, `nfc`) and `changed` counts modified documents.
 - `SchemaValidator` also counts each failed check as `invalid_<field>_<code>`.

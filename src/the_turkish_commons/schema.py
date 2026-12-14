@@ -11,7 +11,7 @@ import unicodedata
 from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import date
-from typing import Any
+from typing import Any, TypeGuard
 
 import pyarrow as pa
 
@@ -20,7 +20,7 @@ from the_turkish_commons.core.ids import document_id
 from the_turkish_commons.core.language import is_valid_lang_code
 from the_turkish_commons.core.licenses import RightsBasis, license_rule
 
-SCHEMA_VERSION = "0.1.0"
+SCHEMA_VERSION = "0.2.0"
 
 PII_REDACTION = pa.struct(
     [
@@ -47,7 +47,10 @@ ARROW_SCHEMA = pa.schema(
         pa.field("rg_section", pa.string()),
         pa.field("lang", pa.string()),
         pa.field("lang_score", pa.float32()),
+        pa.field("lid_score", pa.float32()),
+        pa.field("non_latin_ratio", pa.float32(), nullable=False),
         pa.field("pii_redactions", pa.list_(PII_REDACTION), nullable=False),
+        pa.field("quality_flags", pa.list_(pa.string()), nullable=False),
         pa.field("pipeline_version", pa.string(), nullable=False),
     ],
     metadata={"ttc_schema_version": SCHEMA_VERSION},
@@ -102,7 +105,7 @@ class _Checker:
         return None
 
 
-def _is_number(value: object) -> bool:
+def _is_number(value: object) -> TypeGuard[int | float]:
     return isinstance(value, int | float) and not isinstance(value, bool)
 
 
@@ -129,6 +132,18 @@ def _valid_redactions(value: object) -> bool:
         if not isinstance(count, int) or isinstance(count, bool) or count <= 0:
             return False
     return True
+
+
+def _valid_flags(value: object) -> bool:
+    return (
+        isinstance(value, list)
+        and all(isinstance(flag, str) and is_valid_label(flag) for flag in value)
+        and len(set(value)) == len(value)
+    )
+
+
+def _is_share(value: object) -> bool:
+    return _is_number(value) and 0.0 <= value <= 1.0
 
 
 def validate_document(doc_id: str, text: str, metadata: Mapping[str, Any]) -> list[FieldError]:
@@ -188,15 +203,28 @@ def validate_document(doc_id: str, text: str, metadata: Mapping[str, Any]) -> li
     if lang is not None and not is_valid_lang_code(lang):
         check.error("lang", "bad_format")
     lang_score = metadata.get("lang_score")
-    if lang_score is not None and not (_is_number(lang_score) and 0.0 <= lang_score <= 1.0):
+    if lang_score is not None and not _is_share(lang_score):
         check.error("lang_score", "bad_value")
     if (lang is None) != (lang_score is None):
         check.error("lang", "incomplete")
+    lid_score = metadata.get("lid_score")
+    if lid_score is not None and not _is_share(lid_score):
+        check.error("lid_score", "bad_value")
+
+    if metadata.get("non_latin_ratio") is None:
+        check.error("non_latin_ratio", "missing")
+    elif not _is_share(metadata["non_latin_ratio"]):
+        check.error("non_latin_ratio", "bad_value")
 
     if "pii_redactions" not in metadata:
         check.error("pii_redactions", "missing")
     elif not _valid_redactions(metadata["pii_redactions"]):
         check.error("pii_redactions", "bad_value")
+
+    if "quality_flags" not in metadata:
+        check.error("quality_flags", "missing")
+    elif not _valid_flags(metadata["quality_flags"]):
+        check.error("quality_flags", "bad_value")
 
     check.required_str("pipeline_version")
     return check.errors
@@ -212,8 +240,10 @@ def to_row(doc_id: str, text: str, metadata: Mapping[str, Any]) -> dict[str, Any
     for name in METADATA_FIELDS:
         row[name] = metadata.get(name)
     row["fetch_date"] = _parse_date(row["fetch_date"])
-    if row["lang_score"] is not None:
-        row["lang_score"] = float(row["lang_score"])
+    for name in ("lang_score", "lid_score", "non_latin_ratio"):
+        if row[name] is not None:
+            row[name] = float(row[name])
+    row["quality_flags"] = list(row["quality_flags"])
     row["pii_redactions"] = [
         {"type": item["type"], "count": item["count"]} for item in row["pii_redactions"]
     ]

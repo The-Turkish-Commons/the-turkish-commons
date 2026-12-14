@@ -131,6 +131,9 @@ def test_end_to_end(split_run: RunLayout, tmp_path: Path) -> None:
             expected_pii = [{"type": "email", "count": 1}] if case.email else []
             assert rows[doc_id]["pii_redactions"] == expected_pii
             assert rows[doc_id]["lang"] is None
+            assert rows[doc_id]["lid_score"] is None
+            assert rows[doc_id]["non_latin_ratio"] == 0.0
+            assert rows[doc_id]["quality_flags"] == []
 
     rejections = read_rejections(layout)
     assert all(set(r) == set(REJECTION_FIELDS) for r in rejections)
@@ -161,8 +164,55 @@ def test_end_to_end(split_run: RunLayout, tmp_path: Path) -> None:
         assert layout.report_path(stage_name).exists()
     config = json.loads(layout.manifest_path(PROCESS_STAGE).read_text())["config"]
     assert config["transforms"] == ["fix_mojibake", "normalize", "mask_pii"]
-    assert config["filters"] == [{"step": "toy_spam", "rule": {"type": "synthetic.toy_spam_rule"}}]
+    assert config["filters"] == [
+        {"step": "toy_spam", "rule": {"type": "synthetic.toy_spam_rule"}, "mode": "drop"}
+    ]
+    assert config["script"] == {
+        "type": "the_turkish_commons.core.script.ScriptRule",
+        "params": {"paragraph_threshold": 0.3, "min_paragraph_letters": 20},
+    }
     assert config["language"] is None
+
+
+def test_flag_mode_and_script_marks(tmp_path: Path) -> None:
+    foreign = make_record(DOCS)
+    foreign["text"] = (
+        f"Kuşlar göçer {doc_token(DOCS)}.\n\n"
+        "Перелётные птицы зимуют на юге и возвращаются весной в свои гнёзда."
+    )
+    records = [*mixed_records(DOCS), foreign]
+    layout = split(tmp_path, records)
+    output_dir = tmp_path / "processed" / "v0.0"
+    stage = build_process_stage(
+        layout,
+        output_dir,
+        pipeline_version=VERSION,
+        filters=[("toy_spam", toy_spam_rule)],
+        flag_steps={"toy_spam"},
+        tasks=TASKS,
+    )
+    run_stage(stage, layout, inputs=shard_files(layout))
+
+    kept, spam, _ = expected_outcomes()
+    rows = read_output(output_dir)
+    assert set(rows) == set(kept) | spam | {foreign["id"]}
+    assert all(rows[doc_id]["quality_flags"] == ["toy_spam"] for doc_id in spam)
+    assert rows[foreign["id"]]["quality_flags"] == ["non_latin_paragraph"]
+    assert 0.5 < rows[foreign["id"]]["non_latin_ratio"] < 1.0
+    assert {r["step"] for r in read_rejections(layout)} == {"validate"}
+    config = json.loads(layout.manifest_path(PROCESS_STAGE).read_text())["config"]
+    assert config["filters"][0]["mode"] == "flag"
+
+
+def test_flag_steps_must_be_filters(split_run: RunLayout, tmp_path: Path) -> None:
+    with pytest.raises(ValueError, match="flag_steps"):
+        build_process_stage(
+            split_run,
+            tmp_path / "out",
+            pipeline_version=VERSION,
+            filters=[("toy_spam", toy_spam_rule)],
+            flag_steps={"other"},
+        )
 
 
 def test_language_identification(tmp_path: Path) -> None:
@@ -180,6 +230,7 @@ def test_language_identification(tmp_path: Path) -> None:
     assert english["id"] not in rows
     assert all(row["lang"] == "tur_Latn" for row in rows.values())
     assert all(row["lang_score"] == pytest.approx(0.9) for row in rows.values())
+    assert all(row["lid_score"] == pytest.approx(0.9) for row in rows.values())
     rejected = [r for r in read_rejections(layout) if r["step"] == "language"]
     assert rejected == [
         {
@@ -283,7 +334,7 @@ def test_step_names_must_be_unique(split_run: RunLayout, tmp_path: Path) -> None
             pipeline_version=VERSION,
             filters=[("toy_spam", toy_spam_rule), ("toy_spam", toy_spam_rule)],
         )
-    for reserved in ("validate", "normalize", "mask_pii", "language"):
+    for reserved in ("validate", "normalize", "mask_pii", "language", "script", "reader"):
         with pytest.raises(ValueError, match="unique"):
             build_process_stage(
                 split_run,
