@@ -10,7 +10,9 @@ Each source run has two stages (`src/the_turkish_commons/dt/stages.py`):
 
 1. **split**: a source reader turns raw files into JSONL shards. datatrove assigns whole files to
    tasks, so a single large dump would otherwise be processed by one task. Small shards let the next
-   stage run in parallel and resume at a fine granularity.
+   stage run in parallel and resume at a fine granularity. Exclusions the reader decides itself
+   (e.g. living persons, disambiguation pages) are marked with `mark_rejected(document, "reader",
+   reason, detail)`; `ReaderRejections` drops them here with records in `rejections/reader/`.
 2. **process**: shards go through the standard transforms, the source's filters, optional language
    identification, `SchemaValidator` and the Parquet writer. Each rejecting step writes its
    rejections to its own directory.
@@ -42,7 +44,7 @@ filters give the rejection reason. Available rules:
 - `AsciiTurkishRule` (`the_turkish_commons.core.ascii_turkish`): rejects Turkish written without
   Turkish letters (`ascii_turkish`). Its thresholds are provisional.
 
-Step names `fix_mojibake`, `normalize`, `mask_pii`, `language` and `validate` are reserved.
+Step names `fix_mojibake`, `normalize`, `mask_pii`, `reader`, `language` and `validate` are reserved.
 
 ### Language identification
 
@@ -51,11 +53,63 @@ the prediction in `lang` / `lang_score` and rejects other languages (`wrong_lang
 (`low_language_score`). Labels are ISO 639-3 plus script, e.g. `tur_Latn`. The model is chosen in
 Phase 2; until then `lang` and `lang_score` stay null.
 
+## Running a source: `ttc run`
+
+`ttc run CONFIG.toml` prepares a source's inputs and runs both stages; `ttc sources` lists the
+sources that can be run. Exit codes: 0 success, 1 run error, 2 invalid configuration or usage.
+
+```toml
+source = "jsonl"             # a name listed by `ttc sources`
+snapshot = "2026-12-01"      # the source's own date or version
+run_id = "2026-12-14-a"
+version = "v0.1-dev"         # processed dataset version
+data_dir = "data"            # relative to this file; default "data"
+
+[run]
+tasks = 4                    # fixed for the life of a run
+workers = 2                  # may differ when resuming; `--workers` overrides it
+
+[download]
+min_interval = 1.0           # seconds between requests to the same host
+timeout = 60
+retries = 3
+respect_robots = true
+
+[[inputs]]
+url = "https://example.org/dumps/docs.jsonl.gz"
+sha256 = "<hex digest>"      # or md5; verified before the file is used
+
+[[inputs]]
+path = "local/more.jsonl.gz" # a local file, copied into the raw directory
+filename = "more.jsonl.gz"   # optional; defaults to the URL's or path's last segment
+
+[source_options]
+source_id = "example_docs"
+```
+
+Unknown keys are errors, so a typo cannot silently fall back to a default.
+
+**Inputs.** Each input is stored as `data/raw/<source>/<snapshot>/<filename>`. Downloads
+(`the_turkish_commons.download`) are written to `<filename>.part` and renamed only after the length
+and checksum check out; an interrupted download resumes with an HTTP range request. Requests carry
+the User-Agent `TTC/<version> (+<repository URL>)`, are spaced by `min_interval` per host, are
+retried with exponential backoff on server errors, and honour `robots.txt` (a missing file allows
+everything, an unreachable one disallows everything). Some sites ask for contact details in the
+User-Agent: set the `TTC_CONTACT` environment variable to append them. A raw file that already
+exists is checked against its checksum and never replaced.
+
+**Output guard.** A new run stops before doing anything if `data/interim/<source>/<run_id>/`
+already exists, or if `data/processed/<version>/` already holds output for the same `source_id`.
+`ttc run CONFIG --resume` continues an interrupted run instead; the stage manifests then refuse any
+change of configuration, code or inputs (see below).
+
 ## Run layout
 
 ```
-data/raw/<source>/<snapshot>/        raw downloads, never modified
+data/raw/<source>/<snapshot>/        raw inputs, never modified once complete
 data/interim/<source>/<run_id>/
+├── inputs.txt                       the run's input file names (what the reader reads)
+├── run.json                         source, source_id, snapshot, version, code version
 ├── shards/                          split stage output
 ├── rejections/<step>/               rejection records (no text)
 ├── logs/<stage>/                    datatrove logs, per-task stats, completion markers
@@ -89,6 +143,5 @@ data/processed/<version>/<subset>/   Parquet files
 
 ## Known limitations
 
-- Output file names depend only on subset, source and task rank. Processing the same source twice
-  into the same output directory overwrites files of the same name but can leave extra files from
-  the earlier run. Use a fresh output directory per run until the run command adds a guard.
+- To replace a source's output in a version directory, remove its files first (or use a new
+  version): the output guard refuses to mix two runs of the same `source_id`.

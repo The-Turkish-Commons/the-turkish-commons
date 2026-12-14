@@ -1,0 +1,71 @@
+"""Sources that ``ttc run`` can process.
+
+A source is described by a ``SourceSpec``: how to read its raw files, which
+filters its documents go through and which options its configuration may set.
+Built-in sources are listed in ``BUILTIN_SOURCES`` and imported on first use.
+"""
+
+from __future__ import annotations
+
+import importlib
+from collections.abc import Callable, Mapping, Sequence
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any
+
+from datatrove.pipeline.base import PipelineStep
+
+from the_turkish_commons.core.decision import TextRule
+
+BUILTIN_SOURCES: dict[str, str] = {
+    "jsonl": "the_turkish_commons.sources.jsonl",
+}
+"""Source name -> module defining ``SOURCE``."""
+
+
+@dataclass(frozen=True)
+class SourceInputs:
+    """The raw files of one run, as given to a source's reader."""
+
+    raw_dir: Path
+    files: tuple[str, ...]
+    """File names inside ``raw_dir``, in configuration order."""
+    paths_file: Path
+    """A file listing ``files``, one per line, for datatrove readers' ``paths_file``."""
+
+
+def _no_filters(options: Mapping[str, Any]) -> Sequence[tuple[str, TextRule]]:
+    return ()
+
+
+@dataclass(frozen=True)
+class SourceSpec:
+    name: str
+    description: str
+    source_id: Callable[[Mapping[str, Any]], str]
+    """The ``source_id`` every kept document of a run carries."""
+    build_reader: Callable[[SourceInputs, Mapping[str, Any]], PipelineStep]
+    filters: Callable[[Mapping[str, Any]], Sequence[tuple[str, TextRule]]] = _no_filters
+    required_options: frozenset[str] = frozenset()
+    optional_options: frozenset[str] = frozenset()
+
+    def check_options(self, options: Mapping[str, Any]) -> None:
+        missing = sorted(self.required_options - options.keys())
+        unknown = sorted(options.keys() - self.required_options - self.optional_options)
+        problems = [f"missing {missing}"] * bool(missing) + [f"unknown {unknown}"] * bool(unknown)
+        if problems:
+            raise ValueError(f"source {self.name!r} options: " + "; ".join(problems))
+
+
+def available_sources() -> list[str]:
+    return sorted(BUILTIN_SOURCES)
+
+
+def get_source(name: str) -> SourceSpec:
+    module_name = BUILTIN_SOURCES.get(name)
+    if module_name is None:
+        raise ValueError(f"unknown source {name!r}; available: {available_sources()}")
+    spec = getattr(importlib.import_module(module_name), "SOURCE", None)
+    if not isinstance(spec, SourceSpec) or spec.name != name:
+        raise TypeError(f"{module_name}.SOURCE must be the SourceSpec named {name!r}")
+    return spec
