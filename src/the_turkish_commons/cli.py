@@ -2,7 +2,8 @@
 
 ``ttc run CONFIG [--resume] [--workers N]`` downloads a source's inputs and runs
 its split and process stages (see ``docs/pipeline.md``). ``ttc sources`` lists
-the sources that can be run.
+the sources that can be run. ``ttc wikidata-humans OUTPUT`` saves the Wikidata
+list that the Wikipedia source needs (see ``docs/wikipedia.md``).
 
 Exit codes: 0 success, 1 run error, 2 invalid configuration or usage.
 """
@@ -21,6 +22,7 @@ from the_turkish_commons.log import configure_logging
 from the_turkish_commons.provenance import ManifestMismatchError
 from the_turkish_commons.runner import InputError, OutputExistsError, run_source
 from the_turkish_commons.sources.registry import available_sources, get_source
+from the_turkish_commons.sources.wikipedia import QLEVER_ENDPOINT, fetch_wikidata_humans
 
 
 def _parser() -> argparse.ArgumentParser:
@@ -35,7 +37,25 @@ def _parser() -> argparse.ArgumentParser:
         "--workers", type=int, default=None, help="worker processes (default: the config's)"
     )
     commands.add_parser("sources", help="list the sources that can be run")
+    humans = commands.add_parser(
+        "wikidata-humans",
+        help="save the Wikidata humans without a date of death (Wikipedia source input)",
+    )
+    humans.add_argument("output", type=Path, help="TSV file to write (with OUTPUT.json)")
+    humans.add_argument("--endpoint", default=QLEVER_ENDPOINT, help="QLever Wikidata API")
     return parser
+
+
+def _wikidata_humans(output: Path, endpoint: str) -> int:
+    configure_logging()
+    try:
+        record = fetch_wikidata_humans(output, endpoint=endpoint)
+    except (FileExistsError, ValueError, DownloadError) as error:
+        print(f"ttc: error: {error}", file=sys.stderr)
+        return 1
+    summary = {key: value for key, value in record.items() if key != "query"}
+    print(json.dumps({"output": str(output), **summary}, indent=2))
+    return 0
 
 
 def main(argv: Sequence[str] | None = None) -> int:
@@ -45,6 +65,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         for name in available_sources():
             print(f"{name}\t{get_source(name).description}")
         return 0
+    if args.command == "wikidata-humans":
+        return _wikidata_humans(args.output, args.endpoint)
     if args.workers is not None and args.workers < 1:
         parser.error("--workers must be at least 1")
     configure_logging()

@@ -52,8 +52,8 @@ src/the_turkish_commons/
 ├── download.py
 └── runner.py  # inputs -> split -> process for one source
 tests/         # unit and architecture tests
-docs/          # content policy, schema, takedown process
-configs/       # pipeline configurations
+docs/          # content policy, schema, pipeline, sources, takedown process
+configs/       # run configurations (e.g. wikipedia_tr.toml)
 ```
 
 Data never lives in this repository. On processing hosts it is kept under `data/raw/`,
@@ -73,6 +73,8 @@ uv run pytest              # tests
 
 Run a source with `uv run ttc run path/to/config.toml`; see
 [docs/pipeline.md](docs/pipeline.md#running-a-source-ttc-run) for the configuration format.
+Turkish Wikipedia also needs a Wikidata list first (`uv run ttc wikidata-humans OUTPUT.tsv`); see
+[docs/wikipedia.md](docs/wikipedia.md#running) and `configs/wikipedia_tr.toml`.
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) for conventions.
 
