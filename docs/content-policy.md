@@ -22,6 +22,9 @@ A document is included only if **all three** hold:
 
 If any condition is doubtful, the document is held back.
 
+The license allow-list is implemented in `src/ttc/core/licenses.py` and enforced by the
+`SchemaValidator` step before anything is written (see [schema.md](schema.md)).
+
 ## Content classes
 
 | Class | Definition | Included? |
@@ -43,7 +46,8 @@ If any condition is doubtful, the document is held back.
 - **Wiktionary:** cited quotations are removed; only definitions and editor-written examples remain.
   Example sentences whose origin cannot be determined are also removed.
 - **Wikibooks:** pages with other licenses or quoted third-party content are excluded.
-- **Tatoeba:** CC BY 2.0 FR; the author and sentence ID are kept for every sentence.
+- **Tatoeba:** CC BY 2.0 FR (recorded as `LicenseRef-CC-BY-2.0-FR`, since it is not on the SPDX
+  License List); the author and sentence ID are kept for every sentence.
 - **Wikisource:** original Turkish works only, by authors who died in 1955 or earlier. No
   translations. No transliterations from Ottoman Turkish.
 
