@@ -11,8 +11,8 @@ a page has, among other fields:
 - `category` and `wikibase_item` (the Wikidata item), used for the exclusion rules.
 
 The code is in `the_turkish_commons.core`: `wikitext` (structure), `wiki_extract` (extraction)
-and `wikipedia` (exclusion rules). The reader that runs it on a dump is not part of the pipeline
-yet.
+and `wikipedia` (exclusion rules). The `wikipedia` source (`the_turkish_commons.sources.wikipedia`)
+runs them on a dump with `ttc run`.
 
 ## Extraction ("A+")
 
@@ -84,7 +84,60 @@ Pages are excluded (and recorded as rejections) when they are:
 The Wikidata part needs the humans with a Turkish Wikipedia article and no date of death, with
 their dates of birth: the result of `WIKIDATA_HUMANS_QUERY` in
 `the_turkish_commons.core.wikipedia`, run on a QLever Wikidata endpoint and saved as TSV
-(`?item`, `?birth`).
+(`?item`, `?birth`) by `ttc wikidata-humans` (below).
+
+## Running
+
+1. Save the Wikidata list, as close to the dump date as possible:
+
+   ```
+   ttc wikidata-humans data/wikidata/trwiki-humans-2026-12-15.tsv
+   ```
+
+   This writes the TSV and a record next to it (`.tsv.json`): the endpoint, the query, the time it
+   was run and the SHA-256 of the result. Existing files are never overwritten. An answer that is
+   not the expected TSV (for example QLever's message that a client's query-time budget is used
+   up) is an error and leaves no file. Some sites ask for contact details in the User-Agent: set
+   `TTC_CONTACT` to send them.
+2. Name the dump files and both Wikidata files as inputs of a run configuration, as in
+   `configs/wikipedia_tr.toml`, and set `source_options.wikidata_humans` to the TSV's file name.
+   The dump has no published checksums. After the first download, the SHA-256 values in the
+   run's manifest can be pinned in the configuration.
+3. `ttc run configs/wikipedia_tr.toml`.
+
+The reader checks the TSV against its record and refuses a list made with another query. Then,
+for each page of the dump:
+
+- redirects and pages outside the article namespace are skipped and counted
+  (`skipped_redirect`, `skipped_not_article`); they are not documents;
+- excluded pages become reader rejections (`disambiguation`, `living_person` with its detail),
+  without their text;
+- the others are extracted; a page with no text left is rejected as `empty_text`, and a page the
+  extraction fails on as `extraction_error` (with the error type), so one bad page does not stop
+  a dump file.
+
+Documents get `source_id = "wikipedia_tr"`, the page ID as `source_doc_id`, the article URL,
+`license = "CC-BY-SA-4.0"` with the [dump license page](https://dumps.wikimedia.org/legal.html)
+as evidence, `attribution = "Wikipedia contributors, <url>"`, the dump name as `snapshot` (e.g.
+`trwiki_content-20261213`) and the date the dump file was last written as `fetch_date`. The
+interim shards also keep the revision, the Wikidata item, the left-out sections and the
+extraction counts. The reader's stats in `report.split.json` sum the extraction counts
+(`extraction_*`) and count left-out sections by heading (`dropped_section:<heading>`).
+
+### Smoke test
+
+The pipeline was run end to end (`ttc run`, one worker) on the first 30 MB of the first file of
+the 2026-12-13 dump, cut to whole records, with the Wikidata list saved for the pilot on
+2026-12-14. Of 8,672 article pages:
+
+- 976 were rejected for the "Yaşayan insanlar" category and 100 by the Wikidata rule (78 born in
+  1900 or later, 22 without a date of birth);
+- 193 were disambiguation pages, and 3 had no text left;
+- 7,400 were written to the `cc_by_sa` subset, with no validation rejections. 23 of them have
+  the `non_latin_paragraph` flag.
+
+Both stages took 39 seconds. 95.5% of the wikitext lines were located in the search text.
+3,403 redirects were skipped.
 
 ## Known limitations
 

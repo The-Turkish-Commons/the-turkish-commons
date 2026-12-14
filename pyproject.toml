@@ -91,9 +91,15 @@ files = ["src", "tests"]
 module = ["datatrove", "datatrove.*"]
 follow_untyped_imports = true
 
-# Only parts of datatrove's API are annotated; allow calling the rest from adapters.
+# Only parts of datatrove's API are annotated; allow calling the rest from adapters
+# (dt) and from source readers (sources).
 [[tool.mypy.overrides]]
-module = ["the_turkish_commons.dt", "the_turkish_commons.dt.*"]
+module = [
+    "the_turkish_commons.dt",
+    "the_turkish_commons.dt.*",
+    "the_turkish_commons.sources",
+    "the_turkish_commons.sources.*",
+]
 disallow_untyped_calls = false
 
 [[tool.mypy.overrides]]
