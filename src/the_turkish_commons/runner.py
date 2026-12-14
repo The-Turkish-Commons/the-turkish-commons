@@ -155,12 +155,16 @@ def run_source(
 
     layout = RunLayout(config.interim_dir)
     layout.root.mkdir(parents=True, exist_ok=True)
-    names = tuple(path.name for path in raw_files)
+    side_inputs = spec.side_inputs(config.source_options)
+    names = tuple(path.name for path in raw_files if path.name not in side_inputs)
     paths_file = layout.root / PATHS_FILE
     _write_paths_file(paths_file, names)
-    reader = spec.build_reader(
-        SourceInputs(config.raw_dir, names, paths_file), config.source_options
-    )
+    try:
+        reader = spec.build_reader(
+            SourceInputs(config.raw_dir, names, paths_file), config.source_options
+        )
+    except ValueError as error:
+        raise InputError(f"{config.source}: {error}") from error
 
     pipeline_version = get_pipeline_version()
     worker_count = workers or config.workers
@@ -175,6 +179,7 @@ def run_source(
             "snapshot": config.snapshot,
             "source_id": source_id,
             "files": list(names),
+            "side_inputs": sorted(side_inputs),
             "options": dict(config.source_options),
         },
     )

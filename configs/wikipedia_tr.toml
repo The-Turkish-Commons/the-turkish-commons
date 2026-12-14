@@ -1,0 +1,40 @@
+# Turkish Wikipedia from the CirrusSearch index dump of 2026-12-13 (see docs/wikipedia.md).
+#
+# Before the run, save the Wikidata list of humans without a date of death, as close to the
+# dump date as possible, and name its two files below:
+#
+#   ttc wikidata-humans data/wikidata/trwiki-humans-2026-12-15.tsv
+#
+# The dump has no published checksums. After the first download, copy the SHA-256 values from
+# the run's manifest into sha256 = "..." lines so that later runs verify the same files.
+
+source = "wikipedia"
+snapshot = "20261213"
+run_id = "2026-12-15-a"
+version = "v0.1-dev"
+data_dir = "../data"
+
+[run]
+tasks = 3      # the split stage reads one dump file per task
+workers = 3
+
+[download]
+min_interval = 1.0
+
+[[inputs]]
+url = "https://dumps.wikimedia.org/other/cirrus_search_index/20261213/index_name=trwiki_content/trwiki_content-20261213-00000.json.bz2"
+
+[[inputs]]
+url = "https://dumps.wikimedia.org/other/cirrus_search_index/20261213/index_name=trwiki_content/trwiki_content-20261213-00001.json.bz2"
+
+[[inputs]]
+url = "https://dumps.wikimedia.org/other/cirrus_search_index/20261213/index_name=trwiki_content/trwiki_content-20261213-00002.json.bz2"
+
+[[inputs]]
+path = "../data/wikidata/trwiki-humans-2026-12-15.tsv"
+
+[[inputs]]
+path = "../data/wikidata/trwiki-humans-2026-12-15.tsv.json"
+
+[source_options]
+wikidata_humans = "trwiki-humans-2026-12-15.tsv"
