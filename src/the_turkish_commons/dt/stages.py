@@ -5,7 +5,8 @@ A source run has two stages:
 1. ``split``: a source reader turns raw files into JSONL shards. datatrove
    distributes whole files to tasks, so a single large dump would otherwise be
    one task; small shards let the next stage run in parallel and resume at a
-   fine granularity.
+   fine granularity. Documents the reader marked as rejected are dropped here,
+   with rejection records under the ``reader`` step.
 2. ``process``: shards go through the standard transforms (mojibake repair,
    normalization, PII masking), the source's filters, optional language
    identification and schema validation into Parquet, with rejection records
@@ -39,11 +40,13 @@ from the_turkish_commons.core.pii import mask_pii
 from the_turkish_commons.dt.readers import ShardReader
 from the_turkish_commons.dt.steps import (
     LANGUAGE_STEP,
+    READER_STEP,
     VALIDATE_STEP,
     CoreFilter,
     CoreTransform,
     LanguageFilter,
     PiiMasker,
+    ReaderRejections,
     SchemaValidator,
 )
 from the_turkish_commons.dt.writers import (
@@ -70,7 +73,7 @@ TRANSFORM_STEPS = ("fix_mojibake", "normalize", "mask_pii")
 """Steps every process stage runs first, in this order. They are not optional:
 the schema requires NFC text and the content policy requires PII masking."""
 
-RESERVED_STEPS = frozenset({*TRANSFORM_STEPS, LANGUAGE_STEP, VALIDATE_STEP})
+RESERVED_STEPS = frozenset({*TRANSFORM_STEPS, READER_STEP, LANGUAGE_STEP, VALIDATE_STEP})
 
 
 @dataclass(frozen=True)
@@ -153,13 +156,17 @@ def build_split_stage(
     shard_size: int = DEFAULT_SHARD_SIZE,
     reader_config: dict[str, Any] | None = None,
 ) -> Stage:
-    """Stage 1: ``reader`` -> JSONL shards in ``layout.shards_dir``.
+    """Stage 1: ``reader`` -> reader rejections -> JSONL shards in ``layout.shards_dir``.
 
     ``reader_config`` should describe the reader's settings; it is recorded in
     the manifest so that a resumed run cannot silently use different ones.
     """
     executor = LocalPipelineExecutor(
-        pipeline=[reader, shard_writer(layout.shards_dir, max_file_size=shard_size)],
+        pipeline=[
+            reader,
+            ReaderRejections(rejection_writer(layout.rejections_dir, READER_STEP)),
+            shard_writer(layout.shards_dir, max_file_size=shard_size),
+        ],
         tasks=tasks,
         workers=workers,
         logging_dir=str(layout.logs_dir(SPLIT_STAGE)),

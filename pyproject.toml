@@ -34,6 +34,9 @@ dependencies = [
     "regex>=2024.11.6",
 ]
 
+[project.scripts]
+ttc = "the_turkish_commons.cli:main"
+
 [project.urls]
 Repository = "https://github.com/The-Turkish-Commons/the-turkish-commons"
 Issues = "https://github.com/The-Turkish-Commons/the-turkish-commons/issues"
