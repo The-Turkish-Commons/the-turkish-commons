@@ -17,7 +17,7 @@ import re
 
 import ftfy
 
-from ttc.core.transform import Transformed
+from the_turkish_commons.core.transform import Transformed
 
 _LATIN5_AS_LATIN1 = str.maketrans("ýþðÝÞÐ", "ışğİŞĞ")
 _CONFUSED = re.compile("[ýþðÝÞÐ]")

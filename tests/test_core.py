@@ -3,9 +3,15 @@ import hashlib
 import pytest
 from packaging.licenses import canonicalize_license_expression
 
-from ttc.core.decision import KEEP, Decision, is_valid_label, reject
-from ttc.core.ids import document_id
-from ttc.core.licenses import ALLOWED_LICENSES, CC_BY_2_0_FR, RightsBasis, Subset, license_rule
+from the_turkish_commons.core.decision import KEEP, Decision, is_valid_label, reject
+from the_turkish_commons.core.ids import document_id
+from the_turkish_commons.core.licenses import (
+    ALLOWED_LICENSES,
+    CC_BY_2_0_FR,
+    RightsBasis,
+    Subset,
+    license_rule,
+)
 
 
 class TestDecision:

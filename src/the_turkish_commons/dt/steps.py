@@ -11,11 +11,11 @@ from datatrove.pipeline.filters.base_filter import BaseFilter
 from datatrove.pipeline.writers.disk_base import DiskWriter
 from datatrove.utils.typeshelper import StatHints
 
-from ttc.core.decision import TextRule, is_valid_label
-from ttc.core.language import LanguageIdentifier, is_valid_lang_code
-from ttc.core.licenses import ALLOWED_LICENSES
-from ttc.core.transform import TextTransform
-from ttc.schema import validate_document
+from the_turkish_commons.core.decision import TextRule, is_valid_label
+from the_turkish_commons.core.language import LanguageIdentifier, is_valid_lang_code
+from the_turkish_commons.core.licenses import ALLOWED_LICENSES
+from the_turkish_commons.core.transform import TextTransform
+from the_turkish_commons.schema import validate_document
 
 REJECTION_KEY = "ttc_rejection"
 """Metadata key holding ``{"step", "reason", "detail"}`` for a rejected document."""
@@ -33,7 +33,7 @@ def mark_rejected(document: Document, step: str, reason: str, detail: str | None
 
 
 class CoreTransform(PipelineStep):
-    """Apply a ``ttc.core`` text transform as a datatrove step.
+    """Apply a ``the_turkish_commons.core`` text transform as a datatrove step.
 
     Each kind of change is counted in the step's stats under its label, and
     ``changed`` counts the documents that were modified.
@@ -88,7 +88,7 @@ class PiiMasker(CoreTransform):
 
 
 class CoreFilter(BaseFilter):
-    """Apply a ``ttc.core`` text rule as a datatrove filter.
+    """Apply a ``the_turkish_commons.core`` text rule as a datatrove filter.
 
     Rejected documents get a rejection record in their metadata and, if a
     rejection writer is given, are written to it. datatrove counts them under

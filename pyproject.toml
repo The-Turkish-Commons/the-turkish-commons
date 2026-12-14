@@ -21,7 +21,7 @@ classifiers = [
     "Typing :: Typed",
 ]
 # Runtime dependencies are added with the code that needs them.
-# - datatrove is pinned exactly: it is pre-1.0 and ttc.dt depends on its internals.
+# - datatrove is pinned exactly: it is pre-1.0 and the_turkish_commons.dt depends on its internals.
 # - orjson and pyarrow are what datatrove's JSONL and Parquet steps need (its
 #   "io" extra would also pull in datasets, warcio and python-magic).
 # - regex is imported by datatrove.pipeline.filters.__init__, so BaseFilter cannot
@@ -51,7 +51,7 @@ requires = ["uv_build>=0.11,<0.14"]
 build-backend = "uv_build"
 
 [tool.uv.build-backend]
-module-name = "ttc"
+module-name = "the_turkish_commons"
 
 [tool.ruff]
 line-length = 100
@@ -86,7 +86,7 @@ follow_untyped_imports = true
 
 # Only parts of datatrove's API are annotated; allow calling the rest from adapters.
 [[tool.mypy.overrides]]
-module = ["ttc.dt", "ttc.dt.*"]
+module = ["the_turkish_commons.dt", "the_turkish_commons.dt.*"]
 disallow_untyped_calls = false
 
 [[tool.mypy.overrides]]

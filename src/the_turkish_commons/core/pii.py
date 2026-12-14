@@ -12,7 +12,7 @@ from __future__ import annotations
 import re
 from collections.abc import Callable
 
-from ttc.core.transform import Transformed
+from the_turkish_commons.core.transform import Transformed
 
 EMAIL_TAG = "<EMAIL>"
 IBAN_TAG = "<IBAN>"

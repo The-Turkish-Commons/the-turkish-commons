@@ -10,8 +10,9 @@ Project: The Turkish Commons (TTC), an openly licensed Turkish text corpus and i
   `uv.lock` stays in sync; CI installs with `uv sync --locked`.
 - Run `uv run ruff check`, `uv run ruff format --check`, `uv run mypy` and `uv run pytest` before
   every commit. Do not commit with failing checks.
-- `ttc.core` holds processing logic as plain, typed functions and must not import `datatrove` or
-  `ttc.dt` (`tests/test_architecture.py`). `ttc.dt` holds thin datatrove adapters only.
+- `the_turkish_commons.core` holds processing logic as plain, typed functions and must not import
+  `datatrove` or `the_turkish_commons.dt` (`tests/test_architecture.py`).
+  `the_turkish_commons.dt` holds thin datatrove adapters only.
 - Process data as streams or bounded batches. Pipelines must be resumable.
 - Every kept document carries provenance (source, URL, snapshot, license, license evidence,
   attribution). Every rejected document records the step and reason; rejection records do not

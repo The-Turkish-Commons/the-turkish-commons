@@ -11,9 +11,9 @@ from datatrove.pipeline.writers.disk_base import DiskWriter
 from datatrove.pipeline.writers.jsonl import JsonlWriter
 from datatrove.pipeline.writers.parquet import ParquetWriter
 
-from ttc.core.decision import is_valid_label
-from ttc.dt.steps import REJECTION_KEY
-from ttc.schema import ARROW_SCHEMA, to_row
+from the_turkish_commons.core.decision import is_valid_label
+from the_turkish_commons.dt.steps import REJECTION_KEY
+from the_turkish_commons.schema import ARROW_SCHEMA, to_row
 
 DEFAULT_SHARD_SIZE = 64 * 2**20
 """Approximate uncompressed size of one intermediate JSONL shard."""

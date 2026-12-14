@@ -9,10 +9,10 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from ttc.core.decision import KEEP, Decision, reject
-from ttc.core.ids import document_id
-from ttc.core.language import LanguagePrediction
-from ttc.core.licenses import license_rule
+from the_turkish_commons.core.decision import KEEP, Decision, reject
+from the_turkish_commons.core.ids import document_id
+from the_turkish_commons.core.language import LanguagePrediction
+from the_turkish_commons.core.licenses import license_rule
 
 SOURCE_ID = "fixture_src"
 
