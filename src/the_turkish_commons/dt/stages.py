@@ -8,9 +8,9 @@ A source run has two stages:
    fine granularity. Documents the reader marked as rejected are dropped here,
    with rejection records under the ``reader`` step.
 2. ``process``: shards go through the standard transforms (mojibake repair,
-   normalization, PII masking), the source's filters, optional language
-   identification and schema validation into Parquet, with rejection records
-   per step.
+   normalization, PII masking), foreign-script marking, the source's filters
+   (each dropping or only flagging), optional language identification and
+   schema validation into Parquet, with rejection records per step.
 
 Both stages run under datatrove's ``LocalPipelineExecutor``, which records
 completed tasks and skips them when relaunched. ``run_stage`` adds a manifest
@@ -23,7 +23,7 @@ import dataclasses
 import json
 import logging
 import types
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Collection, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -37,10 +37,14 @@ from the_turkish_commons.core.language import LanguageIdentifier
 from the_turkish_commons.core.mojibake import fix_mojibake
 from the_turkish_commons.core.normalize import normalize_text
 from the_turkish_commons.core.pii import mask_pii
+from the_turkish_commons.core.script import ScriptRule
 from the_turkish_commons.dt.readers import ShardReader
 from the_turkish_commons.dt.steps import (
+    DROP,
+    FLAG,
     LANGUAGE_STEP,
     READER_STEP,
+    SCRIPT_STEP,
     VALIDATE_STEP,
     CoreFilter,
     CoreTransform,
@@ -48,6 +52,7 @@ from the_turkish_commons.dt.steps import (
     PiiMasker,
     ReaderRejections,
     SchemaValidator,
+    ScriptMarker,
 )
 from the_turkish_commons.dt.writers import (
     DEFAULT_PARQUET_FILE_SIZE,
@@ -73,7 +78,9 @@ TRANSFORM_STEPS = ("fix_mojibake", "normalize", "mask_pii")
 """Steps every process stage runs first, in this order. They are not optional:
 the schema requires NFC text and the content policy requires PII masking."""
 
-RESERVED_STEPS = frozenset({*TRANSFORM_STEPS, READER_STEP, LANGUAGE_STEP, VALIDATE_STEP})
+RESERVED_STEPS = frozenset(
+    {*TRANSFORM_STEPS, SCRIPT_STEP, READER_STEP, LANGUAGE_STEP, VALIDATE_STEP}
+)
 
 
 @dataclass(frozen=True)
@@ -186,19 +193,25 @@ def build_process_stage(
     *,
     pipeline_version: str,
     filters: Sequence[tuple[str, TextRule]] = (),
+    flag_steps: Collection[str] = (),
+    script: ScriptRule | None = None,
     language: LanguageSettings | None = None,
     tasks: int = 1,
     workers: int = 1,
     parquet_file_size: int = DEFAULT_PARQUET_FILE_SIZE,
 ) -> Stage:
-    """Stage 2: shards -> transforms -> filters -> language -> validation -> Parquet.
+    """Stage 2: shards -> transforms -> script -> filters -> language -> validation -> Parquet.
 
-    The transforms in ``TRANSFORM_STEPS`` always run first. ``filters`` is a
-    sequence of ``(step, rule)`` pairs applied next, in order; each step writes
-    its rejections to ``layout.rejections_dir / step``. With ``language``, the
-    language is identified after the filters (so that cheaper, more specific
-    filters give the rejection reason first) and stored in ``lang`` and
-    ``lang_score``; without it, those fields stay null.
+    The transforms in ``TRANSFORM_STEPS`` always run first, then the ``script``
+    step records ``non_latin_ratio`` and flags mostly non-Latin paragraphs
+    (``script`` overrides its default rule). ``filters`` is a sequence of
+    ``(step, rule)`` pairs applied next, in order; each step writes its
+    rejections to ``layout.rejections_dir / step``, except the steps named in
+    ``flag_steps``, which only add their reason to ``quality_flags``. With
+    ``language``, the language is identified after the filters (so that
+    cheaper, more specific filters give the rejection reason first) and stored
+    in ``lang``, ``lang_score`` and ``lid_score``; without it, those fields stay
+    null.
 
     ``workers`` only affects speed, so it is not part of the recorded config;
     ``tasks`` determines how shards are assigned and must not change when
@@ -212,15 +225,26 @@ def build_process_stage(
         raise ValueError(
             f"step names must be unique and not one of {sorted(RESERVED_STEPS)}: {steps}"
         )
+    unknown_flag_steps = sorted(set(flag_steps) - set(steps))
+    if unknown_flag_steps:
+        raise ValueError(f"flag_steps must name filter steps, got {unknown_flag_steps}")
+    script_rule = script or ScriptRule()
+    modes = {step: FLAG if step in flag_steps else DROP for step in steps}
 
     pipeline: list[PipelineStep | Callable[..., Any]] = [
         ShardReader(layout.shards_dir),
         CoreTransform("fix_mojibake", fix_mojibake),
         CoreTransform("normalize", normalize_text),
         PiiMasker("mask_pii", mask_pii),
+        ScriptMarker(script_rule),
     ]
     pipeline += [
-        CoreFilter(step, rule, rejections=rejection_writer(layout.rejections_dir, step))
+        CoreFilter(
+            step,
+            rule,
+            rejections=rejection_writer(layout.rejections_dir, step),
+            mode=modes[step],
+        )
         for step, rule in filters
     ]
     if language is not None:
@@ -246,7 +270,10 @@ def build_process_stage(
     )
     config = {
         "transforms": list(TRANSFORM_STEPS),
-        "filters": [{"step": step, "rule": _describe(rule)} for step, rule in filters],
+        "script": _describe(script_rule),
+        "filters": [
+            {"step": step, "rule": _describe(rule), "mode": modes[step]} for step, rule in filters
+        ],
         "language": None
         if language is None
         else {

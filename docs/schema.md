@@ -1,7 +1,9 @@
 # Document schema
 
-Schema version: **0.1.0** (stored in every Parquet file as the `ttc_schema_version` metadata key).
+Schema version: **0.2.0** (stored in every Parquet file as the `ttc_schema_version` metadata key).
 Field names may still change until the first dataset release.
+
+0.2.0 added `lid_score`, `non_latin_ratio` and `quality_flags`.
 
 The schema is defined in `src/the_turkish_commons/schema.py` (`ARROW_SCHEMA`) and enforced by the
 `SchemaValidator` step, which runs right before documents are written. Documents that fail
@@ -27,7 +29,10 @@ validation are rejected, not written.
 | `rg_section` | string | yes | Official Gazette section |
 | `lang` | string | yes | ISO 639-3 code plus script, e.g. `tur_Latn`; null if language identification did not run |
 | `lang_score` | float32 | yes | Confidence in [0, 1]; set together with `lang` |
+| `lid_score` | float32 | yes | Probability of `tur_Latn` in [0, 1], whatever `lang` is; set by the `language` step, null if it did not run or the identifier did not report it |
+| `non_latin_ratio` | float32 | no | Share of letters that are not Latin script, in [0, 1]; set by the `script` step. Digits, punctuation, symbols and combining marks are not letters |
 | `pii_redactions` | list of struct | no | `{type, count}` per masked PII type (`email`, `iban`, `tckn`, `phone`), set by the `mask_pii` step; `[]` if nothing was masked |
+| `quality_flags` | list of string | no | Unique snake_case labels of checks the document was flagged by but kept, e.g. `non_latin_paragraph` or the reason of a filter in flag mode; `[]` if none |
 | `pipeline_version` | string | no | Git commit of the code that wrote the file (`-dirty` if it had uncommitted changes) |
 
 Optional strings are either a non-empty string or null, never `""`.

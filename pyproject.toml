@@ -24,8 +24,8 @@ classifiers = [
 # - datatrove is pinned exactly: it is pre-1.0 and the_turkish_commons.dt depends on its internals.
 # - orjson and pyarrow are what datatrove's JSONL and Parquet steps need (its
 #   "io" extra would also pull in datasets, warcio and python-magic).
-# - regex is imported by datatrove.pipeline.filters.__init__, so BaseFilter cannot
-#   be imported without it.
+# - regex: core.script needs Unicode script classes (\p{Script=...}), which re lacks;
+#   datatrove.pipeline.filters.__init__ also imports it, so BaseFilter needs it too.
 dependencies = [
     "datatrove==0.11.0",
     "ftfy>=6.2",
@@ -47,6 +47,7 @@ dev = [
     "packaging>=24.2",
     "pytest>=8.3",
     "ruff>=0.8",
+    "types-regex>=2026.12.8.20261209",
 ]
 
 [build-system]
