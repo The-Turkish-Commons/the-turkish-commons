@@ -11,8 +11,8 @@ to find and cut the matching parts of the search text.
 
 Sections whose heading is in ``DROPPED_SECTIONS`` (references, notes, external
 links, see also, galleries, ...) are left out together with their subsections;
-galleries and tables are left out wherever they are. Tables are handled
-separately.
+galleries are left out wherever they are. Tables are converted to Markdown where
+they are (``the_turkish_commons.core.wikitable``): the search text has none.
 """
 
 from __future__ import annotations
@@ -26,11 +26,14 @@ import mwparserfromhell
 from mwparserfromhell.nodes import Comment, ExternalLink, Heading, Tag, Template, Text, Wikilink
 from mwparserfromhell.wikicode import Wikicode
 
-TEMPLATE_MARK = ""
+from the_turkish_commons.core.wikitable import table_to_markdown
+
+TEMPLATE_MARK = "\ue000"
 """Token for removed template output (a private-use character)."""
 
-_GALLERY = ""
-_ITEM = ""  # followed by one list markup character: *, #, ; or :
+_GALLERY = "\ue001"
+_ITEM = "\ue002"  # followed by one list markup character: *, #, ; or :
+_TABLE = "\ue003"  # followed by the table's index in the section
 
 _REMOVED_TAGS = frozenset(
     {
@@ -41,7 +44,6 @@ _REMOVED_TAGS = frozenset(
         "categorytree",
         "inputbox",
         "charinsert",
-        "table",
     }
 )
 # Tags whose rendered output is in the search text: they leave a mark like templates.
@@ -160,7 +162,14 @@ class Boundary:
     level: int = 0
 
 
-Element = SectionHeading | Line | Boundary
+@dataclass(frozen=True, slots=True)
+class Table:
+    """A table, already in Markdown (or plain text for a single-cell layout table)."""
+
+    markdown: str
+
+
+Element = SectionHeading | Line | Boundary | Table
 
 
 @dataclass(frozen=True, slots=True)
@@ -208,7 +217,7 @@ def _sections(source_text: str) -> Iterator[tuple[str | None, int, str]]:
 
 def _plain_title(raw_title: str) -> str:
     code = mwparserfromhell.parse(raw_title)
-    _scrub(code)
+    _scrub(code, None)
     plain = str(code.strip_code()).replace(TEMPLATE_MARK, "")
     return _normalize_spaces(_ITEM_MARKUP.sub(" ", plain))
 
@@ -222,17 +231,24 @@ class _Builder:
 
     def add_body(self, raw_body: str) -> None:
         code = mwparserfromhell.parse(raw_body)
-        _scrub(code)
+        tables: list[str] = []
+        _scrub(code, tables)
         for node in [node for node in code.nodes if isinstance(node, Heading)]:
             code.remove(node, recursive=False)
         body = str(code.strip_code(normalize=True, collapse=True, keep_template_params=False))
         for paragraph in body.split("\n\n"):
-            self._add_paragraph(paragraph)
+            self._add_paragraph(paragraph, tables)
 
-    def _add_paragraph(self, paragraph: str) -> None:
+    def _add_paragraph(self, paragraph: str, tables: list[str]) -> None:
         units: list[tuple[str, list[str]]] = []  # (list marker, wrapped lines)
         for raw in paragraph.split("\n"):
             stripped = raw.strip(" \t\xa0")
+            if stripped.startswith(_TABLE) and stripped[1:].isdigit():
+                self._flush(units)
+                markdown = tables[int(stripped[1:])]
+                if markdown.strip():
+                    self.elements.append(Table(markdown))
+                continue
             if stripped == _GALLERY:
                 self._flush(units)
                 self.elements.append(Boundary("gallery", "gallery"))
@@ -275,30 +291,37 @@ def _split_marker(line: str) -> tuple[str, str]:
     return "".join(marker), line[position:].lstrip(" \t\xa0")
 
 
-def _scrub(code: Wikicode) -> None:
-    """Remove what the search text leaves out; mark what it renders differently."""
+def _scrub(code: Wikicode, tables: list[str] | None) -> None:
+    """Remove what the search text leaves out; mark what it renders differently.
+
+    Tables are converted and collected in ``tables`` (removed if it is None); a
+    placeholder paragraph keeps their place.
+    """
     for node in list(code.nodes):
         if isinstance(node, Template):
             code.replace(node, Text(TEMPLATE_MARK), recursive=False)
         elif isinstance(node, Comment):
             code.remove(node, recursive=False)
         elif isinstance(node, Tag):
-            _scrub_tag(code, node)
+            _scrub_tag(code, node, tables)
         elif isinstance(node, Wikilink):
             title = str(node.title)
             if _MEDIA_OR_CATEGORY.match(title) or _INTERLANGUAGE.match(title):
                 code.remove(node, recursive=False)
             elif node.text is not None:
-                _scrub(node.text)
+                _scrub(node.text, tables)
         elif isinstance(node, ExternalLink) and node.title is not None:
-            _scrub(node.title)
+            _scrub(node.title, tables)
 
 
-def _scrub_tag(code: Wikicode, node: Tag) -> None:
+def _scrub_tag(code: Wikicode, node: Tag, tables: list[str] | None) -> None:
     tag = str(node.tag).strip().lower()
     markup = (node.wiki_markup or "").strip()
-    if tag in _REMOVED_TAGS:
+    if tag in _REMOVED_TAGS or (tag == "table" and tables is None):
         code.remove(node, recursive=False)
+    elif tag == "table" and tables is not None:
+        tables.append(table_to_markdown(node))
+        code.replace(node, Text(f"\n\n{_TABLE}{len(tables) - 1}\n\n"), recursive=False)
     elif tag in _MARKED_TAGS:
         code.replace(node, Text(TEMPLATE_MARK), recursive=False)
     elif tag == "gallery":
@@ -308,7 +331,7 @@ def _scrub_tag(code: Wikicode, node: Tag) -> None:
     elif tag in _LIST_TAGS and markup and markup[-1] in _LIST_MARKUP:
         code.replace(node, Text(_ITEM + markup[-1]), recursive=False)
     elif node.contents is not None:
-        _scrub(node.contents)
+        _scrub(node.contents, tables)
 
 
 def _normalize_spaces(text: str) -> str:
