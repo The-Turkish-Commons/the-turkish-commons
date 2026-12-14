@@ -20,6 +20,7 @@ search window is looked up once more with a unique anchor in the rest of A
     or ends with template output there), otherwise dropped;
   - longer: kept as a block of its own (``a_only``), usually template output.
 - A text after the last located line (reference and link lists): cut.
+- Tables come from the wikitext (A has none) and keep their place.
 - A B line that cannot be located keeps its own wikitext rendering
   (``origin="b"``), so that its content is not lost silently, unless every one
   of its words is in the ``a_only`` block kept for the same gap.
@@ -40,6 +41,7 @@ from the_turkish_commons.core.wikitext import (
     Line,
     PageStructure,
     SectionHeading,
+    Table,
     page_structure,
 )
 
@@ -65,7 +67,7 @@ class OutputLine:
 
 @dataclass(frozen=True, slots=True)
 class Block:
-    kind: Literal["heading", "text", "a_only"]
+    kind: Literal["heading", "text", "a_only", "table"]
     lines: tuple[OutputLine, ...]
     level: int = 0
     """Heading level (number of ``=`` signs); 0 for other blocks."""
@@ -87,6 +89,8 @@ class ExtractionStats:
     gap_chars_dropped: int
     cut_chars: int
     """A text cut with left-out sections and galleries, and after the last located line."""
+    tables: int = 0
+    table_chars: int = 0
 
 
 @dataclass(frozen=True, slots=True)
@@ -103,7 +107,7 @@ def extract_article(text: str, source_text: str) -> Extraction:
 
 
 def to_markdown(blocks: Sequence[Block]) -> str:
-    """Render blocks as Markdown: ``##`` headings, ``-`` and ``1.`` list items.
+    """Render blocks as Markdown: ``##`` headings, ``-`` and ``1.`` list items, tables.
 
     Blocks are separated by blank lines. The article title is not added here (it
     is prefixed on export).
@@ -112,6 +116,8 @@ def to_markdown(blocks: Sequence[Block]) -> str:
     for block in blocks:
         if block.kind == "heading":
             parts.append(f"{'#' * max(block.level, 2)} {block.lines[0].text}")
+        elif block.kind == "table":
+            parts.append(block.lines[0].text)
         else:
             parts.append("\n".join(_render_lines(block.lines)))
     return "\n\n".join(part for part in parts if part)
@@ -303,6 +309,10 @@ def align(a_text: str, page: PageStructure) -> Extraction:
         gaps_dropped=counts.gaps_dropped,
         gap_chars_dropped=counts.gap_chars_dropped,
         cut_chars=counts.cut_chars,
+        tables=sum(isinstance(element, Table) for element in elements),
+        table_chars=sum(
+            len(element.markdown) for element in elements if isinstance(element, Table)
+        ),
     )
     return Extraction(tuple(_drop_empty_headings(blocks)), page.dropped_sections, stats)
 
@@ -389,6 +399,9 @@ def _build_blocks(
         if isinstance(element, SectionHeading):
             close()
             blocks.append(Block("heading", (OutputLine(element.title),), element.level))
+        elif isinstance(element, Table):
+            close()
+            blocks.append(Block("table", (OutputLine(element.markdown),)))
         elif isinstance(element, Boundary):
             close()
         elif isinstance(element, Line) and index in spans:

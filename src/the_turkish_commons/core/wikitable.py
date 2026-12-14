@@ -1,0 +1,391 @@
+"""Wikitext tables to Markdown, with the output of common cell templates.
+
+The search text of a CirrusSearch record has no tables, so tables come from the
+wikitext. Cells are rendered from their wikitext: links to their text, tags to
+their contents; references, comments, files and categories are removed.
+Templates are not expanded by MediaWiki here, so ``TEMPLATES`` reproduces the
+visible output of the templates found most often in Turkish Wikipedia table
+cells (dates, ages, sortable names, small/centred text, ...). Other templates
+are removed. Row and column spans are resolved: a cell that spans rows is
+repeated in each of them; one that spans columns leaves the other columns empty.
+"""
+
+from __future__ import annotations
+
+import re
+from collections.abc import Callable
+from dataclasses import dataclass
+from datetime import date
+
+import mwparserfromhell
+from mwparserfromhell.nodes import Comment, ExternalLink, Tag, Template, Text, Wikilink
+from mwparserfromhell.wikicode import Wikicode
+
+MAX_SPAN = 50
+"""Row and column spans are capped, so a broken attribute cannot blow up a table."""
+
+_MEDIA_OR_CATEGORY = re.compile(
+    r"^\s*:?\s*(dosya|file|resim|image|kategori|category|ortam|media)\s*:", re.IGNORECASE
+)
+_REMOVED_TAGS = frozenset({"ref", "references", "templatestyles", "indicator", "gallery"})
+_SPACES = re.compile(r"\s+")
+_ISO_DATE = re.compile(r"^(-?\d{1,4})-(\d{1,2})(?:-(\d{1,2}))?$")
+_MONTHS = (
+    "Ocak",
+    "Şubat",
+    "Mart",
+    "Nisan",
+    "Mayıs",
+    "Haziran",
+    "Temmuz",
+    "Ağustos",
+    "Eylül",
+    "Ekim",
+    "Kasım",
+    "Aralık",
+)
+_ENGLISH_MONTHS = (
+    "january",
+    "february",
+    "march",
+    "april",
+    "may",
+    "june",
+    "july",
+    "august",
+    "september",
+    "october",
+    "november",
+    "december",
+)
+_MONTH_NUMBERS = {
+    **{name.lower(): number for number, name in enumerate(_MONTHS, start=1)},
+    **{name: number for number, name in enumerate(_ENGLISH_MONTHS, start=1)},
+    **{name[:3]: number for number, name in enumerate(_ENGLISH_MONTHS, start=1)},
+}
+
+
+@dataclass(frozen=True, slots=True)
+class Args:
+    """A template's arguments, as raw wikitext."""
+
+    positional: tuple[str, ...]
+    named: dict[str, str]
+
+    def get(self, *keys: int | str, default: str = "") -> str:
+        """The first non-empty argument among ``keys`` (1-based positions or names)."""
+        for key in keys:
+            if isinstance(key, int):
+                value = self.positional[key - 1] if 0 < key <= len(self.positional) else ""
+            else:
+                value = self.named.get(key, "")
+            if value.strip():
+                return value.strip()
+        return default
+
+
+Resolver = Callable[[Args], str]
+"""Returns the template's visible output as wikitext ("" for none)."""
+
+
+def _args(template: Template) -> Args:
+    positional: list[str] = []
+    named: dict[str, str] = {}
+    for param in template.params:
+        name = str(param.name).strip()
+        if param.showkey:
+            named[name] = str(param.value)
+        else:
+            positional.append(str(param.value))
+    return Args(tuple(positional), named)
+
+
+def _month(value: str) -> int | None:
+    value = value.strip()
+    if value.isdigit():
+        number = int(value)
+        return number if 1 <= number <= 12 else None
+    return _MONTH_NUMBERS.get(value.lower().rstrip("."))
+
+
+def _format_date(year: str, month: int | None, day: str) -> str:
+    parts = []
+    if month is not None and day.strip().isdigit():
+        parts.append(str(int(day)))
+    if month is not None:
+        parts.append(_MONTHS[month - 1])
+    parts.append(year.strip())
+    return " ".join(parts)
+
+
+def _sortable_date(args: Args) -> str:
+    """``dts``/``stit``: a date such as "20 Nisan 1889"."""
+    first = args.get(1)
+    if len([value for value in args.positional if value.strip()]) == 1:
+        match = _ISO_DATE.match(first)
+        if match:
+            month = int(match.group(2))
+            return _format_date(
+                match.group(1), month if 1 <= month <= 12 else None, match.group(3) or ""
+            )
+        words = first.replace(",", " ").split()
+        months = [_month(word) for word in words]
+        if any(months) and any(
+            word.lstrip("-").isdigit() and len(word.lstrip("-")) >= 3 for word in words
+        ):
+            month = next(number for number in months if number)
+            year = next(
+                word for word in words if word.lstrip("-").isdigit() and len(word.lstrip("-")) >= 3
+            )
+            day = next((word for word in words if word.isdigit() and len(word) <= 2), "")
+            return _format_date(year, month, day)
+        return first
+    return _format_date(first, _month(args.get(2)), args.get(3))
+
+
+def _age_years_days(args: Args) -> str:
+    """``ayd``: the age between two dates in years and days, e.g. "56 yıl, 10 gün"."""
+    try:
+        numbers = [int(args.get(position)) for position in range(1, 7)]
+        start, end = date(*numbers[:3]), date(*numbers[3:])
+    except (ValueError, TypeError):
+        return ""  # an age "until today" would depend on the processing date
+    years = end.year - start.year - ((end.month, end.day) < (start.month, start.day))
+    if years < 0:
+        return ""
+    try:
+        anniversary = start.replace(year=start.year + years)
+    except ValueError:  # 29 February in a common year
+        anniversary = date(start.year + years, 3, 1)
+    return f"{years} yıl, {(end - anniversary).days} gün"
+
+
+def _first(args: Args) -> str:
+    return args.get(1)
+
+
+def _second_or_first(args: Args) -> str:
+    return args.get(2, 1)
+
+
+def _sort_name(args: Args) -> str:
+    return f"{args.get(1, 'first')} {args.get(2, 'last')}".strip()
+
+
+def _ranking(args: Args) -> str:
+    """``sıralama``: its second argument (often only a medal icon), else the first."""
+    return args.get(2, 1)
+
+
+def _country(args: Args) -> str:
+    return args.get("name", 1)
+
+
+_RANGE_WORDS = frozenset({"-", "\u2013", "to", "ile", "x", "\u00d7", "and", "ve", "or", "veya"})
+
+
+def _convert(args: Args) -> str:
+    """``convert``/``dönüştürme``: the value and unit as written, without the conversion."""
+    value, second = args.get(1), args.get(2)
+    if second in _RANGE_WORDS:
+        return f"{value}\u2013{args.get(3)} {args.get(4)}".strip()
+    return f"{value} {second}".strip()
+
+
+def _fixed(text: str) -> Resolver:
+    return lambda args: text
+
+
+def _nothing(args: Args) -> str:
+    return ""
+
+
+TEMPLATES: dict[str, Resolver] = {
+    # dates and ages
+    "dts": _sortable_date,
+    "stit": _sortable_date,
+    "sıralanabilir tablo için tarih": _sortable_date,
+    "ayd": _age_years_days,
+    "yıl ve gün cinsinden yaşı": _age_years_days,
+    # names and sort keys
+    "ad sırala": _sort_name,
+    "sortname": _sort_name,
+    "sort": _second_or_first,
+    "sırala": _second_or_first,
+    "sıralama": _ranking,
+    "nts": _first,
+    # text wrappers
+    "küçük": _first,
+    "small": _first,
+    "ortala": _first,
+    "center": _first,
+    "nowrap": _first,
+    "kısaltma": _first,
+    "abbr": _first,
+    "dil": _second_or_first,
+    "lang": _second_or_first,
+    "ill": _first,
+    "escyıl": _first,
+    # measurements
+    "convert": _convert,
+    "dönüştürme": _convert,
+    "çevir": _convert,
+    # flags with a country name
+    "bayrak": _country,
+    "bayrakülke": _country,
+    "flag": _country,
+    # fixed text
+    "·": _fixed("·"),
+    "!": _fixed("|"),
+    "n/a": lambda args: args.get(1, default="-"),
+    "kazandı": _fixed("Kazandı"),
+    "won": _fixed("Kazandı"),
+    "adaylık": _fixed("Adaylık"),
+    "nom": _fixed("Adaylık"),
+    # icons and notes without text
+    "bayraksimge": _nothing,
+    "flagicon": _nothing,
+    "efn": _nothing,
+    "not": _nothing,
+}
+"""Template name (lower case, spaces for underscores) -> resolver."""
+
+
+def template_key(name: str) -> str:
+    return _SPACES.sub(" ", name.replace("_", " ")).strip().lower()
+
+
+def render_cell(code: Wikicode) -> str:
+    """Plain text of a table cell's wikitext, on one line."""
+    _render(code)
+    return _SPACES.sub(" ", str(code.strip_code(normalize=True, collapse=True))).strip()
+
+
+def _render(code: Wikicode, depth: int = 0) -> None:
+    for node in list(code.nodes):
+        if isinstance(node, Template):
+            resolver = TEMPLATES.get(template_key(str(node.name)))
+            output = resolver(_args(node)) if resolver is not None and depth < 5 else ""
+            inner = mwparserfromhell.parse(output)
+            _render(inner, depth + 1)
+            code.replace(
+                node, Text(f" {inner.strip_code(normalize=True, collapse=True)} "), recursive=False
+            )
+        elif isinstance(node, Comment):
+            code.remove(node, recursive=False)
+        elif isinstance(node, Tag):
+            tag = str(node.tag).strip().lower()
+            if tag in _REMOVED_TAGS or tag == "table":
+                code.remove(node, recursive=False)
+            elif tag == "br":
+                code.replace(node, Text(" "), recursive=False)
+            elif node.contents is not None:
+                _render(node.contents, depth)
+        elif isinstance(node, Wikilink):
+            if _MEDIA_OR_CATEGORY.match(str(node.title)):
+                code.remove(node, recursive=False)
+            elif node.text is not None:
+                _render(node.text, depth)
+        elif isinstance(node, ExternalLink) and node.title is not None:
+            _render(node.title, depth)
+
+
+@dataclass(frozen=True, slots=True)
+class _Cell:
+    text: str
+    colspan: int
+    rowspan: int
+
+
+def _span(tag: Tag, name: str) -> int:
+    for attribute in tag.attributes:
+        if str(attribute.name).strip().lower() == name:
+            match = re.search(r"\d+", str(attribute.value or ""))
+            return max(1, min(MAX_SPAN, int(match.group()))) if match else 1
+    return 1
+
+
+def _cell(tag: Tag) -> _Cell:
+    text = render_cell(tag.contents) if tag.contents is not None else ""
+    return _Cell(text.replace("|", "\\|"), _span(tag, "colspan"), _span(tag, "rowspan"))
+
+
+def _is_cell(node: object) -> bool:
+    return isinstance(node, Tag) and str(node.tag).lower() in ("td", "th") and not _is_caption(node)
+
+
+def _is_caption(node: object) -> bool:
+    """``|+ caption``: mwparserfromhell reads it as a ``|`` cell whose text starts with "+"."""
+    if not isinstance(node, Tag):
+        return False
+    if str(node.tag).lower() == "caption":
+        return True
+    return node.wiki_markup == "|" and str(node.contents or "").startswith("+")
+
+
+def _caption(node: Tag) -> str:
+    text = str(node.contents or "")
+    return render_cell(mwparserfromhell.parse(text[1:] if text.startswith("+") else text))
+
+
+def table_to_markdown(table: Tag) -> str:
+    """A wikitext table as Markdown (caption first, as a line of its own).
+
+    A table with a single cell is a layout box: its text is returned as is.
+    """
+    caption = ""
+    rows: list[list[_Cell]] = []
+    implicit: list[_Cell] = []  # cells before the first row mark belong to a row too
+    for node in table.contents.nodes if table.contents is not None else ():
+        if not isinstance(node, Tag):
+            continue
+        if _is_caption(node):
+            caption = _caption(node)
+        elif _is_cell(node):
+            implicit.append(_cell(node))
+        elif str(node.tag).lower() == "tr":
+            if implicit:
+                rows.append(implicit)
+                implicit = []
+            cells = []
+            for child in node.contents.nodes if node.contents is not None else ():
+                if _is_caption(child) and isinstance(child, Tag):
+                    caption = _caption(child)
+                elif _is_cell(child) and isinstance(child, Tag):
+                    cells.append(_cell(child))
+            if cells:
+                rows.append(cells)
+    if implicit:
+        rows.append(implicit)
+    grid = _grid(rows)
+    if not grid:
+        return caption
+    width = max(len(row) for row in grid)
+    if len(grid) == 1 and width == 1:
+        return "\n\n".join(part for part in (caption, grid[0][0]) if part)
+    lines = [caption] if caption else []
+    for index, row in enumerate(grid):
+        padded = row + [""] * (width - len(row))
+        lines.append("| " + " | ".join(padded) + " |")
+        if index == 0:
+            lines.append("|" + "---|" * width)
+    return "\n".join(lines)
+
+
+def _grid(rows: list[list[_Cell]]) -> list[list[str]]:
+    placed: dict[tuple[int, int], str] = {}
+    for row_index, cells in enumerate(rows):
+        column = 0
+        for cell in cells:
+            while (row_index, column) in placed:
+                column += 1
+            for down in range(cell.rowspan):
+                for across in range(cell.colspan):
+                    placed[(row_index + down, column + across)] = cell.text if across == 0 else ""
+            column += cell.colspan
+    if not placed:
+        return []
+    height = len(rows)  # spans past the last row are ignored
+    width = 1 + max(column for _, column in placed)
+    grid = [[placed.get((row, column), "") for column in range(width)] for row in range(height)]
+    return [row for row in grid if any(cell for cell in row)]
