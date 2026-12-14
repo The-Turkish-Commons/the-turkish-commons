@@ -25,8 +25,9 @@ which terms it can be reused.
   terms only bind that subset.
 
 See [docs/content-policy.md](docs/content-policy.md) for the full inclusion rules,
-[docs/schema.md](docs/schema.md) for the document schema and [docs/pipeline.md](docs/pipeline.md)
-for how pipelines run and resume.
+[docs/schema.md](docs/schema.md) for the document schema, [docs/pipeline.md](docs/pipeline.md)
+for how pipelines run and resume, and [docs/wikipedia.md](docs/wikipedia.md) for how Wikipedia
+articles are extracted.
 
 ## Planned v0.1 sources
 

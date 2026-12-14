@@ -38,8 +38,15 @@ the `SchemaValidator` step before anything is written (see [schema.md](schema.md
 
 ## Source-specific rules
 
-- **Turkish Wikipedia:** article namespace only. Articles about living people are excluded
-  (Wikidata items that are humans with no date of death).
+- **Turkish Wikipedia:** article namespace only; disambiguation pages are excluded. Articles
+  about living people are excluded:
+  - articles in the category "Yaşayan insanlar", in every case;
+  - articles whose Wikidata item is a human (P31=Q5) with no date of death (P570), unless the
+    person was born before 1900 (P569) or the article is in a death category ("… ölenler").
+    Without a date of birth, and without a death category, the article is excluded.
+
+  Names of living people that occur in other articles are kept. Reference lists, notes, external
+  links, "see also" sections and galleries are removed from the text (see `wikipedia.md`).
 - **Legislation:** only Art. 31 types. Signature blocks are removed. Sections of the Official
   Gazette that carry personal data (appointments, judicial section, announcements, individual
   decisions) are excluded. Downloads respect robots.txt and a conservative request rate.

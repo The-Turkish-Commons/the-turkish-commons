@@ -26,9 +26,12 @@ classifiers = [
 #   "io" extra would also pull in datasets, warcio and python-magic).
 # - regex: core.script needs Unicode script classes (\p{Script=...}), which re lacks;
 #   datatrove.pipeline.filters.__init__ also imports it, so BaseFilter needs it too.
+# - mwparserfromhell parses wikitext (core.wikitext). 0.7.3 is the version the Wikipedia
+#   extraction was measured with, and it ships type hints.
 dependencies = [
     "datatrove==0.11.0",
     "ftfy>=6.2",
+    "mwparserfromhell>=0.7.3",
     "orjson>=3.10",
     "pyarrow>=21",
     "regex>=2024.11.6",
