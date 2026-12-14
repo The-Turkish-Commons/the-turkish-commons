@@ -13,8 +13,11 @@ import pytest
 from datatrove.pipeline.readers.jsonl import JsonlReader
 
 from synthetic import (
+    Case,
     CrashingRule,
+    FakeLanguageIdentifier,
     doc_token,
+    make_record,
     mixed_records,
     read_jsonl_gz,
     toy_spam_rule,
@@ -23,6 +26,7 @@ from synthetic import (
 from ttc.dt.stages import (
     PROCESS_STAGE,
     SPLIT_STAGE,
+    LanguageSettings,
     RunLayout,
     build_process_stage,
     build_split_stage,
@@ -59,39 +63,45 @@ def expected_outcomes() -> tuple[dict[str, str], set[str], set[str]]:
     return kept, spam, invalid
 
 
-@pytest.fixture
-def split_run(tmp_path: Path) -> RunLayout:
-    """Raw input as one file, split into several small shards."""
-    raw = write_jsonl_gz(tmp_path / "raw" / "fixture.jsonl.gz", mixed_records(DOCS))
+def split(tmp_path: Path, records: list[dict[str, Any]]) -> RunLayout:
+    """Write raw input as one file and split it into several small shards."""
+    raw = write_jsonl_gz(tmp_path / "raw" / "fixture.jsonl.gz", records)
     layout = RunLayout(tmp_path / "interim" / "fixture_src" / "run-1")
     reader = JsonlReader(str(raw.parent), add_file_path=False)
     stage = build_split_stage(reader, layout, pipeline_version=VERSION, shard_size=2_000)
     report = run_stage(stage, layout, inputs=[raw])
-    assert metrics(report)["🐿 Jsonl"]["total"] == DOCS
+    assert metrics(report)["🐿 Jsonl"]["total"] == len(records)
     assert len(shard_files(layout)) >= 2 * TASKS
     return layout
+
+
+@pytest.fixture
+def split_run(tmp_path: Path) -> RunLayout:
+    return split(tmp_path, mixed_records(DOCS))
 
 
 def shard_files(layout: RunLayout) -> list[Path]:
     return sorted(layout.shards_dir.glob("*.jsonl.gz"))
 
 
-def read_output(output_dir: Path) -> dict[str, str]:
-    """Processed rows as id -> subset, checking schema and uniqueness on the way."""
-    rows: dict[str, str] = {}
+def read_output(output_dir: Path) -> dict[str, dict[str, Any]]:
+    """Processed rows by id (plus their subset), checking schema and uniqueness on the way."""
+    rows: dict[str, dict[str, Any]] = {}
     for path in sorted(output_dir.rglob("*.parquet")):
         table = pq.read_table(path)
         assert table.schema.remove_metadata().equals(ARROW_SCHEMA.remove_metadata())
         assert table.schema.metadata[b"ttc_schema_version"] == SCHEMA_VERSION.encode()
         subset = path.parent.name
-        for doc_id, license_id in zip(
-            table.column("id").to_pylist(), table.column("license").to_pylist(), strict=True
-        ):
-            assert doc_id not in rows, f"duplicate document {doc_id}"
-            assert (subset == "cc0") == (license_id == "CC0-1.0")
-            rows[doc_id] = subset
-        assert set(table.column("pipeline_version").to_pylist()) == {VERSION}
+        for row in table.to_pylist():
+            assert row["id"] not in rows, f"duplicate document {row['id']}"
+            assert (subset == "cc0") == (row["license"] == "CC0-1.0")
+            assert row["pipeline_version"] == VERSION
+            rows[row["id"]] = row | {"subset": subset}
     return rows
+
+
+def subsets(rows: dict[str, dict[str, Any]]) -> dict[str, str]:
+    return {doc_id: row["subset"] for doc_id, row in rows.items()}
 
 
 def read_rejections(layout: RunLayout) -> list[dict[str, Any]]:
@@ -111,8 +121,16 @@ def test_end_to_end(split_run: RunLayout, tmp_path: Path) -> None:
     report = run_stage(stage, layout, inputs=shard_files(layout))
     kept, spam, invalid = expected_outcomes()
 
-    assert read_output(output_dir) == kept
+    rows = read_output(output_dir)
+    assert subsets(rows) == kept
     assert {p.name for p in output_dir.iterdir()} == {"cc0", "cc_by_sa"}
+    for case in map(Case, range(DOCS)):
+        doc_id = case.record()["id"]
+        if doc_id in rows:
+            assert rows[doc_id]["text"] == case.expected_text()
+            expected_pii = [{"type": "email", "count": 1}] if case.email else []
+            assert rows[doc_id]["pii_redactions"] == expected_pii
+            assert rows[doc_id]["lang"] is None
 
     rejections = read_rejections(layout)
     assert all(set(r) == set(REJECTION_FIELDS) for r in rejections)
@@ -125,7 +143,11 @@ def test_end_to_end(split_run: RunLayout, tmp_path: Path) -> None:
         assert "sentetik" not in gzip.decompress(path.read_bytes()).decode()
 
     steps = metrics(report)
+    cases = [Case(i) for i in range(DOCS)]
     assert steps["ttc:shards"]["documents"] == DOCS
+    assert steps["ttc:fix_mojibake"]["utf8_mojibake"] == sum(c.mojibake for c in cases)
+    assert steps["ttc:normalize"]["changed"] == sum(c.messy for c in cases)
+    assert steps["ttc:mask_pii"]["email"] == sum(c.email for c in cases)
     assert steps["ttc:toy_spam"]["dropped_toy_spam"] == len(spam)
     assert steps["ttc:validate"]["dropped_invalid_record"] == len(invalid)
     assert steps["ttc:validate"]["invalid_license_not_allowed"] == len(invalid)
@@ -137,6 +159,43 @@ def test_end_to_end(split_run: RunLayout, tmp_path: Path) -> None:
         assert manifest["pipeline_version"] == VERSION
         assert all(len(entry["sha256"]) == 64 for entry in manifest["inputs"])
         assert layout.report_path(stage_name).exists()
+    config = json.loads(layout.manifest_path(PROCESS_STAGE).read_text())["config"]
+    assert config["transforms"] == ["fix_mojibake", "normalize", "mask_pii"]
+    assert config["filters"] == [{"step": "toy_spam", "rule": {"type": "synthetic.toy_spam_rule"}}]
+    assert config["language"] is None
+
+
+def test_language_identification(tmp_path: Path) -> None:
+    english = make_record(DOCS)
+    english["text"] = f"This is an English sentence {doc_token(DOCS)} without Turkish letters."
+    layout = split(tmp_path, [*mixed_records(DOCS), english])
+    output_dir = tmp_path / "processed" / "v0.0"
+    language = LanguageSettings(FakeLanguageIdentifier(), frozenset({"tur_Latn"}), min_score=0.5)
+    stage = build_process_stage(
+        layout, output_dir, pipeline_version=VERSION, language=language, tasks=TASKS
+    )
+    run_stage(stage, layout, inputs=shard_files(layout))
+
+    rows = read_output(output_dir)
+    assert english["id"] not in rows
+    assert all(row["lang"] == "tur_Latn" for row in rows.values())
+    assert all(row["lang_score"] == pytest.approx(0.9) for row in rows.values())
+    rejected = [r for r in read_rejections(layout) if r["step"] == "language"]
+    assert rejected == [
+        {
+            "id": english["id"],
+            "source_id": "fixture_src",
+            "step": "language",
+            "reason": "wrong_language",
+            "detail": "eng_Latn:0.900",
+        }
+    ]
+    config = json.loads(layout.manifest_path(PROCESS_STAGE).read_text())["config"]
+    assert config["language"] == {
+        "identifier": {"type": "synthetic.FakeLanguageIdentifier", "params": {"score": 0.9}},
+        "languages": ["tur_Latn"],
+        "min_score": 0.5,
+    }
 
 
 def test_resume_after_crash(split_run: RunLayout, tmp_path: Path) -> None:
@@ -169,7 +228,7 @@ def test_resume_after_crash(split_run: RunLayout, tmp_path: Path) -> None:
     report = run_stage(build(), layout, inputs=shards)
 
     kept, spam, invalid = expected_outcomes()
-    assert read_output(output_dir) == kept
+    assert subsets(read_output(output_dir)) == kept
     rejected_ids = Counter(r["id"] for r in read_rejections(layout))
     assert set(rejected_ids) == spam | invalid
     assert max(rejected_ids.values()) == 1
@@ -213,7 +272,7 @@ def test_parallel_workers(split_run: RunLayout, tmp_path: Path) -> None:
     )
     run_stage(stage, layout, inputs=shard_files(layout))
     kept, _, _ = expected_outcomes()
-    assert read_output(output_dir) == kept
+    assert subsets(read_output(output_dir)) == kept
 
 
 def test_step_names_must_be_unique(split_run: RunLayout, tmp_path: Path) -> None:
@@ -224,10 +283,11 @@ def test_step_names_must_be_unique(split_run: RunLayout, tmp_path: Path) -> None
             pipeline_version=VERSION,
             filters=[("toy_spam", toy_spam_rule), ("toy_spam", toy_spam_rule)],
         )
-    with pytest.raises(ValueError, match="unique"):
-        build_process_stage(
-            split_run,
-            tmp_path / "out",
-            pipeline_version=VERSION,
-            filters=[("validate", toy_spam_rule)],
-        )
+    for reserved in ("validate", "normalize", "mask_pii", "language"):
+        with pytest.raises(ValueError, match="unique"):
+            build_process_stage(
+                split_run,
+                tmp_path / "out",
+                pipeline_version=VERSION,
+                filters=[(reserved, toy_spam_rule)],
+            )
