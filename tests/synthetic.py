@@ -27,8 +27,9 @@ def make_metadata(
 ) -> dict[str, Any]:
     """Metadata as a reader would produce it.
 
-    ``pii_redactions`` is set by the PII step, so it is only included with
-    ``pii_checked=True`` (for tests of steps that come after it).
+    ``pii_redactions``, ``non_latin_ratio`` and ``quality_flags`` are set by the
+    standard steps, so they are only included with ``pii_checked=True`` (for
+    tests of steps that come after them).
     """
     rule = license_rule(license_id)
     metadata: dict[str, Any] = {
@@ -48,9 +49,12 @@ def make_metadata(
         "rg_section": None,
         "lang": None,
         "lang_score": None,
+        "lid_score": None,
     }
     if pii_checked:
         metadata["pii_redactions"] = []
+        metadata["non_latin_ratio"] = 0.0
+        metadata["quality_flags"] = []
     return metadata
 
 
@@ -194,4 +198,5 @@ class FakeLanguageIdentifier:
 
     def predict(self, text: str) -> LanguagePrediction:
         lang = "tur_Latn" if "ğ" in text else "eng_Latn"
-        return LanguagePrediction(lang, self.score)
+        turkish = self.score if lang == "tur_Latn" else round(1.0 - self.score, 4)
+        return LanguagePrediction(lang, self.score, turkish_score=turkish)

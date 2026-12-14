@@ -1,7 +1,8 @@
 """Sources that ``ttc run`` can process.
 
 A source is described by a ``SourceSpec``: how to read its raw files, which
-filters its documents go through and which options its configuration may set.
+filters its documents go through (and which of them only flag) and which options
+its configuration may set.
 Built-in sources are listed in ``BUILTIN_SOURCES`` and imported on first use.
 """
 
@@ -46,6 +47,8 @@ class SourceSpec:
     """The ``source_id`` every kept document of a run carries."""
     build_reader: Callable[[SourceInputs, Mapping[str, Any]], PipelineStep]
     filters: Callable[[Mapping[str, Any]], Sequence[tuple[str, TextRule]]] = _no_filters
+    flag_steps: frozenset[str] = frozenset()
+    """Filter steps that add their reason to ``quality_flags`` instead of dropping documents."""
     required_options: frozenset[str] = frozenset()
     optional_options: frozenset[str] = frozenset()
 
