@@ -24,9 +24,9 @@ CI runs the same commands on Python 3.11, 3.12 and 3.13.
 
 - **Language:** code, identifiers, comments, docs, commit messages and PRs are in English.
 - **Python:** 3.11+, full type hints, `mypy --strict` must pass.
-- **Architecture:** processing rules go in `ttc.core` as plain functions. `ttc.core` must not import
-  `datatrove` or `ttc.dt`; a test enforces this. Datatrove-specific code goes in `ttc.dt` and
-  should stay thin.
+- **Architecture:** processing rules go in `the_turkish_commons.core` as plain functions.
+  `the_turkish_commons.core` must not import `datatrove` or `the_turkish_commons.dt`; a test
+  enforces this. Datatrove-specific code goes in `the_turkish_commons.dt` and should stay thin.
 - **Streaming:** process documents one at a time or in bounded batches. Never load a whole source
   into memory.
 - **Provenance:** every document must keep its source, license and license evidence. Every

@@ -10,7 +10,7 @@ from __future__ import annotations
 import re
 import unicodedata
 
-from ttc.core.transform import Transformed
+from the_turkish_commons.core.transform import Transformed
 
 _LINE_BREAKS = re.compile("\r\n|[\r\x0b\x0c\x85\N{LINE SEPARATOR}\N{PARAGRAPH SEPARATOR}]")
 """CRLF, CR, vertical tab, form feed, NEL and Unicode line/paragraph separators."""

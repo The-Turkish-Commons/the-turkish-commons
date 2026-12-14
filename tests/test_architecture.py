@@ -1,7 +1,7 @@
 """Architecture rules enforced as tests.
 
-Rule: ``ttc.core`` must not depend on the pipeline framework. It may not
-import ``datatrove`` or ``ttc.dt`` (absolute or relative imports).
+Rule: ``the_turkish_commons.core`` must not depend on the pipeline framework. It may not
+import ``datatrove`` or ``the_turkish_commons.dt`` (absolute or relative imports).
 
 This is a static check over the source tree, so it works without
 datatrove installed. Dynamic imports (``importlib.import_module``) are
@@ -15,8 +15,8 @@ from dataclasses import dataclass
 from pathlib import Path
 
 SRC_ROOT = Path(__file__).resolve().parents[1] / "src"
-CORE_DIR = SRC_ROOT / "ttc" / "core"
-FORBIDDEN_IN_CORE = frozenset({"datatrove", "ttc.dt"})
+CORE_DIR = SRC_ROOT / "the_turkish_commons" / "core"
+FORBIDDEN_IN_CORE = frozenset({"datatrove", "the_turkish_commons.dt"})
 
 
 @dataclass(frozen=True)
@@ -53,7 +53,7 @@ def imported_modules(path: Path, src_root: Path) -> list[tuple[int, str]]:
         elif isinstance(node, ast.ImportFrom):
             base = resolve_import_from(node, current, is_package)
             found.append((node.lineno, base))
-            # ``from ttc import dt`` imports the subpackage too.
+            # ``from the_turkish_commons import dt`` imports the subpackage too.
             found.extend((node.lineno, f"{base}.{alias.name}") for alias in node.names)
     return found
 
@@ -81,15 +81,15 @@ def test_core_does_not_import_framework() -> None:
 
 
 def test_checker_detects_violations(tmp_path: Path) -> None:
-    core = tmp_path / "ttc" / "core"
+    core = tmp_path / "the_turkish_commons" / "core"
     core.mkdir(parents=True)
-    (tmp_path / "ttc" / "__init__.py").write_text("", encoding="utf-8")
+    (tmp_path / "the_turkish_commons" / "__init__.py").write_text("", encoding="utf-8")
     (core / "__init__.py").write_text("", encoding="utf-8")
     (core / "ok.py").write_text("import unicodedata\nfrom . import sibling\n", encoding="utf-8")
     (core / "bad_abs.py").write_text("import datatrove.pipeline\n", encoding="utf-8")
     (core / "bad_from.py").write_text("from datatrove.data import Document\n", encoding="utf-8")
     (core / "bad_rel.py").write_text("from ..dt import adapters\n", encoding="utf-8")
-    (core / "bad_pkg.py").write_text("from ttc import dt\n", encoding="utf-8")
+    (core / "bad_pkg.py").write_text("from the_turkish_commons import dt\n", encoding="utf-8")
 
     violations = find_violations(core, tmp_path, FORBIDDEN_IN_CORE)
 
