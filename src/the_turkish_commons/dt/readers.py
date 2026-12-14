@@ -10,7 +10,7 @@ from datatrove.pipeline.readers.jsonl import JsonlReader
 
 
 class ShardReader(JsonlReader):
-    """Read the JSONL shards written by the split stage.
+    """Read the JSONL shards written by the split stage (or the files listed in ``paths_file``).
 
     datatrove's ``JsonlReader`` logs a warning and skips lines it cannot parse,
     and silently drops documents without text. Shards are written by TTC itself,
@@ -20,8 +20,13 @@ class ShardReader(JsonlReader):
 
     name = "ttc:shards"
 
-    def __init__(self, shards_dir: str | Path) -> None:
-        super().__init__(str(shards_dir), compression="infer", add_file_path=False)
+    def __init__(self, shards_dir: str | Path, paths_file: str | Path | None = None) -> None:
+        super().__init__(
+            str(shards_dir),
+            paths_file=None if paths_file is None else str(paths_file),
+            compression="infer",
+            add_file_path=False,
+        )
 
     # datatrove annotates this as its DocumentsPipeline NewType, which a generator cannot return.
     def read_file(self, filepath: str) -> Iterator[Document]:  # type: ignore[override]
