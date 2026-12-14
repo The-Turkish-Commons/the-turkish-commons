@@ -1,38 +1,80 @@
-# Document schema (draft)
+# Document schema
 
-> Draft. The schema is implemented and validated in Phase 0, PR 2. Field names may still change
-> until the first release.
+Schema version: **0.1.0** (stored in every Parquet file as the `ttc_schema_version` metadata key).
+Field names may still change until the first dataset release.
 
-Every published document has the following fields.
+The schema is defined in `src/ttc/schema.py` (`ARROW_SCHEMA`) and enforced by the `SchemaValidator`
+step, which runs right before documents are written. Documents that fail validation are rejected,
+not written.
 
-| Field | Type | Notes |
-|---|---|---|
-| `id` | string | Stable ID: SHA-256 of `source_id` + source document ID |
-| `text` | string | NFC-normalized text |
-| `source_id` | string | `wikipedia_tr`, `mevzuat`, `wiktionary_tr`, `wikibooks_tr`, `tatoeba`, `wikisource_tr` |
-| `source_doc_id` | string | ID in the source (page ID, sentence ID, legislation number) |
-| `url` | string | Source URL |
-| `title` | string, nullable | Title, if any |
-| `snapshot` | string | Dump or snapshot identifier |
-| `fetch_date` | date | Download date |
-| `rights_basis` | enum | `public_domain`, `official_text`, `open_license` |
-| `license` | string | SPDX identifier, e.g. `CC-BY-SA-4.0`, `CC-BY-2.0-FR`, `LicenseRef-TR-FSEK-31` |
-| `license_evidence` | string | What the license claim rests on (URL, template, legal article) |
-| `attribution` | string, nullable | Required for BY licenses (Tatoeba: author username) |
-| `doc_type` | string, nullable | Legislation type (kanun, yönetmelik, ...) |
-| `rg_section` | string, nullable | Official Gazette section |
-| `lang` | string | Language identification result |
-| `lang_score` | float | Language identification confidence |
-| `pii_redactions` | list of struct | Which PII types were masked and how many times |
-| `pipeline_version` | string | Git commit of the code that produced the document |
+## Fields
+
+| Field | Type | Nullable | Notes |
+|---|---|---|---|
+| `id` | string | no | Stable ID, see below |
+| `text` | string | no | Non-empty, NFC-normalized |
+| `source_id` | string | no | snake_case source name, e.g. `wikipedia_tr`, `mevzuat`, `tatoeba` |
+| `source_doc_id` | string | no | ID in the source (page ID, sentence ID, legislation number) |
+| `url` | string | no | `http(s)://` URL of the document in the source |
+| `title` | string | yes | Title, if the source has one |
+| `snapshot` | string | no | Dump or snapshot identifier |
+| `fetch_date` | date | no | Download date |
+| `rights_basis` | string | no | `public_domain`, `official_text` or `open_license`; must match `license` |
+| `license` | string | no | SPDX identifier or `LicenseRef-*`; must be on the allow-list below |
+| `license_evidence` | string | no | What the license claim rests on (URL, template, legal article) |
+| `attribution` | string | yes | Required for CC BY and CC BY-SA licenses |
+| `doc_type` | string | yes | Legislation type (kanun, yönetmelik, ...) |
+| `rg_section` | string | yes | Official Gazette section |
+| `lang` | string | yes | Language identification result; null until language identification runs |
+| `lang_score` | float32 | yes | Confidence in [0, 1]; set together with `lang` |
+| `pii_redactions` | list of struct | no | `{type, count}` per masked PII type, set by the PII step; `[]` if nothing was masked |
+| `pipeline_version` | string | no | Git commit of the code that wrote the file (`-dirty` if it had uncommitted changes) |
+
+Optional strings are either a non-empty string or null, never `""`.
+
+### Stable IDs
+
+`id` is the hex SHA-256 digest of `source_id`, the character U+001F and `source_doc_id`, encoded as
+UTF-8 (`ttc.core.ids.document_id`). The same source document gets the same ID in every run and
+version, so IDs can be used for deduplication, takedown block lists and release diffs.
+
+### License allow-list
+
+Defined in `src/ttc/core/licenses.py`. Each license implies a rights basis, a published subset and
+whether attribution is required.
+
+| License | Rights basis | Subset | Attribution |
+|---|---|---|---|
+| `LicenseRef-TR-FSEK-31` | `official_text` | `pd_official` | no |
+| `LicenseRef-Public-Domain` | `public_domain` | `pd_official` | no |
+| `CC0-1.0` | `open_license` | `cc0` | no |
+| `CC-BY-3.0`, `CC-BY-4.0` | `open_license` | `cc_by` | yes |
+| `LicenseRef-CC-BY-2.0-FR` | `open_license` | `cc_by` | yes |
+| `CC-BY-SA-3.0`, `CC-BY-SA-4.0` | `open_license` | `cc_by_sa` | yes |
+
+CC BY 2.0 France (used by Tatoeba) is not on the SPDX License List, so it is recorded as a
+`LicenseRef`. Adding a license is a content-policy change (see `content-policy.md`).
+
+## Output files
+
+Validated documents are written as zstd-compressed Parquet with exactly the columns above:
+
+```
+<output_dir>/<subset>/<counter>_<source_id>_<rank>.parquet
+```
+
+Each subset directory is one dataset configuration, so share-alike terms only apply to their own
+subset.
 
 ## Rejection records
 
-Rejected documents are logged separately with `id`, `source_id`, `step`, `reason` and `detail`.
-Rejection records never contain the document text.
+Every rejected document is recorded, without its text, under
+`<run>/rejections/<step>/<rank>.jsonl.gz`:
 
-## Implementation note
-
-Pipelines run on datatrove, whose `Document` holds `text`, `id` and a free-form `metadata` dict.
-TTC fields travel in `metadata` and are validated against this schema before writing; the written
-Parquet files have flat columns.
+| Field | Notes |
+|---|---|
+| `id` | Document ID |
+| `source_id` | Source |
+| `step` | Step that rejected the document |
+| `reason` | snake_case reason, e.g. `invalid_record` |
+| `detail` | Optional free text; for `invalid_record`, the failed checks such as `license:not_allowed; attribution:required` |

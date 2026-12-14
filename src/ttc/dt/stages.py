@@ -1,0 +1,242 @@
+"""Pipeline stages and how to run them resumably.
+
+A source run has two stages:
+
+1. ``split``: a source reader turns raw files into JSONL shards. datatrove
+   distributes whole files to tasks, so a single large dump would otherwise be
+   one task; small shards let the next stage run in parallel and resume at a
+   fine granularity.
+2. ``process``: shards go through filters and schema validation into Parquet,
+   with rejection records per step.
+
+Both stages run under datatrove's ``LocalPipelineExecutor``, which records
+completed tasks and skips them when relaunched. ``run_stage`` adds a manifest
+check before running and a stats report merged over all completed tasks after.
+"""
+
+from __future__ import annotations
+
+import json
+import logging
+from collections.abc import Callable, Sequence
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any
+
+from datatrove.executor.local import LocalPipelineExecutor
+from datatrove.pipeline.base import PipelineStep
+from datatrove.utils.stats import MetricStats, PipelineStats
+
+from ttc.core.decision import TextRule, is_valid_label
+from ttc.dt.readers import ShardReader
+from ttc.dt.steps import VALIDATE_STEP, CoreFilter, SchemaValidator
+from ttc.dt.writers import (
+    DEFAULT_PARQUET_FILE_SIZE,
+    DEFAULT_SHARD_SIZE,
+    processed_writer,
+    rejection_writer,
+    shard_writer,
+)
+from ttc.provenance import InputFile, RunManifest, ensure_run_manifest, write_json_atomic
+from ttc.schema import SCHEMA_VERSION
+
+logger = logging.getLogger(__name__)
+
+SPLIT_STAGE = "split"
+PROCESS_STAGE = "process"
+
+
+@dataclass(frozen=True)
+class RunLayout:
+    """Directory layout of one source run, e.g. ``data/interim/<source>/<run_id>/``.
+
+    ``root`` contains ``shards/``, ``rejections/<step>/``, ``logs/<stage>/``
+    (datatrove logs, per-task stats and completion markers) and
+    ``manifest.<stage>.json`` / ``report.<stage>.json`` files.
+    """
+
+    root: Path
+
+    @property
+    def run_id(self) -> str:
+        return self.root.name
+
+    @property
+    def shards_dir(self) -> Path:
+        return self.root / "shards"
+
+    @property
+    def rejections_dir(self) -> Path:
+        return self.root / "rejections"
+
+    def logs_dir(self, stage: str) -> Path:
+        return self.root / "logs" / stage
+
+    def manifest_path(self, stage: str) -> Path:
+        return self.root / f"manifest.{stage}.json"
+
+    def report_path(self, stage: str) -> Path:
+        return self.root / f"report.{stage}.json"
+
+
+@dataclass(frozen=True)
+class Stage:
+    """A configured stage, ready to run with ``run_stage``."""
+
+    name: str
+    executor: LocalPipelineExecutor
+    config: dict[str, Any]
+    pipeline_version: str
+
+
+class StageIncompleteError(RuntimeError):
+    """Some tasks of a stage did not complete."""
+
+
+def _qualname(obj: object) -> str:
+    kind = obj if isinstance(obj, type) else type(obj)
+    return f"{kind.__module__}.{kind.__qualname__}"
+
+
+def build_split_stage(
+    reader: PipelineStep,
+    layout: RunLayout,
+    *,
+    pipeline_version: str,
+    tasks: int = 1,
+    workers: int = 1,
+    shard_size: int = DEFAULT_SHARD_SIZE,
+    reader_config: dict[str, Any] | None = None,
+) -> Stage:
+    """Stage 1: ``reader`` -> JSONL shards in ``layout.shards_dir``.
+
+    ``reader_config`` should describe the reader's settings; it is recorded in
+    the manifest so that a resumed run cannot silently use different ones.
+    """
+    executor = LocalPipelineExecutor(
+        pipeline=[reader, shard_writer(layout.shards_dir, max_file_size=shard_size)],
+        tasks=tasks,
+        workers=workers,
+        logging_dir=str(layout.logs_dir(SPLIT_STAGE)),
+    )
+    config = {
+        "reader": _qualname(reader),
+        "reader_config": reader_config or {},
+        "tasks": tasks,
+        "shard_size": shard_size,
+    }
+    return Stage(SPLIT_STAGE, executor, config, pipeline_version)
+
+
+def build_process_stage(
+    layout: RunLayout,
+    output_dir: Path,
+    *,
+    pipeline_version: str,
+    filters: Sequence[tuple[str, TextRule]] = (),
+    tasks: int = 1,
+    workers: int = 1,
+    parquet_file_size: int = DEFAULT_PARQUET_FILE_SIZE,
+) -> Stage:
+    """Stage 2: shards -> filters -> schema validation -> Parquet in ``output_dir``.
+
+    ``filters`` is a sequence of ``(step, rule)`` pairs applied in order. Each
+    step writes its rejections to ``layout.rejections_dir / step``. ``workers``
+    only affects speed, so it is not part of the recorded config; ``tasks``
+    determines how shards are assigned and must not change when resuming.
+    """
+    steps = [step for step, _ in filters]
+    for step in steps:
+        if not is_valid_label(step):
+            raise ValueError(f"step must be a snake_case label, got {step!r}")
+    if len(set(steps)) != len(steps) or VALIDATE_STEP in steps:
+        raise ValueError(f"step names must be unique and not {VALIDATE_STEP!r}: {steps}")
+
+    pipeline: list[PipelineStep | Callable[..., Any]] = [ShardReader(layout.shards_dir)]
+    pipeline += [
+        CoreFilter(step, rule, rejections=rejection_writer(layout.rejections_dir, step))
+        for step, rule in filters
+    ]
+    pipeline.append(
+        SchemaValidator(
+            pipeline_version, rejections=rejection_writer(layout.rejections_dir, VALIDATE_STEP)
+        )
+    )
+    pipeline.append(processed_writer(output_dir, max_file_size=parquet_file_size))
+    executor = LocalPipelineExecutor(
+        pipeline=pipeline,
+        tasks=tasks,
+        workers=workers,
+        logging_dir=str(layout.logs_dir(PROCESS_STAGE)),
+    )
+    config = {
+        "filters": [{"step": step, "rule": _qualname(rule)} for step, rule in filters],
+        "tasks": tasks,
+        "output_dir": str(output_dir),
+        "parquet_file_size": parquet_file_size,
+        "schema_version": SCHEMA_VERSION,
+    }
+    return Stage(PROCESS_STAGE, executor, config, pipeline_version)
+
+
+def merged_stats(logging_dir: Path) -> list[dict[str, Any]]:
+    """Merge the per-task stats of every completed task in a stage.
+
+    datatrove's own ``stats.json`` only covers the tasks run by the latest
+    launch, so after a resume it undercounts. Per-task files under ``stats/``
+    cover every completed task. Returns one entry per pipeline step, in order,
+    with the total of each metric.
+    """
+    stats_files = sorted((logging_dir / "stats").glob("*.json"))
+    merged = sum(
+        (
+            PipelineStats.from_json(json.loads(path.read_text(encoding="utf-8")))
+            for path in stats_files
+        ),
+        start=PipelineStats(),
+    )
+    return [
+        {"step": step.name, "metrics": {key: _total(value) for key, value in step.stats.items()}}
+        for step in merged.stats
+    ]
+
+
+def _total(value: Any) -> float:
+    # Stats loaded from disk hold raw JSON values (a number, or a dict with
+    # "total") until they are added to other stats, which turns them into
+    # MetricStats objects. A single stats file is never added, so handle both.
+    if isinstance(value, MetricStats):
+        return float(value.total)
+    if isinstance(value, dict):
+        return float(value["total"])
+    return float(value)
+
+
+def run_stage(stage: Stage, layout: RunLayout, inputs: Sequence[Path] = ()) -> list[dict[str, Any]]:
+    """Run (or resume) a stage and return its merged stats.
+
+    Before running, the stage's manifest is written or, when resuming, checked
+    against the recorded one (``ManifestMismatchError`` on any difference).
+    Tasks completed by an earlier launch are skipped. After all tasks are
+    complete, the merged stats are written to ``layout.report_path(stage)``.
+    """
+    manifest = RunManifest(
+        run_id=layout.run_id,
+        stage=stage.name,
+        config=stage.config,
+        pipeline_version=stage.pipeline_version,
+        inputs=tuple(InputFile.from_path(path) for path in sorted(inputs)),
+    )
+    ensure_run_manifest(layout.manifest_path(stage.name), manifest)
+    log_fields = {"run_id": layout.run_id, "stage": stage.name}
+    logger.info("stage started", extra=log_fields)
+
+    stage.executor.run()
+
+    incomplete = stage.executor.get_incomplete_ranks(skip_completed=True)
+    if incomplete:
+        raise StageIncompleteError(f"stage {stage.name!r} has incomplete tasks: {incomplete}")
+    report = merged_stats(layout.logs_dir(stage.name))
+    write_json_atomic(layout.report_path(stage.name), report)
+    logger.info("stage finished", extra=log_fields)
+    return report
