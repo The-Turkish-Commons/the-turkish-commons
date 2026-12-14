@@ -5,7 +5,7 @@ from __future__ import annotations
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 
-from ttc.core.decision import is_valid_label
+from the_turkish_commons.core.decision import is_valid_label
 
 
 @dataclass(frozen=True, slots=True)

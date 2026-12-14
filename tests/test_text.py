@@ -1,15 +1,19 @@
-"""Tests for the text transforms and filters in ttc.core."""
+"""Tests for the text transforms and filters in the_turkish_commons.core."""
 
 import unicodedata
 
 import pytest
 
-from ttc.core.ascii_turkish import FOLDED_WORDS, AsciiTurkishRule, ascii_turkish_stats
-from ttc.core.language import LanguagePrediction, is_valid_lang_code
-from ttc.core.mojibake import fix_latin5_confusion, fix_mojibake
-from ttc.core.normalize import normalize_text
-from ttc.core.pii import is_valid_iban, is_valid_tckn, mask_pii
-from ttc.core.transform import Transformed
+from the_turkish_commons.core.ascii_turkish import (
+    FOLDED_WORDS,
+    AsciiTurkishRule,
+    ascii_turkish_stats,
+)
+from the_turkish_commons.core.language import LanguagePrediction, is_valid_lang_code
+from the_turkish_commons.core.mojibake import fix_latin5_confusion, fix_mojibake
+from the_turkish_commons.core.normalize import normalize_text
+from the_turkish_commons.core.pii import is_valid_iban, is_valid_tckn, mask_pii
+from the_turkish_commons.core.transform import Transformed
 
 CLEAN = "Ağaç, çiçek ve şehir sözcükleri Türkçe karakter içerir. İstanbul'da Işık var."
 

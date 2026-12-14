@@ -6,7 +6,13 @@ import pyarrow as pa
 import pytest
 
 from synthetic import make_record
-from ttc.schema import ARROW_SCHEMA, FIELD_NAMES, SCHEMA_VERSION, to_row, validate_document
+from the_turkish_commons.schema import (
+    ARROW_SCHEMA,
+    FIELD_NAMES,
+    SCHEMA_VERSION,
+    to_row,
+    validate_document,
+)
 
 DOCS_SCHEMA = Path(__file__).resolve().parents[1] / "docs" / "schema.md"
 

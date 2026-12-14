@@ -22,8 +22,8 @@ A document is included only if **all three** hold:
 
 If any condition is doubtful, the document is held back.
 
-The license allow-list is implemented in `src/ttc/core/licenses.py` and enforced by the
-`SchemaValidator` step before anything is written (see [schema.md](schema.md)).
+The license allow-list is implemented in `src/the_turkish_commons/core/licenses.py` and enforced by
+the `SchemaValidator` step before anything is written (see [schema.md](schema.md)).
 
 ## Content classes
 

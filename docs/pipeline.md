@@ -1,11 +1,12 @@
 # Pipeline
 
 Pipelines run on [datatrove](https://github.com/huggingface/datatrove). TTC-specific rules live in
-`ttc.core` as plain functions; `ttc.dt` wraps them as datatrove steps.
+`the_turkish_commons.core` as plain functions; `the_turkish_commons.dt` wraps them as datatrove
+steps.
 
 ## Stages
 
-Each source run has two stages (`src/ttc/dt/stages.py`):
+Each source run has two stages (`src/the_turkish_commons/dt/stages.py`):
 
 1. **split**: a source reader turns raw files into JSONL shards. datatrove assigns whole files to
    tasks, so a single large dump would otherwise be processed by one task. Small shards let the next
@@ -26,7 +27,7 @@ shards/ ─► ShardReader ─► fix_mojibake ─► normalize ─► mask_pii 
 These always run first, in this order, and cannot be turned off: the schema requires NFC text and
 the content policy requires PII masking in every subset.
 
-| Step | What it does (`ttc.core`) |
+| Step | What it does (`the_turkish_commons.core`) |
 |---|---|
 | `fix_mojibake` | Repairs UTF-8 text decoded with the wrong code page (via ftfy's encoding fixer, which changes nothing else), then Turkish Latin-5 text read as Latin-1 (`þ ð ý` → `ş ğ ı`), conservatively |
 | `normalize` | Line breaks to `\n`, removes invisible characters (controls, soft hyphen, zero-width space, bidi controls, BOM), non-standard spaces to U+0020, NFC, trailing spaces, at most one blank line in a row. No lowercasing; indentation and punctuation are kept |
@@ -38,8 +39,8 @@ Source-specific and quality filters are passed to `build_process_stage` as `(ste
 run after the transforms and before language identification, so that cheaper and more specific
 filters give the rejection reason. Available rules:
 
-- `AsciiTurkishRule` (`ttc.core.ascii_turkish`): rejects Turkish written without Turkish letters
-  (`ascii_turkish`). Its thresholds are provisional.
+- `AsciiTurkishRule` (`the_turkish_commons.core.ascii_turkish`): rejects Turkish written without
+  Turkish letters (`ascii_turkish`). Its thresholds are provisional.
 
 Step names `fix_mojibake`, `normalize`, `mask_pii`, `language` and `validate` are reserved.
 

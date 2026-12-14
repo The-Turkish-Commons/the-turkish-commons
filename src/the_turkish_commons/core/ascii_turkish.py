@@ -17,7 +17,7 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass
 
-from ttc.core.decision import KEEP, Decision, reject
+from the_turkish_commons.core.decision import KEEP, Decision, reject
 
 _WORD = re.compile(r"[^\W\d_]+")
 _TURKISH_LETTER = re.compile("[çğıöşüÇĞİÖŞÜ]")

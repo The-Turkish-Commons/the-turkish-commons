@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pytest
 
-from ttc.provenance import (
+from the_turkish_commons.provenance import (
     PIPELINE_VERSION_ENV,
     UNKNOWN_VERSION,
     InputFile,
