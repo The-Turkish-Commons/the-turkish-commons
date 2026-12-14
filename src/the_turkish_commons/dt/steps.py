@@ -14,6 +14,7 @@ from datatrove.utils.typeshelper import StatHints
 from the_turkish_commons.core.decision import TextRule, is_valid_label
 from the_turkish_commons.core.language import LanguageIdentifier, is_valid_lang_code
 from the_turkish_commons.core.licenses import ALLOWED_LICENSES
+from the_turkish_commons.core.script import NON_LATIN_PARAGRAPH, ScriptRule, script_stats
 from the_turkish_commons.core.transform import TextTransform
 from the_turkish_commons.schema import validate_document
 
@@ -25,13 +26,28 @@ SUBSET_KEY = "subset"
 
 VALIDATE_STEP = "validate"
 LANGUAGE_STEP = "language"
+SCRIPT_STEP = "script"
 READER_STEP = "reader"
 """Step name for exclusions decided by a source reader (e.g. living persons, disambiguation)."""
+
+
+FLAGS_KEY = "quality_flags"
+"""Metadata key holding the document's quality flags (labels, in order of first occurrence)."""
+
+DROP, FLAG = "drop", "flag"
+FILTER_MODES = frozenset({DROP, FLAG})
 
 
 def mark_rejected(document: Document, step: str, reason: str, detail: str | None) -> None:
     """Attach the rejection record that rejection writers persist."""
     document.metadata[REJECTION_KEY] = {"step": step, "reason": reason, "detail": detail}
+
+
+def add_flag(document: Document, flag: str) -> None:
+    """Add a quality flag (once) to the document's metadata."""
+    flags = document.metadata.setdefault(FLAGS_KEY, [])
+    if flag not in flags:
+        flags.append(flag)
 
 
 class CoreTransform(PipelineStep):
@@ -92,14 +108,27 @@ class PiiMasker(CoreTransform):
 class CoreFilter(BaseFilter):
     """Apply a ``the_turkish_commons.core`` text rule as a datatrove filter.
 
-    Rejected documents get a rejection record in their metadata and, if a
-    rejection writer is given, are written to it. datatrove counts them under
-    ``dropped`` and ``dropped_<reason>`` in the step's stats.
+    In ``drop`` mode, rejected documents get a rejection record in their
+    metadata and, if a rejection writer is given, are written to it. datatrove
+    counts them under ``dropped`` and ``dropped_<reason>`` in the step's stats.
+
+    In ``flag`` mode nothing is dropped: the reason is added to the document's
+    ``quality_flags`` and counted as ``flagged`` and ``flagged_<reason>``. This
+    is for rules whose thresholds still have to be tuned on real data.
     """
 
-    def __init__(self, step: str, rule: TextRule, rejections: DiskWriter | None = None) -> None:
+    def __init__(
+        self,
+        step: str,
+        rule: TextRule,
+        rejections: DiskWriter | None = None,
+        mode: str = DROP,
+    ) -> None:
         if not is_valid_label(step):
             raise ValueError(f"step must be a snake_case label, got {step!r}")
+        if mode not in FILTER_MODES:
+            raise ValueError(f"mode must be one of {sorted(FILTER_MODES)}, got {mode!r}")
+        self.mode = mode
         # The stats object is named after the step, so set the name first.
         self.name = f"ttc:{step}"
         # datatrove annotates exclusion_writer as DiskWriter but defaults it to None.
@@ -114,8 +143,48 @@ class CoreFilter(BaseFilter):
         reason = decision.reason
         if reason is None:  # pragma: no cover - Decision guarantees a reason
             raise AssertionError("reject decision without reason")
+        if self.mode == FLAG:
+            add_flag(doc, reason)
+            self.stat_update("flagged", f"flagged_{reason}")
+            return True
         mark_rejected(doc, self.step, reason, decision.detail)
         return False, reason
+
+
+class ScriptMarker(PipelineStep):
+    """Record ``non_latin_ratio`` and flag mostly non-Latin paragraphs. The text is not changed.
+
+    Every document gets ``non_latin_ratio`` and a ``quality_flags`` list; a
+    document with at least one paragraph above the rule's threshold gets the
+    ``non_latin_paragraph`` flag. See ``the_turkish_commons.core.script``.
+    """
+
+    name = "ttc:script"
+    type = "🔤 - MARK"
+
+    def __init__(self, rule: ScriptRule | None = None) -> None:
+        super().__init__()
+        self.rule = rule or ScriptRule()
+
+    # datatrove annotates run() with its DocumentsPipeline NewType, which a generator cannot return.
+    def run(  # type: ignore[override]
+        self, data: DocumentsPipeline, rank: int = 0, world_size: int = 1
+    ) -> Iterator[Document]:
+        documents: Iterable[Document] = data if data is not None else ()
+        for document in documents:
+            self.stat_update(StatHints.total)
+            with self.track_time():
+                stats = script_stats(document.text, self.rule)
+                document.metadata["non_latin_ratio"] = round(stats.non_latin_ratio, 4)
+                document.metadata.setdefault(FLAGS_KEY, [])
+                if stats.flagged_paragraphs:
+                    add_flag(document, NON_LATIN_PARAGRAPH)
+            if stats.non_latin_letters:
+                self.stat_update("has_non_latin")
+            if stats.flagged_paragraphs:
+                self.stat_update(NON_LATIN_PARAGRAPH)
+                self.stat_update("non_latin_paragraphs", value=stats.flagged_paragraphs)
+            yield document
 
 
 class ReaderRejections(BaseFilter):
@@ -174,6 +243,10 @@ class SchemaValidator(BaseFilter):
 class LanguageFilter(BaseFilter):
     """Identify the language, record it in ``lang``/``lang_score`` and keep only expected ones.
 
+    It also records ``lid_score``, the probability of Turkish (``tur_Latn``),
+    whatever the most likely language is; it stays null when Turkish is not the
+    most likely language and the identifier does not report it.
+
     Rejects with ``wrong_language`` when the predicted language is not in
     ``languages`` and with ``low_language_score`` when the score is below
     ``min_score``.
@@ -202,6 +275,7 @@ class LanguageFilter(BaseFilter):
         prediction = self.identifier.predict(doc.text)
         doc.metadata["lang"] = prediction.lang
         doc.metadata["lang_score"] = prediction.score
+        doc.metadata["lid_score"] = prediction.turkish_score
         detail = f"{prediction.lang}:{prediction.score:.3f}"
         if prediction.lang not in self.languages:
             mark_rejected(doc, LANGUAGE_STEP, "wrong_language", detail)

@@ -184,6 +184,7 @@ def run_source(
         config.processed_dir,
         pipeline_version=pipeline_version,
         filters=spec.filters(config.source_options),
+        flag_steps=spec.flag_steps,
         tasks=config.tasks,
         workers=worker_count,
     )
