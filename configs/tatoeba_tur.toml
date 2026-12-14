@@ -1,0 +1,28 @@
+# Turkish Tatoeba sentences from the weekly per-language export (see docs/tatoeba.md).
+#
+# Before the run, save the license exceptions from the Tatoeba API, as close to the export date
+# as possible, and name its two files below:
+#
+#   ttc tatoeba-licenses data/tatoeba/tur-licenses-2026-12-14.tsv
+#
+# The export is replaced every week and has no published checksum; the run's manifest records
+# the SHA-256 of the copy that was used. Set snapshot to the export date shown on the downloads
+# page.
+
+source = "tatoeba"
+snapshot = "2026-12-12"
+run_id = "2026-12-14-a"
+version = "v0.1-dev"
+data_dir = "../data"
+
+[[inputs]]
+url = "https://downloads.tatoeba.org/exports/per_language/tur/tur_sentences_detailed.tsv.bz2"
+
+[[inputs]]
+path = "../data/tatoeba/tur-licenses-2026-12-14.tsv"
+
+[[inputs]]
+path = "../data/tatoeba/tur-licenses-2026-12-14.tsv.json"
+
+[source_options]
+licenses = "tur-licenses-2026-12-14.tsv"

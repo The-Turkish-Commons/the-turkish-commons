@@ -74,7 +74,8 @@ uv run pytest              # tests
 Run a source with `uv run ttc run path/to/config.toml`; see
 [docs/pipeline.md](docs/pipeline.md#running-a-source-ttc-run) for the configuration format.
 Turkish Wikipedia also needs a Wikidata list first (`uv run ttc wikidata-humans OUTPUT.tsv`); see
-[docs/wikipedia.md](docs/wikipedia.md#running) and `configs/wikipedia_tr.toml`.
+[docs/wikipedia.md](docs/wikipedia.md#running) and `configs/wikipedia_tr.toml`. Tatoeba needs its
+license exceptions (`uv run ttc tatoeba-licenses OUTPUT.tsv`); see [docs/tatoeba.md](docs/tatoeba.md).
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) for conventions.
 
