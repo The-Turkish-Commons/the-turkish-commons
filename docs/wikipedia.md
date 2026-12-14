@@ -1,0 +1,93 @@
+# Turkish Wikipedia
+
+Turkish Wikipedia articles come from the weekly
+[CirrusSearch index dumps](https://dumps.wikimedia.org/other/cirrus_search_index/). Each record of
+a page has, among other fields:
+
+- `text`: the article text with its templates expanded, so dates, units, names and numbers
+  produced by templates are there. It has no paragraph breaks or headings, and the reference
+  lists are at its end;
+- `source_text`: the page's wikitext, which has the structure but not the template output;
+- `category` and `wikibase_item` (the Wikidata item), used for the exclusion rules.
+
+The code is in `the_turkish_commons.core`: `wikitext` (structure), `wiki_extract` (extraction)
+and `wikipedia` (exclusion rules). The reader that runs it on a dump is not part of the pipeline
+yet.
+
+## Extraction ("A+")
+
+The article text is the search text (`text`, "A") cut along the wikitext structure
+(`source_text`, "B"). Using A keeps the template output that a wikitext-only extraction loses;
+using B gives back paragraphs, list items and headings.
+
+1. **Structure.** The wikitext is split into sections at heading lines before it is parsed, so an
+   unclosed `''` cannot swallow the headings after it. Each section is parsed with
+   mwparserfromhell into lines: a paragraph (its wrapped lines joined) or a list item. Templates,
+   and tags that render to text (`<math>`, `<chem>`, ...), leave a mark in the line's tokens,
+   because A has output there that B does not. A template on a line of its own (an infobox, a
+   quote or rating box) ends the paragraph. References, comments, files, categories,
+   interlanguage links and tables are removed.
+2. **Left-out sections.** Sections with these headings are left out with their subsections:
+   Kaynakça, Kaynaklar, Kaynak, Ek kaynaklar, Genel kaynaklar, Notlar, Not, Not listesi,
+   Dipnotlar, Dipnot, Dış bağlantılar, Dış bağlantı, Bağlantılar, Ayrıca bakınız, Ayrıca bakın,
+   Ayrıca, Konuyla ilgili yayınlar, Bibliyografya, Bibliyografi, Literatür, Ek okuma,
+   İleri okuma, Kaynakça ve notlar, Notlar ve kaynakça, Notlar ve kaynaklar, Galeri,
+   Fotoğraf galerisi. Matching ignores case (with Turkish İ/i and I/ı) and punctuation. Content
+   sections such as "Eserleri" (works) are kept. Galleries are left out wherever they are.
+3. **Locating lines.** Each B line is located in A with anchors of up to four words, starting
+   after the previous located line. Anchors never cross a template mark, so a word repeated in
+   template output cannot pull the anchor to the wrong place. A line not found within 400 words is
+   looked up once more with an anchor that occurs only once in the rest of A, because template
+   output (such as a long generated list) can push it further.
+4. **A text between located lines:**
+   - spanning a left-out section or gallery: cut;
+   - at most 12 words: attached to the neighbouring line if there is evidence that it belongs to
+     it (no space between them, or the line starts or ends with a template there), otherwise
+     dropped. A rating box title, for example, is not glued to the next paragraph;
+   - longer: kept as a block of its own, usually template output.
+5. **A text after the last located line** (reference and link lists) is cut.
+6. **Lines not found in A** keep their own wikitext rendering, so that no content is lost
+   silently. The exception is a line all of whose words are in the block kept for the same gap.
+7. Headings with nothing under them are removed.
+
+The output is Markdown: `##` for top-level section headings (wikitext `==`), `###` below them,
+`-` for bullet items, `1.` for numbered items and blank lines between paragraphs. The article
+title is not part of the text. It is in the `title` field, and `# <title>` is prefixed to the
+text when a release is exported.
+
+Each extraction also reports how many lines were located, how many lines and characters came
+from the wikitext alone, how much A text was kept as separate blocks, attached, dropped or cut,
+and which sections were left out. Because A has no section boundaries, the cut text is counted
+per article, not per section.
+
+### Pilot
+
+The method was chosen after a review of 30 articles in four versions (A alone, B alone, A+ and
+FineWiki), and measured on 1,000 articles from the first 30 MB of the first file of the
+2026-12-13 index dump. The
+code here reproduces the pilot's final version (v3) on those 1,000 articles: the same lines are
+located (9,565 of 9,921). Apart from Markdown list and heading markers, 999 articles have the
+same words. In the remaining one, two words that the pilot added twice now appear once. On the
+same 1,000 articles, extraction took 1.3 ms per article (median) and at most 55 ms on one core.
+
+## Exclusions
+
+Pages are excluded (and recorded as rejections) when they are:
+
+- disambiguation pages: category "Anlam ayrımı sayfaları" (`disambiguation`);
+- articles about living people (`living_person`), with the detail:
+  - `category`: in the category "Yaşayan insanlar", in every case;
+  - `wikidata_no_birth_date` or `wikidata_born_1900_or_later`: the Wikidata item is a human with
+    no date of death, and the article is in no death category ("… ölenler"). Born before 1900
+    means kept. With several birth dates, the latest one counts.
+
+The Wikidata part needs the humans with a Turkish Wikipedia article and no date of death, with
+their dates of birth: the result of `WIKIDATA_HUMANS_QUERY` in
+`the_turkish_commons.core.wikipedia`, run on a QLever Wikidata endpoint and saved as TSV
+(`?item`, `?birth`).
+
+## Known limitations
+
+- Tables are not extracted yet. They are planned as Markdown tables converted from the wikitext.
+- A page whose wikitext has no text of its own (only templates) gives an empty article, even if
+  its search text is not empty.
