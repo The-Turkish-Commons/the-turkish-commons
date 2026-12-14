@@ -1,8 +1,8 @@
 """Sources that ``ttc run`` can process.
 
 A source is described by a ``SourceSpec``: how to read its raw files, which
-filters its documents go through (and which of them only flag) and which options
-its configuration may set.
+filters its documents go through (and which of them only flag), which options
+its configuration may set and which inputs are side data rather than documents.
 Built-in sources are listed in ``BUILTIN_SOURCES`` and imported on first use.
 """
 
@@ -20,6 +20,7 @@ from the_turkish_commons.core.decision import TextRule
 
 BUILTIN_SOURCES: dict[str, str] = {
     "jsonl": "the_turkish_commons.sources.jsonl",
+    "wikipedia": "the_turkish_commons.sources.wikipedia",
 }
 """Source name -> module defining ``SOURCE``."""
 
@@ -30,13 +31,17 @@ class SourceInputs:
 
     raw_dir: Path
     files: tuple[str, ...]
-    """File names inside ``raw_dir``, in configuration order."""
+    """Document file names inside ``raw_dir``, in configuration order (no side inputs)."""
     paths_file: Path
     """A file listing ``files``, one per line, for datatrove readers' ``paths_file``."""
 
 
 def _no_filters(options: Mapping[str, Any]) -> Sequence[tuple[str, TextRule]]:
     return ()
+
+
+def _no_side_inputs(options: Mapping[str, Any]) -> frozenset[str]:
+    return frozenset()
 
 
 @dataclass(frozen=True)
@@ -49,6 +54,10 @@ class SourceSpec:
     filters: Callable[[Mapping[str, Any]], Sequence[tuple[str, TextRule]]] = _no_filters
     flag_steps: frozenset[str] = frozenset()
     """Filter steps that add their reason to ``quality_flags`` instead of dropping documents."""
+    side_inputs: Callable[[Mapping[str, Any]], frozenset[str]] = _no_side_inputs
+    """Input file names the reader uses as side data (e.g. a lookup table), not as documents.
+    They are raw inputs like the others (downloaded or copied, checked, recorded in the
+    manifest) but are left out of ``SourceInputs.files``."""
     required_options: frozenset[str] = frozenset()
     optional_options: frozenset[str] = frozenset()
 

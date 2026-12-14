@@ -121,6 +121,14 @@ everything, an unreachable one disallows everything). Some sites ask for contact
 User-Agent: set the `TTC_CONTACT` environment variable to append them. A raw file that already
 exists is checked against its checksum and never replaced.
 
+**Side inputs.** A source can declare some inputs as side data rather than documents (for the
+Wikipedia source, the Wikidata list of humans and its record). They are stored, checked and
+recorded in the manifests like other inputs, but they are not given to the reader as files to
+read. Every side input named in `source_options` must be among the inputs.
+
+**Sources.** `jsonl` reads documents that already carry their metadata; `wikipedia` reads Turkish
+Wikipedia from a CirrusSearch dump (see `wikipedia.md` and `configs/wikipedia_tr.toml`).
+
 **Output guard.** A new run stops before doing anything if `data/interim/<source>/<run_id>/`
 already exists, or if `data/processed/<version>/` already holds output for the same `source_id`.
 `ttc run CONFIG --resume` continues an interrupted run instead; the stage manifests then refuse any

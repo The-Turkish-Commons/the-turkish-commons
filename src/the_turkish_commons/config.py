@@ -143,8 +143,16 @@ def parse_config(data: Mapping[str, Any], base_dir: Path) -> RunConfig:
     try:
         spec.check_options(options)
         spec.source_id(options)
+        side_inputs = spec.side_inputs(options)
     except ValueError as error:
         raise ConfigError(str(error)) from None
+    inputs = _inputs(data.get("inputs"), base_dir)
+    names = {item.filename for item in inputs}
+    missing = sorted(side_inputs - names)
+    if missing:
+        raise ConfigError(f"source_options name side inputs that are not inputs: {missing}")
+    if not names - side_inputs:
+        raise ConfigError("inputs: no document inputs besides the side inputs")
 
     run = _table(data, "run")
     _check_keys("[run]", run, _RUN_KEYS)
@@ -157,7 +165,7 @@ def parse_config(data: Mapping[str, Any], base_dir: Path) -> RunConfig:
         run_id=_name(data, "run_id"),
         version=_name(data, "version"),
         data_dir=data_dir if data_dir.is_absolute() else base_dir / data_dir,
-        inputs=_inputs(data.get("inputs"), base_dir),
+        inputs=inputs,
         source_options=MappingProxyType(dict(options)),
         tasks=_int(run, "tasks", default=1, minimum=1),
         workers=_int(run, "workers", default=1, minimum=1),
