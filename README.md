@@ -24,7 +24,9 @@ which terms it can be reused.
 - **Subsets by license.** CC BY-SA content is published as its own subset so that its share-alike
   terms only bind that subset.
 
-See [docs/content-policy.md](docs/content-policy.md) for the full inclusion rules.
+See [docs/content-policy.md](docs/content-policy.md) for the full inclusion rules,
+[docs/schema.md](docs/schema.md) for the document schema and [docs/pipeline.md](docs/pipeline.md)
+for how pipelines run and resume.
 
 ## Planned v0.1 sources
 
