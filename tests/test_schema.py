@@ -12,7 +12,7 @@ DOCS_SCHEMA = Path(__file__).resolve().parents[1] / "docs" / "schema.md"
 
 
 def valid_parts(**metadata_overrides: Any) -> tuple[str, str, dict[str, Any]]:
-    record = make_record(1)
+    record = make_record(1, pii_checked=True)
     metadata = record["metadata"] | {"pipeline_version": "test"} | metadata_overrides
     return record["id"], record["text"], metadata
 
@@ -44,9 +44,10 @@ def test_valid_document_has_no_errors() -> None:
         ({"rights_basis": "official_text"}, "rights_basis:license_mismatch"),
         ({"license_evidence": None}, "license_evidence:missing"),
         ({"attribution": None}, "attribution:required"),
-        ({"lang": "tr"}, "lang:incomplete"),
-        ({"lang": "tr", "lang_score": 1.5}, "lang_score:bad_value"),
-        ({"lang": "tr", "lang_score": True}, "lang_score:bad_value"),
+        ({"lang": "tur_Latn"}, "lang:incomplete"),
+        ({"lang": "tur_Latn", "lang_score": 1.5}, "lang_score:bad_value"),
+        ({"lang": "tur_Latn", "lang_score": True}, "lang_score:bad_value"),
+        ({"lang": "tr", "lang_score": 0.9}, "lang:bad_format"),
         ({"pii_redactions": [{"type": "tckn", "count": 0}]}, "pii_redactions:bad_value"),
         ({"pii_redactions": [{"type": "TCKN", "count": 1}]}, "pii_redactions:bad_value"),
         ({"pii_redactions": "none"}, "pii_redactions:bad_value"),
@@ -66,14 +67,16 @@ def test_missing_pii_redactions() -> None:
 def test_text_checks() -> None:
     doc_id, _, metadata = valid_parts()
     assert "text:empty" in {str(e) for e in validate_document(doc_id, " ", metadata)}
-    decomposed = "çiçek"  # "çiçek" with combining cedillas
+    decomposed = (
+        "c\N{COMBINING CEDILLA}ic\N{COMBINING CEDILLA}ek"  # "çiçek" with combining cedillas
+    )
     assert "text:not_nfc" in {str(e) for e in validate_document(doc_id, decomposed, metadata)}
 
 
 def test_optional_fields_accept_valid_values() -> None:
     assert (
         errors_for(
-            lang="tr",
+            lang="tur_Latn",
             lang_score=0.98,
             doc_type="yonetmelik",
             pii_redactions=[{"type": "tckn", "count": 2}],
@@ -96,7 +99,7 @@ def test_official_text() -> None:
 
 def test_to_row_matches_arrow_schema() -> None:
     doc_id, text, metadata = valid_parts(
-        lang="tr", lang_score=1, pii_redactions=[{"type": "email", "count": 1}]
+        lang="tur_Latn", lang_score=1, pii_redactions=[{"type": "email", "count": 1}]
     )
     metadata["file_path"] = "/tmp/not-a-schema-field"
     row = to_row(doc_id, text, metadata)

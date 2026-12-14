@@ -6,8 +6,10 @@ A source run has two stages:
    distributes whole files to tasks, so a single large dump would otherwise be
    one task; small shards let the next stage run in parallel and resume at a
    fine granularity.
-2. ``process``: shards go through filters and schema validation into Parquet,
-   with rejection records per step.
+2. ``process``: shards go through the standard transforms (mojibake repair,
+   normalization, PII masking), the source's filters, optional language
+   identification and schema validation into Parquet, with rejection records
+   per step.
 
 Both stages run under datatrove's ``LocalPipelineExecutor``, which records
 completed tasks and skips them when relaunched. ``run_stage`` adds a manifest
@@ -16,8 +18,10 @@ check before running and a stats report merged over all completed tasks after.
 
 from __future__ import annotations
 
+import dataclasses
 import json
 import logging
+import types
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from pathlib import Path
@@ -28,8 +32,20 @@ from datatrove.pipeline.base import PipelineStep
 from datatrove.utils.stats import MetricStats, PipelineStats
 
 from ttc.core.decision import TextRule, is_valid_label
+from ttc.core.language import LanguageIdentifier
+from ttc.core.mojibake import fix_mojibake
+from ttc.core.normalize import normalize_text
+from ttc.core.pii import mask_pii
 from ttc.dt.readers import ShardReader
-from ttc.dt.steps import VALIDATE_STEP, CoreFilter, SchemaValidator
+from ttc.dt.steps import (
+    LANGUAGE_STEP,
+    VALIDATE_STEP,
+    CoreFilter,
+    CoreTransform,
+    LanguageFilter,
+    PiiMasker,
+    SchemaValidator,
+)
 from ttc.dt.writers import (
     DEFAULT_PARQUET_FILE_SIZE,
     DEFAULT_SHARD_SIZE,
@@ -44,6 +60,12 @@ logger = logging.getLogger(__name__)
 
 SPLIT_STAGE = "split"
 PROCESS_STAGE = "process"
+
+TRANSFORM_STEPS = ("fix_mojibake", "normalize", "mask_pii")
+"""Steps every process stage runs first, in this order. They are not optional:
+the schema requires NFC text and the content policy requires PII masking."""
+
+RESERVED_STEPS = frozenset({*TRANSFORM_STEPS, LANGUAGE_STEP, VALIDATE_STEP})
 
 
 @dataclass(frozen=True)
@@ -93,9 +115,27 @@ class StageIncompleteError(RuntimeError):
     """Some tasks of a stage did not complete."""
 
 
+@dataclass(frozen=True)
+class LanguageSettings:
+    """Language identification for a process stage."""
+
+    identifier: LanguageIdentifier
+    languages: frozenset[str]
+    min_score: float
+
+
 def _qualname(obj: object) -> str:
-    kind = obj if isinstance(obj, type) else type(obj)
-    return f"{kind.__module__}.{kind.__qualname__}"
+    named = isinstance(obj, type | types.FunctionType | types.BuiltinFunctionType)
+    target = obj if named else type(obj)
+    return f"{getattr(target, '__module__', '?')}.{getattr(target, '__qualname__', '?')}"
+
+
+def _describe(obj: object) -> dict[str, Any]:
+    """Identify a rule or model for the manifest, including its parameters if it is a dataclass."""
+    description: dict[str, Any] = {"type": _qualname(obj)}
+    if dataclasses.is_dataclass(obj) and not isinstance(obj, type):
+        description["params"] = json.loads(json.dumps(dataclasses.asdict(obj), default=str))
+    return description
 
 
 def build_split_stage(
@@ -134,29 +174,52 @@ def build_process_stage(
     *,
     pipeline_version: str,
     filters: Sequence[tuple[str, TextRule]] = (),
+    language: LanguageSettings | None = None,
     tasks: int = 1,
     workers: int = 1,
     parquet_file_size: int = DEFAULT_PARQUET_FILE_SIZE,
 ) -> Stage:
-    """Stage 2: shards -> filters -> schema validation -> Parquet in ``output_dir``.
+    """Stage 2: shards -> transforms -> filters -> language -> validation -> Parquet.
 
-    ``filters`` is a sequence of ``(step, rule)`` pairs applied in order. Each
-    step writes its rejections to ``layout.rejections_dir / step``. ``workers``
-    only affects speed, so it is not part of the recorded config; ``tasks``
-    determines how shards are assigned and must not change when resuming.
+    The transforms in ``TRANSFORM_STEPS`` always run first. ``filters`` is a
+    sequence of ``(step, rule)`` pairs applied next, in order; each step writes
+    its rejections to ``layout.rejections_dir / step``. With ``language``, the
+    language is identified after the filters (so that cheaper, more specific
+    filters give the rejection reason first) and stored in ``lang`` and
+    ``lang_score``; without it, those fields stay null.
+
+    ``workers`` only affects speed, so it is not part of the recorded config;
+    ``tasks`` determines how shards are assigned and must not change when
+    resuming.
     """
     steps = [step for step, _ in filters]
     for step in steps:
         if not is_valid_label(step):
             raise ValueError(f"step must be a snake_case label, got {step!r}")
-    if len(set(steps)) != len(steps) or VALIDATE_STEP in steps:
-        raise ValueError(f"step names must be unique and not {VALIDATE_STEP!r}: {steps}")
+    if len(set(steps)) != len(steps) or RESERVED_STEPS & set(steps):
+        raise ValueError(
+            f"step names must be unique and not one of {sorted(RESERVED_STEPS)}: {steps}"
+        )
 
-    pipeline: list[PipelineStep | Callable[..., Any]] = [ShardReader(layout.shards_dir)]
+    pipeline: list[PipelineStep | Callable[..., Any]] = [
+        ShardReader(layout.shards_dir),
+        CoreTransform("fix_mojibake", fix_mojibake),
+        CoreTransform("normalize", normalize_text),
+        PiiMasker("mask_pii", mask_pii),
+    ]
     pipeline += [
         CoreFilter(step, rule, rejections=rejection_writer(layout.rejections_dir, step))
         for step, rule in filters
     ]
+    if language is not None:
+        pipeline.append(
+            LanguageFilter(
+                language.identifier,
+                language.languages,
+                language.min_score,
+                rejections=rejection_writer(layout.rejections_dir, LANGUAGE_STEP),
+            )
+        )
     pipeline.append(
         SchemaValidator(
             pipeline_version, rejections=rejection_writer(layout.rejections_dir, VALIDATE_STEP)
@@ -170,7 +233,15 @@ def build_process_stage(
         logging_dir=str(layout.logs_dir(PROCESS_STAGE)),
     )
     config = {
-        "filters": [{"step": step, "rule": _qualname(rule)} for step, rule in filters],
+        "transforms": list(TRANSFORM_STEPS),
+        "filters": [{"step": step, "rule": _describe(rule)} for step, rule in filters],
+        "language": None
+        if language is None
+        else {
+            "identifier": _describe(language.identifier),
+            "languages": sorted(language.languages),
+            "min_score": language.min_score,
+        },
         "tasks": tasks,
         "output_dir": str(output_dir),
         "parquet_file_size": parquet_file_size,

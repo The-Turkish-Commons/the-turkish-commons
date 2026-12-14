@@ -48,14 +48,14 @@ class TestCoreFilter:
 
 class TestSchemaValidator:
     def test_stamps_version_and_subset(self) -> None:
-        document = as_document(make_record(1, license_id="CC0-1.0"))
+        document = as_document(make_record(1, license_id="CC0-1.0", pii_checked=True))
         validator = SchemaValidator("abc123")
         assert validator.filter(document) is True
         assert document.metadata["pipeline_version"] == "abc123"
         assert document.metadata[SUBSET_KEY] == "cc0"
 
     def test_rejects_invalid_records(self) -> None:
-        document = as_document(make_record(1, license_id="CC-BY-NC-4.0"))
+        document = as_document(make_record(1, license_id="CC-BY-NC-4.0", pii_checked=True))
         validator = SchemaValidator("abc123")
         assert list(validator.run(pipe([document]))) == []
         assert document.metadata[REJECTION_KEY]["reason"] == "invalid_record"
@@ -119,3 +119,81 @@ def test_metadata_cannot_override_rank_in_file_names(tmp_path: Path) -> None:
     with shard_writer(tmp_path) as writer:
         writer.write(document, rank=3)
     assert [p.name for p in tmp_path.iterdir()] == ["000_00003.jsonl.gz"]
+
+
+class TestCoreTransform:
+    def test_rewrites_text_and_counts_changes(self) -> None:
+        from ttc.core.pii import mask_pii
+        from ttc.dt.steps import CoreTransform
+
+        documents = [
+            as_document(make_record(1, email=True)),
+            as_document(make_record(2)),
+        ]
+        step = CoreTransform("mask_pii", mask_pii)
+        out = list(step.run(pipe(documents)))
+        assert "<EMAIL>" in out[0].text
+        assert "example.org" not in out[0].text
+        assert step.stats["changed"].total == 1
+        assert step.stats["email"].total == 1
+        assert "pii_redactions" not in out[0].metadata
+
+    def test_step_must_be_label(self) -> None:
+        from ttc.core.normalize import normalize_text
+        from ttc.dt.steps import CoreTransform
+
+        with pytest.raises(ValueError):
+            CoreTransform("Normalize Text", normalize_text)
+
+
+class TestPiiMasker:
+    def test_records_redactions(self) -> None:
+        from ttc.core.pii import mask_pii
+        from ttc.dt.steps import PiiMasker
+
+        masked, clean = as_document(make_record(1, email=True)), as_document(make_record(2))
+        list(PiiMasker("mask_pii", mask_pii).run(pipe([masked, clean])))
+        assert masked.metadata["pii_redactions"] == [{"type": "email", "count": 1}]
+        assert clean.metadata["pii_redactions"] == []
+
+    def test_merges_with_existing_counts(self) -> None:
+        from ttc.core.pii import mask_pii
+        from ttc.dt.steps import PiiMasker
+
+        document = as_document(make_record(1, email=True))
+        document.metadata["pii_redactions"] = [{"type": "email", "count": 2}]
+        list(PiiMasker("mask_pii", mask_pii).run(pipe([document])))
+        assert document.metadata["pii_redactions"] == [{"type": "email", "count": 3}]
+
+
+class TestLanguageFilter:
+    def test_keeps_expected_language(self) -> None:
+        from synthetic import FakeLanguageIdentifier
+        from ttc.dt.steps import LanguageFilter
+
+        step = LanguageFilter(FakeLanguageIdentifier(), frozenset({"tur_Latn"}), 0.5)
+        document = as_document(make_record(1))
+        assert step.filter(document) is True
+        assert (document.metadata["lang"], document.metadata["lang_score"]) == ("tur_Latn", 0.9)
+
+    def test_rejects_other_language_and_low_scores(self) -> None:
+        from synthetic import FakeLanguageIdentifier
+        from ttc.dt.steps import LanguageFilter
+
+        english = as_document(make_record(1))
+        english.text = "An English sentence."
+        step = LanguageFilter(FakeLanguageIdentifier(), frozenset({"tur_Latn"}), 0.5)
+        assert step.filter(english) == (False, "wrong_language")
+        assert english.metadata[REJECTION_KEY]["detail"] == "eng_Latn:0.900"
+
+        unsure = LanguageFilter(FakeLanguageIdentifier(0.3), frozenset({"tur_Latn"}), 0.5)
+        assert unsure.filter(as_document(make_record(2))) == (False, "low_language_score")
+
+    def test_settings_are_validated(self) -> None:
+        from synthetic import FakeLanguageIdentifier
+        from ttc.dt.steps import LanguageFilter
+
+        with pytest.raises(ValueError):
+            LanguageFilter(FakeLanguageIdentifier(), frozenset({"tr"}), 0.5)
+        with pytest.raises(ValueError):
+            LanguageFilter(FakeLanguageIdentifier(), frozenset({"tur_Latn"}), 1.5)

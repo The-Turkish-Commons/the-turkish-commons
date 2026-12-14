@@ -2,12 +2,19 @@
 
 from __future__ import annotations
 
-from datatrove.data import Document
+from collections import Counter
+from collections.abc import Iterable, Iterator, Mapping
+
+from datatrove.data import Document, DocumentsPipeline
+from datatrove.pipeline.base import PipelineStep
 from datatrove.pipeline.filters.base_filter import BaseFilter
 from datatrove.pipeline.writers.disk_base import DiskWriter
+from datatrove.utils.typeshelper import StatHints
 
 from ttc.core.decision import TextRule, is_valid_label
+from ttc.core.language import LanguageIdentifier, is_valid_lang_code
 from ttc.core.licenses import ALLOWED_LICENSES
+from ttc.core.transform import TextTransform
 from ttc.schema import validate_document
 
 REJECTION_KEY = "ttc_rejection"
@@ -17,11 +24,67 @@ SUBSET_KEY = "subset"
 """Metadata key holding the published subset; used to route output files."""
 
 VALIDATE_STEP = "validate"
+LANGUAGE_STEP = "language"
 
 
 def mark_rejected(document: Document, step: str, reason: str, detail: str | None) -> None:
     """Attach the rejection record that rejection writers persist."""
     document.metadata[REJECTION_KEY] = {"step": step, "reason": reason, "detail": detail}
+
+
+class CoreTransform(PipelineStep):
+    """Apply a ``ttc.core`` text transform as a datatrove step.
+
+    Each kind of change is counted in the step's stats under its label, and
+    ``changed`` counts the documents that were modified.
+    """
+
+    type = "✂ - FORMAT"
+
+    def __init__(self, step: str, transform: TextTransform) -> None:
+        if not is_valid_label(step):
+            raise ValueError(f"step must be a snake_case label, got {step!r}")
+        self.name = f"ttc:{step}"
+        super().__init__()
+        self.step = step
+        self.transform = transform
+
+    def record(self, document: Document, changes: Mapping[str, int]) -> None:
+        """Hook for subclasses that store the changes in the document metadata."""
+
+    # datatrove annotates run() with its DocumentsPipeline NewType, which a generator cannot return.
+    def run(  # type: ignore[override]
+        self, data: DocumentsPipeline, rank: int = 0, world_size: int = 1
+    ) -> Iterator[Document]:
+        documents: Iterable[Document] = data if data is not None else ()
+        for document in documents:
+            self.stat_update(StatHints.total)
+            with self.track_time():
+                result = self.transform(document.text)
+                document.text = result.text
+                self.record(document, result.changes)
+            if result.changes:
+                self.stat_update("changed")
+                for label, count in result.changes.items():
+                    self.stat_update(label, value=count)
+            yield document
+
+
+class PiiMasker(CoreTransform):
+    """A transform whose changes are PII redactions.
+
+    Adds the counts to the ``pii_redactions`` field, which the schema requires,
+    so a document cannot be written without having passed this step.
+    """
+
+    def record(self, document: Document, changes: Mapping[str, int]) -> None:
+        totals: Counter[str] = Counter()
+        for item in document.metadata.get("pii_redactions") or []:
+            totals[item["type"]] += item["count"]
+        totals.update(changes)
+        document.metadata["pii_redactions"] = [
+            {"type": kind, "count": count} for kind, count in sorted(totals.items())
+        ]
 
 
 class CoreFilter(BaseFilter):
@@ -80,4 +143,45 @@ class SchemaValidator(BaseFilter):
             mark_rejected(doc, VALIDATE_STEP, "invalid_record", "; ".join(map(str, errors)))
             return False, "invalid_record"
         doc.metadata[SUBSET_KEY] = ALLOWED_LICENSES[doc.metadata["license"]].subset.value
+        return True
+
+
+class LanguageFilter(BaseFilter):
+    """Identify the language, record it in ``lang``/``lang_score`` and keep only expected ones.
+
+    Rejects with ``wrong_language`` when the predicted language is not in
+    ``languages`` and with ``low_language_score`` when the score is below
+    ``min_score``.
+    """
+
+    name = "ttc:language"
+
+    def __init__(
+        self,
+        identifier: LanguageIdentifier,
+        languages: frozenset[str],
+        min_score: float,
+        rejections: DiskWriter | None = None,
+    ) -> None:
+        if not languages or not all(is_valid_lang_code(code) for code in languages):
+            raise ValueError(f"languages must be codes like 'tur_Latn', got {sorted(languages)}")
+        if not 0.0 <= min_score <= 1.0:
+            raise ValueError(f"min_score must be in [0, 1], got {min_score}")
+        # datatrove annotates exclusion_writer as DiskWriter but defaults it to None.
+        super().__init__(exclusion_writer=rejections)  # type: ignore[arg-type]
+        self.identifier = identifier
+        self.languages = languages
+        self.min_score = min_score
+
+    def filter(self, doc: Document) -> bool | tuple[bool, str]:
+        prediction = self.identifier.predict(doc.text)
+        doc.metadata["lang"] = prediction.lang
+        doc.metadata["lang_score"] = prediction.score
+        detail = f"{prediction.lang}:{prediction.score:.3f}"
+        if prediction.lang not in self.languages:
+            mark_rejected(doc, LANGUAGE_STEP, "wrong_language", detail)
+            return False, "wrong_language"
+        if prediction.score < self.min_score:
+            mark_rejected(doc, LANGUAGE_STEP, "low_language_score", detail)
+            return False, "low_language_score"
         return True
