@@ -10,8 +10,8 @@ a page has, among other fields:
 - `source_text`: the page's wikitext, which has the structure but not the template output;
 - `category` and `wikibase_item` (the Wikidata item), used for the exclusion rules.
 
-The code is in `the_turkish_commons.core`: `wikitext` (structure), `wiki_extract` (extraction)
-and `wikipedia` (exclusion rules). The `wikipedia` source (`the_turkish_commons.sources.wikipedia`)
+The code is in `the_turkish_commons.core`: `wikitext` (structure), `wiki_extract` (extraction),
+`wikitable` (tables) and `wikipedia` (exclusion rules). The `wikipedia` source (`the_turkish_commons.sources.wikipedia`)
 runs them on a dump with `ttc run`.
 
 ## Extraction ("A+")
@@ -25,8 +25,8 @@ using B gives back paragraphs, list items and headings.
    mwparserfromhell into lines: a paragraph (its wrapped lines joined) or a list item. Templates,
    and tags that render to text (`<math>`, `<chem>`, ...), leave a mark in the line's tokens,
    because A has output there that B does not. A template on a line of its own (an infobox, a
-   quote or rating box) ends the paragraph. References, comments, files, categories,
-   interlanguage links and tables are removed.
+   quote or rating box) ends the paragraph. References, comments, files, categories and
+   interlanguage links are removed. Tables are converted where they are (see Tables below).
 2. **Left-out sections.** Sections with these headings are left out with their subsections:
    Kaynakça, Kaynaklar, Kaynak, Ek kaynaklar, Genel kaynaklar, Notlar, Not, Not listesi,
    Dipnotlar, Dipnot, Dış bağlantılar, Dış bağlantı, Bağlantılar, Ayrıca bakınız, Ayrıca bakın,
@@ -48,10 +48,11 @@ using B gives back paragraphs, list items and headings.
 5. **A text after the last located line** (reference and link lists) is cut.
 6. **Lines not found in A** keep their own wikitext rendering, so that no content is lost
    silently. The exception is a line all of whose words are in the block kept for the same gap.
-7. Headings with nothing under them are removed.
+7. Tables keep their place in the text. A has no tables, so they are not located there.
+8. Headings with nothing under them are removed.
 
 The output is Markdown: `##` for top-level section headings (wikitext `==`), `###` below them,
-`-` for bullet items, `1.` for numbered items and blank lines between paragraphs. The article
+`-` for bullet items, `1.` for numbered items, Markdown tables and blank lines between blocks. The article
 title is not part of the text. It is in the `title` field, and `# <title>` is prefixed to the
 text when a release is exported.
 
@@ -69,6 +70,34 @@ code here reproduces the pilot's final version (v3) on those 1,000 articles: the
 located (9,565 of 9,921). Apart from Markdown list and heading markers, 999 articles have the
 same words. In the remaining one, two words that the pilot added twice now appear once. On the
 same 1,000 articles, extraction took 1.3 ms per article (median) and at most 55 ms on one core.
+
+### Tables
+
+The search text has no tables (CirrusSearch keeps their text, flattened, in a separate field), so
+tables are converted from the wikitext (`the_turkish_commons.core.wikitable`):
+
+- The first row is the Markdown header row. A caption (`|+`) is a line of its own above the table.
+- A cell that spans rows is repeated in each of them; one that spans columns leaves the other
+  columns empty. Spans are capped at 50.
+- Cells are rendered from their wikitext: links to their text, tags to their contents; references,
+  comments, files, categories and nested tables are removed; `|` in a cell is escaped.
+- MediaWiki does not expand templates here, so the visible output of the templates found most
+  often in Turkish Wikipedia table cells is reproduced (`TEMPLATES`): dates (`dts`, `stit`), ages in
+  years and days (`ayd`), sortable names (`ad sırala`, `sortname`), text wrappers (`küçük`,
+  `ortala`, `nowrap`, `kısaltma`, `dil`, ...), flags with a country name (`bayrak`, `bayrakülke`),
+  measurements without the conversion (`convert`, `dönüştürme`), fixed texts (`n/a`, `adaylık`,
+  `kazandı`, `·`, `!`), and icons or notes without text (`bayraksimge`, `efn`). Other templates
+  are removed.
+- A table with a single cell is a layout box: its text becomes a paragraph.
+
+Measured on the same pilot sample, on the articles whose revision is the same in FineWiki (which
+renders tables from HTML): where the tables of an article correspond one to one (86 tables in 79
+articles), FineWiki's table words missing from ours are 0.6% per table on average (1.1% without the
+template resolvers; median 0). Before counting, cells that FineWiki repeats across spanned columns
+are counted once. Most of the rest is one table's math formatting (`\displaystyle`). Over all 88
+articles with tables on both sides, the average is 6.7% per article, but 29.4% of FineWiki's
+table words: whole tables that templates generate are not in the wikitext at all (election
+results, population tables, league standings).
 
 ## Exclusions
 
@@ -133,14 +162,19 @@ the 2026-12-13 dump, cut to whole records, with the Wikidata list saved for the 
 - 976 were rejected for the "Yaşayan insanlar" category and 100 by the Wikidata rule (78 born in
   1900 or later, 22 without a date of birth);
 - 193 were disambiguation pages, and 3 had no text left;
-- 7,400 were written to the `cc_by_sa` subset, with no validation rejections. 23 of them have
+- 7,400 were written to the `cc_by_sa` subset, with no validation rejections. 25 of them have
   the `non_latin_paragraph` flag.
 
-Both stages took 39 seconds. 95.5% of the wikitext lines were located in the search text.
-3,403 redirects were skipped.
+Both stages took 50 seconds. 95.5% of the wikitext lines were located in the search text.
+3,403 redirects were skipped. 1,779 articles have tables (2,868 tables). Tables make up 2.3 of
+the 15.9 million characters written.
 
 ## Known limitations
 
-- Tables are not extracted yet. They are planned as Markdown tables converted from the wikitext.
+- Tables that templates generate (from Wikidata or template data) are not in the wikitext and are
+  missing, as are tables built from templates instead of wikitext table markup.
+- Cell templates without a resolver are removed, among them country-code flags such as `{{TUR}}`,
+  whose country names live in template pages that the dump does not have. `convert` keeps the
+  value and unit but not the conversion.
 - A page whose wikitext has no text of its own (only templates) gives an empty article, even if
   its search text is not empty.
