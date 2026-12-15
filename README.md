@@ -86,7 +86,8 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) for conventions.
 
 - **Code:** [Apache License 2.0](LICENSE). Redistributions must keep the [NOTICE](NOTICE) file.
 - **Datasets:** each subset carries the license of its sources (for example CC BY-SA 4.0 for the
-  `cc_by_sa` subset). Dataset licenses are documented on each dataset card.
+  `cc_by_sa` subset). Dataset licenses are documented on each dataset card, which `ttc release`
+  writes with the release (see [docs/release.md](docs/release.md)).
 
 ## Takedown requests
 

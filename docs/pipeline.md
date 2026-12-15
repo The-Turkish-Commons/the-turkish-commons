@@ -154,6 +154,7 @@ data/interim/<source>/<run_id>/
 ├── manifest.<stage>.json            run identity, config, code version, input hashes
 └── report.<stage>.json              stats merged over all tasks
 data/processed/<version>/<subset>/   Parquet files
+data/release/<name>/                 `ttc release` output (see release.md)
 ```
 
 ## Resuming
