@@ -272,6 +272,14 @@ def test_list_fetch_pack_and_run(tmp_path: Path, site: str) -> None:
         "official_text",
     )
     assert law["url"].endswith("/mevzuat?MevzuatNo=9999&MevzuatTur=1&MevzuatTertip=5")
+    assert (law["snapshot"], law["attribution"]) == (
+        "2026-12-15",
+        "T.C. Cumhurbaşkanlığı Mevzuat Bilgi Sistemi (mevzuat.gov.tr)",
+    )
+    assert law["fetch_date"] is not None
+    shards = read_jsonl_gz(sorted((result.interim_dir / "shards").glob("*.jsonl.gz")))
+    gazette = {row["metadata"]["source_doc_id"]: row["metadata"] for row in shards}["1.5.9999"]
+    assert (gazette["rg_date"], gazette["rg_number"]) == ("01.01.2020", "30000")
     assert regulation["doc_type"] == "yönetmelik"
     assert regulation["text"].endswith("yürürlüğe girer.")  # signature block removed
     assert "ÖRNEKOĞLU" not in regulation["text"]

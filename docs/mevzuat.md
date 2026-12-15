@@ -56,8 +56,8 @@ They become `out_of_scope` rejections.
 - Signature blocks (§9-15 of the license policy): paragraphs at the end of a text that are only a
   name such as "Recep Tayyip ERDOĞAN" or a title such as "CUMHURBAŞKANI" or "Adalet Bakanı" are
   removed. Names in the body are left to the PII step. The reader counts the removed blocks
-  (`signature_blocks`, `signature_lines`). In the first 263 laws downloaded, the consolidated
-  HTML texts had no signature blocks.
+  (`signature_blocks`, `signature_lines`). In the first 655 laws downloaded on 2026-12-15, the
+  consolidated HTML texts had no signature blocks.
 
 ## Documents
 
@@ -69,7 +69,9 @@ system. The interim shards also keep the Official Gazette date and number.
 
 ## Counts
 
-The list of 2026-12-15 has 14,704 documents: 918 laws (the Constitution excluded), 107 tüzük (4
-of them rules of procedure, out of scope), 9,030 yönetmelik (148 of the Council of Ministers, 180
-of the Presidency, 3,665 of institutions, 5,037 of universities), 4,489 communiqués and 161
-presidential circulars. 162 documents are PDF only: the circulars and one communiqué.
+On 2026-12-15 the site listed 14,705 documents of these types. Without the Constitution, the list
+has 14,704: 917 laws (908 of type 1 and the 9 Ottoman-era texts of type 0), 107 tüzük (101 of type
+2, 2 of type 6 and the 4 rules of procedure of type 17, which are out of scope), 9,030 yönetmelik
+(148 of the Council of Ministers, 180 of the Presidency, 3,665 of institutions, 5,037 of
+universities), 4,489 communiqués and 161 presidential circulars. The circulars are the only
+documents that the site has as PDF only.
