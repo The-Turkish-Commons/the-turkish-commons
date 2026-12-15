@@ -26,6 +26,13 @@ Example (see ``docs/pipeline.md``)::
     [source_options]
     source_id = "example_docs"
 
+    [language]                   # optional; see docs/language.md
+    model = "models/glotlid/model_v4.bin"   # relative to this file
+    sha256 = "..."
+    languages = ["tur_Latn"]     # default
+    min_score = 0.5              # default 0.0
+    mode = "flag"                # "flag" (default) or "drop"
+
 Unknown keys are errors, so that a typo cannot silently fall back to a default.
 """
 
@@ -40,6 +47,7 @@ from types import MappingProxyType
 from typing import Any
 from urllib.parse import unquote, urlsplit
 
+from the_turkish_commons.core.language import TURKISH, is_valid_lang_code
 from the_turkish_commons.download import Checksum
 from the_turkish_commons.sources.registry import get_source
 
@@ -56,11 +64,15 @@ _TOP_KEYS = {
     "download",
     "inputs",
     "source_options",
+    "language",
 }
 _REQUIRED_TOP_KEYS = {"source", "snapshot", "run_id", "version", "inputs"}
 _RUN_KEYS = {"tasks", "workers"}
 _DOWNLOAD_KEYS = {"min_interval", "timeout", "retries", "respect_robots"}
 _INPUT_KEYS = {"url", "path", "sha256", "md5", "filename"}
+_LANGUAGE_KEYS = {"model", "sha256", "languages", "min_score", "mode"}
+_LANGUAGE_MODES = ("flag", "drop")
+_SHA256 = re.compile(r"[0-9a-f]{64}")
 
 
 class ConfigError(ValueError):
@@ -86,6 +98,19 @@ class DownloadSettings:
 
 
 @dataclass(frozen=True)
+class LanguageConfig:
+    """Language identification in the process stage (``docs/language.md``)."""
+
+    model: Path
+    sha256: str
+    languages: frozenset[str] = frozenset({TURKISH})
+    min_score: float = 0.0
+    mode: str = "flag"
+    """``flag`` adds ``wrong_language``/``low_language_score`` to ``quality_flags``;
+    ``drop`` rejects those documents."""
+
+
+@dataclass(frozen=True)
 class RunConfig:
     source: str
     snapshot: str
@@ -97,6 +122,7 @@ class RunConfig:
     tasks: int = 1
     workers: int = 1
     download: DownloadSettings = field(default_factory=DownloadSettings)
+    language: LanguageConfig | None = None
 
     @property
     def raw_dir(self) -> Path:
@@ -175,6 +201,38 @@ def parse_config(data: Mapping[str, Any], base_dir: Path) -> RunConfig:
             retries=_int(download, "retries", default=3, minimum=0),
             respect_robots=_bool(download, "respect_robots", default=True),
         ),
+        language=_language(data, base_dir),
+    )
+
+
+def _language(data: Mapping[str, Any], base_dir: Path) -> LanguageConfig | None:
+    if "language" not in data:
+        return None
+    table = _table(data, "language")
+    _check_keys("[language]", table, _LANGUAGE_KEYS, {"model", "sha256"})
+    model = Path(_string(table, "model"))
+    sha256 = _string(table, "sha256").lower()
+    if not _SHA256.fullmatch(sha256):
+        raise ConfigError("[language] sha256: expected 64 hexadecimal digits")
+    languages = table.get("languages", [TURKISH])
+    if (
+        not isinstance(languages, list)
+        or not languages
+        or not all(isinstance(code, str) and is_valid_lang_code(code) for code in languages)
+    ):
+        raise ConfigError("[language] languages: expected a list of codes such as 'tur_Latn'")
+    min_score = _float(table, "min_score", default=0.0, minimum=0.0)
+    if min_score > 1.0:
+        raise ConfigError("[language] min_score: expected a number between 0 and 1")
+    mode = _string(table, "mode", default="flag")
+    if mode not in _LANGUAGE_MODES:
+        raise ConfigError(f"[language] mode: expected one of {list(_LANGUAGE_MODES)}")
+    return LanguageConfig(
+        model=model if model.is_absolute() else base_dir / model,
+        sha256=sha256,
+        languages=frozenset(languages),
+        min_score=min_score,
+        mode=mode,
     )
 
 

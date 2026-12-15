@@ -132,6 +132,43 @@ wheels = [
 ]
 
 [[package]]
+name = "fasttext-turbo"
+version = "0.1.1"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "numpy", version = "2.4.6", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.12'" },
+    { name = "numpy", version = "2.5.5", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.12'" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/33/36/42d9d797ae168c6178806719fdb4f1ec0f048f827a67ae842cbc22860e0a/fasttext_turbo-0.1.1.tar.gz", hash = "sha256:d1e5182ada9869e81fd56498e216fa8816f0851fe562f6f72ebc4a48d3113b2f", size = 96159, upload-time = "2026-11-05T16:48:36.742Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/32/83/038b109aeac8856ab5291cd87dc4490b4199f249eb5e290fd81558cd3d59/fasttext_turbo-0.1.1-cp311-cp311-macosx_11_0_arm64.whl", hash = "sha256:fb16afd63e721d9016026bb80addacd6c5ca6c682cc8f564204a2aa87dfe11f7", size = 383551, upload-time = "2026-11-05T16:47:50.927Z" },
+    { url = "https://files.pythonhosted.org/packages/e6/7a/1dbf6cc74c42400e38123419bc2dbde44ed2b7f686f235a8ce4f7f47111d/fasttext_turbo-0.1.1-cp311-cp311-macosx_11_0_x86_64.whl", hash = "sha256:9d0d9583e9b4a86a4125cbe9f5b4cabdf5c529825219969d1b23485a0ae71543", size = 405314, upload-time = "2026-11-05T16:47:52.287Z" },
+    { url = "https://files.pythonhosted.org/packages/2c/10/1414ce114d8be07a0bf5ff3066683b7d09a8e2f15972877501425b288e67/fasttext_turbo-0.1.1-cp311-cp311-manylinux_2_27_aarch64.manylinux_2_28_aarch64.whl", hash = "sha256:47102417a549a75f44aae75a0b4d651ea9d058a369c77a4b905a53b5c39fd88e", size = 5485395, upload-time = "2026-11-05T16:47:53.734Z" },
+    { url = "https://files.pythonhosted.org/packages/f6/b3/687e3a146b6ff9bb64dce87be9f5ddd483d4d2d7585ac09a51074acf3da1/fasttext_turbo-0.1.1-cp311-cp311-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl", hash = "sha256:30744b55ade046cd8f78fb2141c94b44dffdedae632002ff52948a0ee3a325ee", size = 5608790, upload-time = "2026-11-05T16:47:55.61Z" },
+    { url = "https://files.pythonhosted.org/packages/2e/dd/ea6d36ed84506949854fe903ba0ffed17dbf18911705e1024e29799635ea/fasttext_turbo-0.1.1-cp311-cp311-win_amd64.whl", hash = "sha256:5017526cecae40782a48a59ded2dc36df6b86359108babef651adfbddc4e88fb", size = 500755, upload-time = "2026-11-05T16:47:57.117Z" },
+    { url = "https://files.pythonhosted.org/packages/5e/2c/9965038490b4d417ea643f9f30790ee00a92dad251d80779d044baf6f8eb/fasttext_turbo-0.1.1-cp312-cp312-macosx_11_0_arm64.whl", hash = "sha256:6e3a1489e003ebab85a8624e37530e9867adcc4685e4cd6192c4c53c15091d74", size = 385875, upload-time = "2026-11-05T16:47:58.811Z" },
+    { url = "https://files.pythonhosted.org/packages/b5/56/429e949684d240375a2ea499806019870f1680b1eb485837f98f7f63b156/fasttext_turbo-0.1.1-cp312-cp312-macosx_11_0_x86_64.whl", hash = "sha256:9ee6964b6f020fbc207f867fdc14b1df206ec20dc3af140cfdb960300a5f6804", size = 409274, upload-time = "2026-11-05T16:48:00.211Z" },
+    { url = "https://files.pythonhosted.org/packages/5f/9f/4283c6f27efa8796ee2cc6337ff8440586f9af67a57c1e3c514fcc4993bb/fasttext_turbo-0.1.1-cp312-cp312-manylinux_2_27_aarch64.manylinux_2_28_aarch64.whl", hash = "sha256:6ab61412db4981285fc43bd2fcdae06d75833008427e7a8931b0c48d1571206e", size = 5568682, upload-time = "2026-11-05T16:48:01.604Z" },
+    { url = "https://files.pythonhosted.org/packages/05/fb/863b805c680c9a69b73031700a6ebc1fd11ef327c3b917bfc069e2a72994/fasttext_turbo-0.1.1-cp312-cp312-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl", hash = "sha256:214d814a488f83dea694e5b81c3e2e65ef24520a7b5f82978b0e961f3d1a1935", size = 5705200, upload-time = "2026-11-05T16:48:03.233Z" },
+    { url = "https://files.pythonhosted.org/packages/83/8e/8cd897433946248da1fcad325789b6fde4a846f2b2317e4080227457f825/fasttext_turbo-0.1.1-cp312-cp312-win_amd64.whl", hash = "sha256:a6840ef57190bc74c98d394521dea66aa2c4f19d13c772c4cd6e23e839557cf5", size = 501546, upload-time = "2026-11-05T16:48:04.695Z" },
+    { url = "https://files.pythonhosted.org/packages/1c/8b/c85a157368f6934a02a0d01e9601473b02173338280314e15c74c211887b/fasttext_turbo-0.1.1-cp313-cp313-macosx_11_0_arm64.whl", hash = "sha256:938efed8a7bcb6e065f5876548450721da26696b0ef087255cc294f75d20bc35", size = 385972, upload-time = "2026-11-05T16:48:06.132Z" },
+    { url = "https://files.pythonhosted.org/packages/6e/b4/a1469194d5ee739c9a2e722b0151bf308e447cd99350374771f28c48f4d4/fasttext_turbo-0.1.1-cp313-cp313-macosx_11_0_x86_64.whl", hash = "sha256:70b020557bcd0b7ff0a51b163e67ea016d67fd605f6a2e7b11529733f4514174", size = 409329, upload-time = "2026-11-05T16:48:07.405Z" },
+    { url = "https://files.pythonhosted.org/packages/96/7b/8dc02849a574fe847a1016e0bd4efbdc2b122bebad08208c5002a4f598aa/fasttext_turbo-0.1.1-cp313-cp313-manylinux_2_27_aarch64.manylinux_2_28_aarch64.whl", hash = "sha256:59642b7af8af511c6293baf95f8f306d6c12f55f3b0ec28ebef5bc4cd068b1cb", size = 5567877, upload-time = "2026-11-05T16:48:08.734Z" },
+    { url = "https://files.pythonhosted.org/packages/45/0a/b66bdd189fa09e72e6ab281f5875001f5823e2e33a6ee49cb4fdb3fe0123/fasttext_turbo-0.1.1-cp313-cp313-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl", hash = "sha256:9294a0db07e3cc1efe6449d2073ea672c0d6cd9fef0ef6c40d3451301c138857", size = 5704937, upload-time = "2026-11-05T16:48:10.295Z" },
+    { url = "https://files.pythonhosted.org/packages/e9/e2/f651bb919c0c1b9d0b69f543bab6e4baa12723d65620104725ed4eef5a44/fasttext_turbo-0.1.1-cp313-cp313-win_amd64.whl", hash = "sha256:5425aebfb60003a46bad60a1f612d78c748642a51aecbdd09bd564c0dd9da901", size = 501530, upload-time = "2026-11-05T16:48:11.914Z" },
+    { url = "https://files.pythonhosted.org/packages/4b/24/3d27b9b713bd727bf2970127bdadb47d68455c9381a334bb137cd51d57ec/fasttext_turbo-0.1.1-cp314-cp314-macosx_11_0_arm64.whl", hash = "sha256:9c08397a1410d563a4dc48ff70fba43ea1ba272046686bf7725c4c0d59998bac", size = 386556, upload-time = "2026-11-05T16:48:13.318Z" },
+    { url = "https://files.pythonhosted.org/packages/76/eb/297a0cd8dad5e1ebaadeb2f837267bda22d85fd5ae9b71e3f9754558dfb0/fasttext_turbo-0.1.1-cp314-cp314-macosx_11_0_x86_64.whl", hash = "sha256:510faf9b5ee7fa74b9680bb40d9cee9aad705aa92af2391da134f0f149d99e5d", size = 409350, upload-time = "2026-11-05T16:48:14.854Z" },
+    { url = "https://files.pythonhosted.org/packages/d4/a9/c085b3b6a046f48c519570eaa6b94087c92b8cf5c2cc5c8c6473e2102e7d/fasttext_turbo-0.1.1-cp314-cp314-manylinux_2_27_aarch64.manylinux_2_28_aarch64.whl", hash = "sha256:d96be5426950a8d661af01b83264756b93d39942915a2edaf739513fa1508d85", size = 5566319, upload-time = "2026-11-05T16:48:16.362Z" },
+    { url = "https://files.pythonhosted.org/packages/e4/bd/de8fbb466fa90293682f8feeeeafaceec04a78204189ff44e7e42d232cf8/fasttext_turbo-0.1.1-cp314-cp314-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl", hash = "sha256:c1a5e8374a724825aad2e4949fddceaca399135d0daed4cde61c0d73c3f04b7f", size = 5701795, upload-time = "2026-11-05T16:48:17.997Z" },
+    { url = "https://files.pythonhosted.org/packages/7c/b8/330b0a551d5558e848fd2b8b3cb866ecca7deb9d25e26ccf3a3cb3e647e1/fasttext_turbo-0.1.1-cp314-cp314-win_amd64.whl", hash = "sha256:e9c76aeb993a4541b5c047feaeefa65dffdbde43fa21ff2b2f8b671fd2b3a591", size = 520003, upload-time = "2026-11-05T16:48:19.553Z" },
+    { url = "https://files.pythonhosted.org/packages/42/c9/35b1df78f839f711fdbbbb13f2e80d9c02c89eaaddb89f35da379d9b1173/fasttext_turbo-0.1.1-cp315-cp315-macosx_11_0_arm64.whl", hash = "sha256:365e9ce8547916571361b4a5a5f450d4c91bddf3e79d302524f4a78fe1568111", size = 387299, upload-time = "2026-11-05T16:48:20.949Z" },
+    { url = "https://files.pythonhosted.org/packages/88/17/79273e010a4c0653a0ea7517ccb7e4aacc2b9238fec700d03561ff098251/fasttext_turbo-0.1.1-cp315-cp315-macosx_11_0_x86_64.whl", hash = "sha256:95daeef2d3e4f01f0f9ebaf4caf6bb165f5aafb469d085935322c79b45ae9094", size = 409340, upload-time = "2026-11-05T16:48:22.277Z" },
+    { url = "https://files.pythonhosted.org/packages/bb/f9/0c03e3913e619d6e45497e056c19ade37c6e1399bdd752b42e75cfb62942/fasttext_turbo-0.1.1-cp315-cp315-manylinux_2_27_aarch64.manylinux_2_28_aarch64.whl", hash = "sha256:efffdfec1442ded599afba8dcd232258655b7020217681eb2b237db59f949686", size = 5569708, upload-time = "2026-11-05T16:48:23.774Z" },
+    { url = "https://files.pythonhosted.org/packages/2e/ce/254c36fecdf1ba2ede93970db2f72022413ff913d9000b3f60cec37b2268/fasttext_turbo-0.1.1-cp315-cp315-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl", hash = "sha256:102f9b9d074f4948471943ccfe1bafcc025a6968601dcf7c5d2d98534362053b", size = 5709353, upload-time = "2026-11-05T16:48:25.306Z" },
+    { url = "https://files.pythonhosted.org/packages/85/ea/e6f4fe2772dcf6d8d983da853f80d5f29289b5ef23e6f18036a7903e6d16/fasttext_turbo-0.1.1-cp315-cp315-win_amd64.whl", hash = "sha256:7be52b831f0ad5977cc007d98cb6e26180999a59fe641143d04178f4d4157517", size = 520004, upload-time = "2026-11-05T16:48:26.705Z" },
+]
+
+[[package]]
 name = "filelock"
 version = "4.5.3"
 source = { registry = "https://pypi.org/simple" }
@@ -1125,6 +1162,7 @@ version = "0.0.0"
 source = { editable = "." }
 dependencies = [
     { name = "datatrove" },
+    { name = "fasttext-turbo" },
     { name = "ftfy" },
     { name = "mwparserfromhell" },
     { name = "orjson" },
@@ -1145,6 +1183,7 @@ dev = [
 [package.metadata]
 requires-dist = [
     { name = "datatrove", specifier = "==0.11.0" },
+    { name = "fasttext-turbo", specifier = ">=0.1.1" },
     { name = "ftfy", specifier = ">=6.2" },
     { name = "mwparserfromhell", specifier = ">=0.7.3" },
     { name = "orjson", specifier = ">=3.10" },
