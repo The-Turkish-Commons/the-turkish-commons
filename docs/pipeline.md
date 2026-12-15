@@ -127,7 +127,11 @@ recorded in the manifests like other inputs, but they are not given to the reade
 read. Every side input named in `source_options` must be among the inputs.
 
 **Sources.** `jsonl` reads documents that already carry their metadata; `wikipedia` reads Turkish
-Wikipedia from a CirrusSearch dump (see `wikipedia.md` and `configs/wikipedia_tr.toml`).
+Wikipedia from a CirrusSearch dump (see `wikipedia.md` and `configs/wikipedia_tr.toml`); `tatoeba`
+reads Turkish Tatoeba sentences (see `tatoeba.md` and `configs/tatoeba_tur.toml`).
+
+**Snapshot.** Readers get the run's `snapshot`. A source whose files carry their own date (such as
+the Wikipedia dump name) may use that instead.
 
 **Output guard.** A new run stops before doing anything if `data/interim/<source>/<run_id>/`
 already exists, or if `data/processed/<version>/` already holds output for the same `source_id`.

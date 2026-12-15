@@ -3,7 +3,9 @@
 ``ttc run CONFIG [--resume] [--workers N]`` downloads a source's inputs and runs
 its split and process stages (see ``docs/pipeline.md``). ``ttc sources`` lists
 the sources that can be run. ``ttc wikidata-humans OUTPUT`` saves the Wikidata
-list that the Wikipedia source needs (see ``docs/wikipedia.md``).
+list that the Wikipedia source needs (see ``docs/wikipedia.md``), and
+``ttc tatoeba-licenses OUTPUT`` the license exceptions that the Tatoeba source
+needs (see ``docs/tatoeba.md``).
 
 Exit codes: 0 success, 1 run error, 2 invalid configuration or usage.
 """
@@ -22,6 +24,7 @@ from the_turkish_commons.log import configure_logging
 from the_turkish_commons.provenance import ManifestMismatchError
 from the_turkish_commons.runner import InputError, OutputExistsError, run_source
 from the_turkish_commons.sources.registry import available_sources, get_source
+from the_turkish_commons.sources.tatoeba import fetch_license_exceptions
 from the_turkish_commons.sources.wikipedia import QLEVER_ENDPOINT, fetch_wikidata_humans
 
 
@@ -43,7 +46,23 @@ def _parser() -> argparse.ArgumentParser:
     )
     humans.add_argument("output", type=Path, help="TSV file to write (with OUTPUT.json)")
     humans.add_argument("--endpoint", default=QLEVER_ENDPOINT, help="QLever Wikidata API")
+    licenses = commands.add_parser(
+        "tatoeba-licenses",
+        help="save the Turkish Tatoeba sentences that are not CC BY 2.0 FR (Tatoeba input)",
+    )
+    licenses.add_argument("output", type=Path, help="TSV file to write (with OUTPUT.json)")
     return parser
+
+
+def _tatoeba_licenses(output: Path) -> int:
+    configure_logging()
+    try:
+        record = fetch_license_exceptions(output)
+    except (FileExistsError, ValueError, DownloadError) as error:
+        print(f"ttc: error: {error}", file=sys.stderr)
+        return 1
+    print(json.dumps({"output": str(output), **record}, indent=2))
+    return 0
 
 
 def _wikidata_humans(output: Path, endpoint: str) -> int:
@@ -67,6 +86,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         return 0
     if args.command == "wikidata-humans":
         return _wikidata_humans(args.output, args.endpoint)
+    if args.command == "tatoeba-licenses":
+        return _tatoeba_licenses(args.output)
     if args.workers is not None and args.workers < 1:
         parser.error("--workers must be at least 1")
     configure_logging()
