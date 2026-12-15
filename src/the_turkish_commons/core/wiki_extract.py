@@ -29,6 +29,12 @@ search window is looked up once more with a unique anchor in the rest of A
 - A B line that cannot be located keeps its own wikitext rendering
   (``origin="b"``), so that its content is not lost silently, unless every one
   of its words is in the ``a_only`` block kept for the same gap.
+
+``to_markdown`` also removes markup that the search text and the wikitext rendering
+leave behind outside code blocks: behaviour switches (``__NOTOC__``,
+``__İÇİNDEKİLER__``), transclusion tags (``<noinclude>``, ``<onlyinclude>``),
+layout tags (``<center>``, ``<small>``) and Parsoid tags with an ``mw`` id
+(``<i id="mwAB">x</i>`` becomes ``x``).
 """
 
 from __future__ import annotations
@@ -63,6 +69,12 @@ _ANCHOR = 4  # anchor length in words
 _TRIES = 6  # anchor positions tried per segment
 _WORD = re.compile(r"\w+")
 _SPACES = re.compile(r"\s+")
+_STRIPPED_MARKUP = re.compile(
+    r"( ?)(?:__[A-ZÇĞİÖŞÜ]{3,}__"  # behaviour switch
+    r"|(?i:</?(?:noinclude|includeonly|onlyinclude|center|small)\b[^>]*>))"
+    r"( ?)"
+)
+_PARSOID_TAG = re.compile(r'<(\w+) id="mw[^"]*"[^>]*>(.*?)</\1>', re.DOTALL)
 
 
 @dataclass(frozen=True, slots=True)
@@ -130,13 +142,35 @@ def to_markdown(blocks: Sequence[Block]) -> str:
     """
     parts: list[str] = []
     for block in blocks:
-        if block.kind == "heading":
-            parts.append(f"{'#' * max(block.level, 2)} {block.lines[0].text}")
-        elif block.kind in ("table", "code"):
+        if block.kind == "code":
             parts.append(block.lines[0].text)
+        elif block.kind == "heading":
+            title = strip_leftover_markup(block.lines[0].text)
+            if title:
+                parts.append(f"{'#' * max(block.level, 2)} {title}")
+        elif block.kind == "table":
+            parts.append(strip_leftover_markup(block.lines[0].text))
         else:
-            parts.append("\n".join(_render_lines(block.lines)))
+            parts.append(strip_leftover_markup("\n".join(_render_lines(block.lines))))
     return "\n\n".join(part for part in parts if part)
+
+
+def strip_leftover_markup(text: str) -> str:
+    """Remove behaviour switches and leftover tags; drop lines that only held them."""
+    previous = None
+    while previous != text:  # nested Parsoid tags
+        previous, text = text, _PARSOID_TAG.sub(r"\2", text)
+    lines = []
+    for line in text.split("\n"):
+        cleaned = _STRIPPED_MARKUP.sub(_one_space, line).rstrip()
+        if cleaned.strip() or not line.strip():
+            lines.append(cleaned)
+    return "\n".join(lines).strip("\n")
+
+
+def _one_space(match: re.Match[str]) -> str:
+    """Keep one of the spaces around removed markup, so words stay apart."""
+    return " " if match.group(1) or match.group(2) else ""
 
 
 @dataclass(frozen=True, slots=True)
