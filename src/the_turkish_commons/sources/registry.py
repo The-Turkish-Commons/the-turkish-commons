@@ -22,6 +22,7 @@ BUILTIN_SOURCES: dict[str, str] = {
     "jsonl": "the_turkish_commons.sources.jsonl",
     "mevzuat": "the_turkish_commons.sources.mevzuat",
     "tatoeba": "the_turkish_commons.sources.tatoeba",
+    "wikibooks": "the_turkish_commons.sources.wikibooks",
     "wikipedia": "the_turkish_commons.sources.wikipedia",
     "wiktionary": "the_turkish_commons.sources.wiktionary",
 }

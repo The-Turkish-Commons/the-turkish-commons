@@ -78,7 +78,9 @@ Turkish Wikipedia also needs a Wikidata list first (`uv run ttc wikidata-humans 
 license exceptions (`uv run ttc tatoeba-licenses OUTPUT.tsv`); see [docs/tatoeba.md](docs/tatoeba.md).
 Legislation is collected with `ttc mevzuat-list`, `mevzuat-fetch` and `mevzuat-pack`; see
 [docs/mevzuat.md](docs/mevzuat.md). Turkish Wiktionary needs only its dump; see
-[docs/wiktionary.md](docs/wiktionary.md) and `configs/wiktionary_tr.toml`.
+[docs/wiktionary.md](docs/wiktionary.md) and `configs/wiktionary_tr.toml`. Turkish Wikibooks needs
+its dump and the list of excluded books; see [docs/wikibooks.md](docs/wikibooks.md) and
+`configs/wikibooks_tr.toml`.
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) for conventions.
 
