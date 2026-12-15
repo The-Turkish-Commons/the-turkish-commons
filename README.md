@@ -76,6 +76,8 @@ Run a source with `uv run ttc run path/to/config.toml`; see
 Turkish Wikipedia also needs a Wikidata list first (`uv run ttc wikidata-humans OUTPUT.tsv`); see
 [docs/wikipedia.md](docs/wikipedia.md#running) and `configs/wikipedia_tr.toml`. Tatoeba needs its
 license exceptions (`uv run ttc tatoeba-licenses OUTPUT.tsv`); see [docs/tatoeba.md](docs/tatoeba.md).
+Legislation is collected with `ttc mevzuat-list`, `mevzuat-fetch` and `mevzuat-pack`; see
+[docs/mevzuat.md](docs/mevzuat.md).
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) for conventions.
 

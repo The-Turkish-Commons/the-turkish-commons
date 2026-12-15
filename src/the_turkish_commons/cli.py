@@ -17,12 +17,14 @@ import json
 import sys
 from collections.abc import Sequence
 from pathlib import Path
+from typing import Any
 
 from the_turkish_commons.config import ConfigError, load_config
 from the_turkish_commons.download import DownloadError
 from the_turkish_commons.log import configure_logging
 from the_turkish_commons.provenance import ManifestMismatchError
 from the_turkish_commons.runner import InputError, OutputExistsError, run_source
+from the_turkish_commons.sources.mevzuat_fetch import fetch_list, fetch_pages, pack
 from the_turkish_commons.sources.registry import available_sources, get_source
 from the_turkish_commons.sources.tatoeba import fetch_license_exceptions
 from the_turkish_commons.sources.wikipedia import QLEVER_ENDPOINT, fetch_wikidata_humans
@@ -51,7 +53,39 @@ def _parser() -> argparse.ArgumentParser:
         help="save the Turkish Tatoeba sentences that are not CC BY 2.0 FR (Tatoeba input)",
     )
     licenses.add_argument("output", type=Path, help="TSV file to write (with OUTPUT.json)")
+    mevzuat_list = commands.add_parser(
+        "mevzuat-list", help="save the group A documents listed on mevzuat.gov.tr"
+    )
+    mevzuat_list.add_argument("output", type=Path, help="JSON Lines file to write (with .json)")
+    mevzuat_fetch = commands.add_parser(
+        "mevzuat-fetch", help="download the text of each listed document (resumable)"
+    )
+    mevzuat_fetch.add_argument("list", type=Path, help="list written by mevzuat-list")
+    mevzuat_fetch.add_argument("pages", type=Path, help="directory for the pages")
+    mevzuat_fetch.add_argument("--limit", type=int, help="download at most this many pages")
+    mevzuat_pack = commands.add_parser(
+        "mevzuat-pack", help="pack the list and the pages into one run input"
+    )
+    mevzuat_pack.add_argument("list", type=Path)
+    mevzuat_pack.add_argument("pages", type=Path)
+    mevzuat_pack.add_argument("output", type=Path, help=".jsonl.gz file to write (with .json)")
     return parser
+
+
+def _mevzuat(args: argparse.Namespace) -> int:
+    configure_logging()
+    try:
+        if args.command == "mevzuat-list":
+            result: dict[str, Any] = fetch_list(args.output)
+        elif args.command == "mevzuat-fetch":
+            result = dict(fetch_pages(args.list, args.pages, limit=args.limit))
+        else:
+            result = pack(args.list, args.pages, args.output)
+    except (FileExistsError, ValueError, DownloadError, OSError) as error:
+        print(f"ttc: error: {error}", file=sys.stderr)
+        return 1
+    print(json.dumps(result, indent=2))
+    return 0
 
 
 def _tatoeba_licenses(output: Path) -> int:
@@ -88,6 +122,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         return _wikidata_humans(args.output, args.endpoint)
     if args.command == "tatoeba-licenses":
         return _tatoeba_licenses(args.output)
+    if args.command in ("mevzuat-list", "mevzuat-fetch", "mevzuat-pack"):
+        return _mevzuat(args)
     if args.workers is not None and args.workers < 1:
         parser.error("--workers must be at least 1")
     configure_logging()
