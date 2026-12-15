@@ -312,7 +312,9 @@ def page_titles(tag: Tag, available: Callable[[str], list[int]]) -> list[str]:
         high = int(end) if end else max(available_numbers, default=None)
         if low is None or high is None:
             raise TransclusionError("missing_page", f"{index}/{start or end}")
-        numbers = list(range(low, high + 1))
+        # Scanned pages are numbered from 1, so ``from=0`` (as on Kürk Mantolu Madonna)
+        # names no page of its own: the range starts at page 1.
+        numbers = list(range(max(low, 1), high + 1))
     if include:
         numbers = sorted(set(numbers) | set(_numbers(include)))
     if exclude:
