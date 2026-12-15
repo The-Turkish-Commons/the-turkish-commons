@@ -7,6 +7,9 @@ Options:
 
 - ``excluded_books`` (required): names of the books left out, a list that may be
   empty. A book is the part of a page's full title before the first ``/``.
+- ``language_lesson_books`` (optional): names of the books that teach another
+  language. Their pages are kept with the quality flag ``language_lesson``, because
+  much of their text is in the language taught.
 
 Each primary page in a content namespace (books, the Yemek cookbook and Vikiçocuk)
 becomes a document whose text is extracted like a Wikipedia article's
@@ -31,7 +34,7 @@ from the_turkish_commons.core.ids import document_id
 from the_turkish_commons.core.wiki_extract import extract_article, to_markdown
 from the_turkish_commons.core.wikibooks import DOC_TYPES, book_name, exclusion, full_title
 from the_turkish_commons.core.wikitext import heading_key
-from the_turkish_commons.dt.steps import READER_STEP, mark_rejected
+from the_turkish_commons.dt.steps import READER_STEP, add_flag, mark_rejected
 from the_turkish_commons.sources import cirrus
 from the_turkish_commons.sources.cirrus import CirrusDumpReader
 from the_turkish_commons.sources.registry import SourceInputs, SourceSpec
@@ -39,6 +42,8 @@ from the_turkish_commons.sources.registry import SourceInputs, SourceSpec
 logger = logging.getLogger(__name__)
 
 SOURCE_ID = "wikibooks_tr"
+LANGUAGE_LESSON = "language_lesson"
+"""Quality flag of the pages of books that teach another language."""
 WIKI = "trwikibooks"
 PAGE_URL = "https://tr.wikibooks.org/wiki/"
 LICENSE = "CC-BY-SA-4.0"
@@ -57,10 +62,18 @@ class CirrusWikibooksReader(CirrusDumpReader):
     namespaces = frozenset(DOC_TYPES)
 
     def __init__(
-        self, raw_dir: str | Path, paths_file: str | Path, excluded_books: Sequence[str]
+        self,
+        raw_dir: str | Path,
+        paths_file: str | Path,
+        excluded_books: Sequence[str],
+        language_lesson_books: Sequence[str] = (),
     ) -> None:
         super().__init__(raw_dir, paths_file)
         self.excluded_books = frozenset(excluded_books)
+        self.language_lesson_books = frozenset(language_lesson_books)
+        overlap = sorted(self.excluded_books & self.language_lesson_books)
+        if overlap:
+            raise ValueError(f"books both excluded and language lessons: {overlap}")
         self.books_found: set[str] = set()
 
     # datatrove annotates this with its DocumentsPipeline NewType, which a generator cannot
@@ -72,11 +85,11 @@ class CirrusWikibooksReader(CirrusDumpReader):
         world_size: int = 1,
     ) -> Iterator[Document]:
         yield from super().run(data, rank, world_size)
-        missing = sorted(self.excluded_books - self.books_found)
+        missing = sorted((self.excluded_books | self.language_lesson_books) - self.books_found)
         if missing:
             # A misspelt name would let the book in: say which names matched no page.
             logger.warning(
-                "excluded books not found in the files of this task",
+                "listed books not found in the files of this task",
                 extra={"books": missing, "rank": rank},
             )
 
@@ -106,7 +119,7 @@ class CirrusWikibooksReader(CirrusDumpReader):
         document = Document(text="", id=document_id(SOURCE_ID, source_doc_id), metadata=metadata)
         self.stat_update(f"doc_type_{DOC_TYPES[namespace]}")
         book = book_name(title)
-        if book in self.excluded_books:
+        if book in self.excluded_books or book in self.language_lesson_books:
             self.books_found.add(book)
         excluded = exclusion(title, list(record.get("template") or ()), self.excluded_books)
         if excluded is not None:
@@ -132,27 +145,31 @@ class CirrusWikibooksReader(CirrusDumpReader):
             self.stat_update(f"dropped_section:{heading_key(title_dropped)}")
         if not document.text.strip():
             mark_rejected(document, READER_STEP, "empty_text", None)
+        elif book in self.language_lesson_books:
+            add_flag(document, LANGUAGE_LESSON)
+            self.stat_update(LANGUAGE_LESSON)
         return document
 
 
-def _excluded_books(options: Mapping[str, Any]) -> list[str]:
-    books = options["excluded_books"]
+def _books(options: Mapping[str, Any], key: str) -> list[str]:
+    books = options.get(key, [])
     if not isinstance(books, list) or not all(isinstance(book, str) for book in books):
-        raise ValueError("excluded_books must be a list of book names")
+        raise ValueError(f"{key} must be a list of book names")
     for book in books:
         if not book or book != book.strip() or "/" in book:
-            raise ValueError(f"excluded_books: {book!r} is not a book name")
+            raise ValueError(f"{key}: {book!r} is not a book name")
     duplicates = sorted({book for book in books if books.count(book) > 1})
     if duplicates:
-        raise ValueError(f"excluded_books: {duplicates} listed more than once")
+        raise ValueError(f"{key}: {duplicates} listed more than once")
     return books
 
 
 def _build_reader(inputs: SourceInputs, options: Mapping[str, Any]) -> CirrusWikibooksReader:
-    books = _excluded_books(options)
+    excluded = _books(options, "excluded_books")
+    lessons = _books(options, "language_lesson_books")
     for name in inputs.files:
         cirrus.dump_snapshot(name, WIKI)
-    return CirrusWikibooksReader(inputs.raw_dir, inputs.paths_file, books)
+    return CirrusWikibooksReader(inputs.raw_dir, inputs.paths_file, excluded, lessons)
 
 
 SOURCE = SourceSpec(
@@ -161,4 +178,5 @@ SOURCE = SourceSpec(
     source_id=lambda options: SOURCE_ID,
     build_reader=_build_reader,
     required_options=frozenset({"excluded_books"}),
+    optional_options=frozenset({"language_lesson_books"}),
 )

@@ -36,9 +36,15 @@ def test_spans() -> None:
         '{|\n! A !! B !! C\n|-\n| rowspan="2" | x || colspan="2" | y\n|-\n| z || w\n|-\n'
         '| colspan="9999" | geniş\n|}'
     )
-    rows = convert(wikitext).split("\n")
-    assert [row[:18] for row in rows[2:4]] == ["| x | y |  |  |  |", "| x | z | w |  |  "]
-    assert rows[4].count("|") == 51  # the span is capped at 50 columns
+    # The span is capped at 50 columns, and the columns that only it reaches are empty in
+    # every row, so they are dropped.
+    assert convert(wikitext).split("\n") == [
+        "| A | B | C |",
+        "|---|---|---|",
+        "| x | y |  |",
+        "| x | z | w |",
+        "| geniş |  |  |",
+    ]
 
 
 def test_implicit_first_row_caption_in_row_and_pipes() -> None:
@@ -107,3 +113,16 @@ def test_heading_with_only_a_table_is_kept() -> None:
     wikitext = "Giriş cümlesi burada.\n\n== Liste ==\n{|\n! A !! B\n|-\n| 1 || 2\n|}\n"
     extraction = extract_article("Giriş cümlesi burada.", wikitext)
     assert [block.kind for block in extraction.blocks] == ["text", "heading", "table"]
+
+
+def test_attribute_only_cells_and_empty_columns() -> None:
+    wikitext = '{|\n! A !! B !! C\n|-\n| colspan="3" {{oBoş}}\n|-\n| 1 || 2 || 3\n|}'
+    assert convert(wikitext) == "| A | B | C |\n|---|---|---|\n| 1 | 2 | 3 |"
+    # A column that no row fills is dropped.
+    assert convert("{|\n! A !! !! C\n|-\n| 1 || || 3\n|}") == "| A | C |\n|---|---|\n| 1 | 3 |"
+
+
+def test_ipa_templates() -> None:
+    assert convert("{|\n! Ses !! Örnek\n|-\n| {{IPA|-|ʈ}} || {{IPA link|ɖ}}\n|}") == (
+        "| Ses | Örnek |\n|---|---|\n| ʈ | ɖ |"
+    )

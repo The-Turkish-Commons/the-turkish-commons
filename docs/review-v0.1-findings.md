@@ -37,6 +37,50 @@ The reviewer read the v2 review files.
   almost no Turkish probability (309 flagged Tatoeba sentences under 1%), so the script test is used
   instead.
 
+## Third review (2026-12-15)
+
+The reviewer read the v3 review files and listed ten points. Each was checked against the data and
+the release was rebuilt as v0.1-dev3. Counts are documents with the pattern in the whole release,
+outside code blocks and `$...$` math, before (v0.1-dev) and after (v0.1-dev3).
+
+| Pattern | Wikipedia | Wikibooks |
+|---|---|---|
+| Raw table markup (`{\|`, `\|-`, `\|}`, `colspan=`) | 5,423 → 252 | 23 → 6 |
+| `{\displaystyle` | 1,274 → 2 | 2 → 0 |
+| `{{` or `}}` | 2,565 → 1 | 10 → 0 |
+| `[[` or `]]` | 1,451 → 0 | 4 → 0 |
+| Empty parentheses | 915 → 225 | 193 → 122 |
+| `[edit]`-style links | 6 → 3 | 13 → 0 |
+| Lines with `←`, `→`, "listesine dön" or a pager | 1,267 → 1,154 | 170 → 60 |
+| U+FFFD | 2 → 2 | 1 → 1 |
+
+Math is now kept once, as LaTeX in `$...$`; counted inside math, `{{` appears in 987 Wikipedia
+articles and `\displaystyle` in 20, all as TeX. Of the remaining raw table markup, 168 articles have
+a nested table flattened into a Markdown table cell. Of the empty parentheses, 115 are function
+calls such as `wait()` and about 80 are empty cells in road lists. The U+FFFD characters are in the
+source text. The remaining arrow lines are content (station lists, sound changes such as
+`*el → *elig`), apart from 4 Origami pages.
+
+- **Tables and math:** repaired as above (`wikipedia.md`). Paragraphs that are only a flattened
+  table are dropped; their content is lost, not rebuilt.
+- **Wiktionary conjugation pages:** 362,543 of 522,116 entries are generated inflected forms. They
+  already carry `doc_type: inflected_form` and are kept, so users can filter them. Some forms are
+  unusual ("atabilmeyeceksin"), but others the reviewer called wrong are valid colloquial Turkish
+  ("kalmıyordular"). Language flags fell from 103 to 5 (`language.md`).
+- **Language ID on prose only:** code blocks, math, table rows, and lists and headings when enough
+  prose is left, are left out of the scored text. This also covers the Wikipedia taxonomy pages.
+- **Tatoeba:** `min_turkish = 0.01` drops 13 sentences; all are foreign or a formula. Shorter
+  sentences are still not judged.
+- **Wikibooks:** 52 language-course books are tagged `language_lesson`; English pages stay flagged
+  `wrong_language` instead of removed. The release has 1,711 pages: of 2,394 records in the dump, 441
+  are redirects, 1 is not an article, 153 are in excluded books and 87 are empty after extraction.
+- **Wikisource:** the 19 documents are the reviewed list in `core.wikisource`; the other 9,584 pages
+  are left out on purpose.
+- **Noncharacters** are removed in normalisation, and Wikibooks navigation lines are dropped.
+
+Not done: Wikisource cover and imprint lines (plan item 5), the dataset card (item 8), a minimum
+prose filter for Wikibooks, and OCR or NSFW checks.
+
 ## Plan, in order
 
 1. Convert or drop raw `{|` tables, and remove `colspan`/`rowspan`/`style` attributes left in
@@ -54,3 +98,6 @@ The reviewer read the v2 review files.
 9. Wiktionary: identify the language from definition lines only, or turn language flags off for
    this source (54 entries are still flagged, mostly Turkish).
 10. Rebuild the release after these fixes and the Mevzuat run, and redo the review samples.
+
+Status after the third review: items 1, 2, 3, 4, 6 and 9 are done; 7 is done in the review files
+sent to the reviewer but not in `ttc review-sample`; 5 and 8 are open; 10 waits for the Mevzuat run.

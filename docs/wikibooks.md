@@ -43,8 +43,13 @@ Everything else is kept, including the small books, the cookbook and Vikiçocuk.
 stay in: their foreign-language examples are flagged by the later steps (`non_latin_paragraph`,
 language identification), not removed here. Programming books stay in with their code.
 
-A name that matches no page is reported in the log ("excluded books not found"), so that a
-misspelt name does not let a book in unnoticed. The reader's stats count the rejected pages of each
+**Language courses.** The books named in the `language_lesson_books` option (the courses of
+other languages, 52 books in the run configuration; the Türkçe book is not among them) are kept,
+and each of their pages gets the `language_lesson` quality flag, so that a user can leave out
+text that is half in another language. A book cannot be in both lists.
+
+A name in either list that matches no page is reported in the log ("listed books not found in
+the files of this task"), so that a misspelt name does not go unnoticed. The reader's stats count the rejected pages of each
 excluded book (`excluded_book:<book>`).
 
 **Pages waiting for translation.** A page that carries the `Çeviri` template (`Şablon:Çeviri`,

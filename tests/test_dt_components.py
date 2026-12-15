@@ -200,6 +200,26 @@ class TestLanguageFilter:
         with pytest.raises(ValueError):
             LanguageFilter(FakeLanguageIdentifier(), frozenset({"tur_Latn"}), 0.5, min_chars=-1)
 
+    def test_min_turkish_judges_by_the_probability_of_turkish(self) -> None:
+        from synthetic import FakeLanguageIdentifier
+        from the_turkish_commons.dt.steps import LanguageFilter
+
+        # English at 0.995 leaves Turkish 0.005, below 0.01; at 0.95 it leaves 0.05.
+        sure = LanguageFilter(
+            FakeLanguageIdentifier(0.995), frozenset({"tur_Latn"}), 0.5, min_turkish=0.01
+        )
+        unsure = LanguageFilter(
+            FakeLanguageIdentifier(0.95), frozenset({"tur_Latn"}), 0.5, min_turkish=0.01
+        )
+        english = as_document(make_record(1))
+        english.text = "An English sentence that is long enough to be judged here."
+        assert sure.filter(english) == (False, "wrong_language")
+        other = as_document(make_record(2))
+        other.text = english.text
+        assert unsure.filter(other) is True
+        with pytest.raises(ValueError):
+            LanguageFilter(FakeLanguageIdentifier(), frozenset({"tur_Latn"}), 0.5, min_turkish=2)
+
     @pytest.mark.parametrize("mode", ["flag", "drop"])
     def test_short_prose_is_identified_but_not_judged(self, mode: str) -> None:
         from synthetic import FakeLanguageIdentifier
