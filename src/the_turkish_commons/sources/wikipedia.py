@@ -25,16 +25,13 @@ import dataclasses
 import hashlib
 import json
 import logging
-import re
-from collections.abc import Iterator, Mapping
+from collections.abc import Mapping
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
-from urllib.parse import quote, urlencode
+from urllib.parse import urlencode
 
-import orjson
 from datatrove.data import Document
-from datatrove.pipeline.readers.jsonl import JsonlReader
 
 from the_turkish_commons.core.ids import document_id
 from the_turkish_commons.core.wiki_extract import extract_article, to_markdown
@@ -46,6 +43,8 @@ from the_turkish_commons.core.wikipedia import (
 from the_turkish_commons.core.wikitext import heading_key
 from the_turkish_commons.download import Downloader, file_digest
 from the_turkish_commons.dt.steps import READER_STEP, mark_rejected
+from the_turkish_commons.sources import cirrus
+from the_turkish_commons.sources.cirrus import CirrusDumpReader
 from the_turkish_commons.sources.registry import SourceInputs, SourceSpec
 
 logger = logging.getLogger(__name__)
@@ -57,12 +56,9 @@ LICENSE = "CC-BY-SA-4.0"
 LICENSE_EVIDENCE = "https://dumps.wikimedia.org/legal.html"
 QLEVER_ENDPOINT = "https://qlever.dev/api/wikidata"
 
-_DUMP_FILE = re.compile(rf"^({WIKI}_content-[0-9]{{8}})-[0-9]{{5}}\.json(?:\.bz2|\.gz)?$")
-_URL_SAFE = "/:(),'!*@;$"
-
 
 def article_url(title: str) -> str:
-    return ARTICLE_URL + quote(title.replace(" ", "_"), safe=_URL_SAFE)
+    return cirrus.page_url(ARTICLE_URL, title)
 
 
 def record_path(tsv_path: Path) -> Path:
@@ -136,19 +132,14 @@ def fetch_wikidata_humans(
 
 def dump_snapshot(filename: str) -> str:
     """``trwiki_content-20261213`` for ``trwiki_content-20261213-00000.json.bz2``."""
-    match = _DUMP_FILE.match(filename)
-    if match is None:
-        raise ValueError(
-            f"{filename!r} is not a {WIKI} CirrusSearch dump file "
-            f"({WIKI}_content-YYYYMMDD-NNNNN.json.bz2)"
-        )
-    return match.group(1)
+    return cirrus.dump_snapshot(filename, WIKI)
 
 
-class CirrusWikipediaReader(JsonlReader):
+class CirrusWikipediaReader(CirrusDumpReader):
     """Read CirrusSearch dump files into Wikipedia article documents."""
 
     name = "ttc:wikipedia_cirrus"
+    wiki = WIKI
 
     def __init__(
         self,
@@ -156,39 +147,10 @@ class CirrusWikipediaReader(JsonlReader):
         paths_file: str | Path,
         humans: Mapping[str, tuple[int, ...]],
     ) -> None:
-        super().__init__(
-            str(raw_dir), paths_file=str(paths_file), compression="infer", add_file_path=False
-        )
-        self.raw_dir = Path(raw_dir)
+        super().__init__(raw_dir, paths_file)
         self.humans = dict(humans)
 
-    # datatrove annotates this as its DocumentsPipeline NewType, which a generator cannot return.
-    def read_file(self, filepath: str) -> Iterator[Document]:  # type: ignore[override]
-        snapshot = dump_snapshot(Path(filepath).name)
-        modified = (self.raw_dir / filepath).stat().st_mtime
-        fetch_date = datetime.fromtimestamp(modified, UTC).date().isoformat()
-        with self.data_folder.open(filepath, "r", compression=self.compression) as handle:
-            for line_number, line in enumerate(handle):
-                with self.track_time():
-                    try:
-                        record = orjson.loads(line)
-                    except orjson.JSONDecodeError as error:
-                        raise ValueError(f"{filepath}:{line_number}: invalid JSON") from error
-                    document = self._document(record, snapshot, fetch_date)
-                if document is not None:
-                    yield document
-
-    def _document(self, record: Any, snapshot: str, fetch_date: str) -> Document | None:
-        if not isinstance(record, dict):
-            raise ValueError("a dump line is not a JSON object")
-        if set(record) == {"index"}:
-            return None  # bulk action line
-        if record.get("page_type") != "primary":
-            self.stat_update("skipped_redirect")
-            return None
-        if record.get("namespace") != 0 or record.get("content_model") != "wikitext":
-            self.stat_update("skipped_not_article")
-            return None
+    def _document(self, record: dict[str, Any], snapshot: str, fetch_date: str) -> Document:
         title = str(record["title"])
         source_doc_id = str(record["page_id"])
         url = article_url(title)
