@@ -1,0 +1,48 @@
+# Turkish Wikibooks (Vikikitap) from the CirrusSearch index dump of 2026-12-13 (see
+# docs/wikibooks.md).
+#
+# The dump has no published checksum. After the first download, copy the SHA-256 value from the
+# run's manifest into a sha256 = "..." line so that later runs verify the same file.
+
+source = "wikibooks"
+snapshot = "20261213"
+run_id = "2026-12-15-a"
+version = "v0.1-dev"
+data_dir = "../data"
+
+[download]
+min_interval = 1.0
+
+[[inputs]]
+url = "https://dumps.wikimedia.org/other/cirrus_search_index/20261213/index_name=trwikibooks_content/trwikibooks_content-20261213-00000.json.bz2"
+
+[source_options]
+# Books left out after the book-by-book review of 2026-12-15 (docs/wikibooks.md#books).
+excluded_books = [
+    # Help and discussion pages
+    "Vikikitap'ı Kullanma",
+    "Vikikitap tartışma - köy çeşmesi",
+    # Mostly English, waiting for translation
+    "Merkezi Sinir Sistemi Tümörleri",
+    "Joomla Geliştirici Kılavuzu",
+    # Phrase and sentence lists in other languages
+    "Cümle Deposu",
+    "Çok Dilli Konuşma Kılavuzu",
+    # Single long pages that may have been copied from elsewhere (theses, articles, essays,
+    # course notes, Wikipedia text); their origin could not be checked
+    "Kuantum Bilgisayar ve Blokzinciri Teknolojisi",
+    "FeteMM Nedir",
+    "Uzaktan Algılama Teknolojisi ile Deprem Hasar Tespiti",
+    "Algoritma",
+    "Yuzarsif Felsefesi",
+    "Nesnel İzdüşüm: Beyin Neden Bazı Hikayeleri Unutmuyor?",
+    "Medya tarihi",
+    "Osmanlılarda Bilim",
+    "Türkiye Mutfağı",
+    "ASP.NET",
+    "JavaME",
+    "Windows İşletim Sistemi",
+    "Gestalt kuramı",
+    # Handling and use of handguns
+    "Tabanca Taşıma ve Kullanma",
+]

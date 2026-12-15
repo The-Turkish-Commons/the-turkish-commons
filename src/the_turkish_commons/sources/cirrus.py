@@ -1,4 +1,5 @@
-"""CirrusSearch index dumps of Wikimedia wikis (``docs/wikipedia.md``, ``docs/wiktionary.md``).
+"""CirrusSearch index dumps of Wikimedia wikis (``docs/wikipedia.md``, ``docs/wiktionary.md``,
+``docs/wikibooks.md``).
 
 The dumps are published weekly at
 https://dumps.wikimedia.org/other/cirrus_search_index/<YYYYMMDD>/index_name=<wiki>_content/
@@ -41,16 +42,18 @@ def page_url(base: str, title: str) -> str:
 
 
 class CirrusDumpReader(JsonlReader):
-    """Read the article pages of CirrusSearch dump files into documents.
+    """Read the content pages of CirrusSearch dump files into documents.
 
     Bulk action lines are skipped. Redirects (``skipped_redirect``) and pages outside
-    the article namespace or with another content model (``skipped_not_article``) are
+    ``namespaces`` or with another content model (``skipped_not_article``) are
     counted, not read. Subclasses turn the other records into documents
     (``_document``). The snapshot is the dump name and the fetch date the date the
     dump file was last written.
     """
 
     wiki: ClassVar[str]
+    namespaces: ClassVar[frozenset[int]] = frozenset({0})
+    """The namespaces read: the article namespace unless a wiki keeps content in others."""
 
     def __init__(self, raw_dir: str | Path, paths_file: str | Path) -> None:
         super().__init__(
@@ -82,7 +85,10 @@ class CirrusDumpReader(JsonlReader):
         if record.get("page_type") != "primary":
             self.stat_update("skipped_redirect")
             return None
-        if record.get("namespace") != 0 or record.get("content_model") != "wikitext":
+        if (
+            record.get("namespace") not in self.namespaces
+            or record.get("content_model") != "wikitext"
+        ):
             self.stat_update("skipped_not_article")
             return None
         return self._document(record, snapshot, fetch_date)

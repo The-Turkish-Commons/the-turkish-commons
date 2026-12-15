@@ -27,7 +27,9 @@ using B gives back paragraphs, list items and headings.
    and tags that render to text (`<math>`, `<chem>`, ...), leave a mark in the line's tokens,
    because A has output there that B does not. A template on a line of its own (an infobox, a
    quote or rating box) ends the paragraph. References, comments, files, categories and
-   interlanguage links are removed. Tables are converted where they are (see Tables below).
+   interlanguage links are removed. Tables and code blocks are converted where they are (see
+   Tables and Code below). Comments and heading lines inside code and `<nowiki>` are kept as
+   text.
 2. **Left-out sections.** Sections with these headings are left out with their subsections:
    Kaynakça, Kaynaklar, Kaynak, Ek kaynaklar, Genel kaynaklar, Notlar, Not, Not listesi,
    Dipnotlar, Dipnot, Dış bağlantılar, Dış bağlantı, Bağlantılar, Ayrıca bakınız, Ayrıca bakın,
@@ -50,7 +52,10 @@ using B gives back paragraphs, list items and headings.
 6. **Lines not found in A** keep their own wikitext rendering, so that no content is lost
    silently. The exception is a line all of whose words are in the block kept for the same gap.
 7. Tables keep their place in the text. A has no tables, so they are not located there.
-8. Headings with nothing under them are removed.
+8. Code blocks keep their place too, rendered from the wikitext. A has their code flattened into
+   running text: it is located like a line (its words as anchors) and replaced by the block. A
+   text spanning a code block that is not located is cut.
+9. Headings with nothing under them are removed.
 
 The output is Markdown: `##` for top-level section headings (wikitext `==`), `###` below them,
 `-` for bullet items, `1.` for numbered items, Markdown tables and blank lines between blocks. The article
@@ -99,6 +104,31 @@ are counted once. Most of the rest is one table's math formatting (`\displaystyl
 articles with tables on both sides, the average is 6.7% per article, but 29.4% of FineWiki's
 table words: whole tables that templates generate are not in the wikitext at all (election
 results, population tables, league standings).
+
+### Code and preformatted text
+
+Code blocks (`<syntaxhighlight>`, `<source>` and `<pre>`) are rendered from the wikitext as fenced
+Markdown blocks, with the language of `lang=` (` ```python `); `<pre>` content is wikitext, so its
+HTML entities are decoded. Inline code (`inline`, or `enclose="none"` on older pages) stays in
+its line. A has the
+same code flattened into running text, so a code block is located there by its words, like a line,
+and its A text is replaced by the block. The symbols before its first word and after its last one
+(`{`, `});`) go with it, and short A gaps next to it are never attached to it. A text spanning a
+code block that is not located is cut.
+
+A wikitext line that starts with a space is shown preformatted by MediaWiki (often pseudocode, a
+command or a list of words). Such lines are located as part of their paragraph, exactly as other
+wrapped lines, and the paragraph's A text is then cut back into lines where each preformatted line
+(and the text after it) starts, with the line's indentation after its first space. A line whose
+words are not found there stays on the line above; template output at the start of a line stays
+there too.
+
+A code block inside a numbered list item ends the list, so the numbering starts again after it.
+Measured on the first 20,000 articles of the first file of the 2026-12-13 dump, plus the 96 other
+articles of that file with code blocks (20,096 articles), 145 articles changed and 101 now have
+code blocks. Their text gained 2,672 words, mostly code that was dropped before. The only 6 words
+lost were two markup words left over from a code tag and the numbers of a list restarted this
+way.
 
 ## Exclusions
 

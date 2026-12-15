@@ -17,10 +17,11 @@ they are (``the_turkish_commons.core.wikitable``): the search text has none.
 
 from __future__ import annotations
 
+import html
 import re
 from collections.abc import Iterator
 from dataclasses import dataclass
-from typing import Literal
+from typing import Literal, NamedTuple
 
 import mwparserfromhell
 from mwparserfromhell.nodes import Comment, ExternalLink, Heading, Tag, Template, Text, Wikilink
@@ -33,7 +34,7 @@ TEMPLATE_MARK = "\ue000"
 
 _GALLERY = "\ue001"
 _ITEM = "\ue002"  # followed by one list markup character: *, #, ; or :
-_TABLE = "\ue003"  # followed by the table's index in the section
+_TABLE = "\ue003"  # followed by the index of the table or code block in the section
 
 _REMOVED_TAGS = frozenset(
     {
@@ -46,6 +47,8 @@ _REMOVED_TAGS = frozenset(
         "charinsert",
     }
 )
+# Code blocks, kept verbatim as fenced Markdown; ``inline`` ones are kept as text.
+_CODE_TAGS = frozenset({"syntaxhighlight", "source", "pre"})
 # Tags whose rendered output is in the search text: they leave a mark like templates.
 _MARKED_TAGS = frozenset(
     {
@@ -67,7 +70,15 @@ _MARKED_TAGS = frozenset(
 _LIST_TAGS = frozenset({"li", "dt", "dd"})
 _LIST_MARKUP = frozenset("*#;:")
 
-_COMMENT = re.compile(r"<!--.*?(?:-->|\Z)", re.DOTALL)
+# Code and nowiki, whose content is text: comments and heading lines there are kept.
+_VERBATIM = re.compile(
+    r"<(syntaxhighlight|source|pre|nowiki)\b[^>]*(?<!/)>.*?</\1\s*>", re.DOTALL | re.IGNORECASE
+)
+_COMMENT_OR_VERBATIM = re.compile(
+    r"(?P<verbatim><(syntaxhighlight|source|pre|nowiki)\b[^>]*(?<!/)>.*?</\2\s*>)"
+    r"|<!--.*?(?:-->|\Z)",
+    re.DOTALL | re.IGNORECASE,
+)
 _HEADING_LINE = re.compile(r"^(={1,6})[ \t]*(.+?)[ \t]*\1[ \t]*$", re.MULTILINE)
 _MEDIA_OR_CATEGORY = re.compile(
     r"^\s*:?\s*(dosya|file|resim|image|kategori|category|ortam|media)\s*:", re.IGNORECASE
@@ -75,6 +86,7 @@ _MEDIA_OR_CATEGORY = re.compile(
 _INTERLANGUAGE = re.compile(r"^\s*[a-z]{2,3}(-[a-z]+)*\s*:")
 _ITEM_MARKUP = re.compile(f"{_ITEM}[*#;:]")
 _TOKEN = re.compile(rf"\w+|{TEMPLATE_MARK}")
+_WORD_TOKEN = re.compile(r"\w+")
 _WORD_CHAR = re.compile(r"\w")
 _EMPTY_PARENS = re.compile(r"\(\s*[,;:\u2013-]?\s*\)")
 _SPACE_BEFORE_PUNCT = re.compile(r"[ \t\xa0]+([,.;:!?])")
@@ -134,6 +146,18 @@ class SectionHeading:
 
 
 @dataclass(frozen=True, slots=True)
+class Piece:
+    """Part of a paragraph shown on a line of its own: a preformatted line, or the
+    paragraph text (its wrapped lines joined) before or after preformatted lines."""
+
+    text: str
+    """Rendered from the wikitext alone, without template output."""
+    tokens: tuple[str, ...]
+    indent: int = 0
+    """Spaces before a preformatted line, after the one that makes it preformatted."""
+
+
+@dataclass(frozen=True, slots=True)
 class Line:
     """A paragraph (its wrapped lines joined) or a list item."""
 
@@ -145,6 +169,9 @@ class Line:
     """Lines with the same block number form one paragraph or list."""
     marker: str = ""
     """List markup, e.g. ``*``, ``**`` or ``#*``; empty for paragraph text."""
+    pieces: tuple[Piece, ...] = ()
+    """For a paragraph with preformatted lines (wikitext lines starting with a space,
+    shown as such by MediaWiki), the parts that keep their own line; else empty."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -169,7 +196,20 @@ class Table:
     markdown: str
 
 
-Element = SectionHeading | Line | Boundary | Table
+@dataclass(frozen=True, slots=True)
+class Code:
+    """A code block (``<syntaxhighlight>``, ``<source>``, ``<pre>``) as fenced Markdown.
+
+    The search text has the code too, flattened: the A+ extraction locates it there
+    with ``tokens``, like a line, and keeps this block instead of the flattened text.
+    """
+
+    markdown: str
+    tokens: tuple[str, ...] = ()
+    """Word tokens of the code."""
+
+
+Element = SectionHeading | Line | Boundary | Table | Code
 
 
 @dataclass(frozen=True, slots=True)
@@ -206,10 +246,17 @@ def page_structure(source_text: str) -> PageStructure:
 
 def _sections(source_text: str) -> Iterator[tuple[str | None, int, str]]:
     """Split by heading lines before parsing, so that unbalanced inline markup
-    (e.g. an unclosed ``''``) cannot swallow the headings after it."""
-    text = _COMMENT.sub("", source_text)
+    (e.g. an unclosed ``''``) cannot swallow the headings after it.
+
+    Comments are removed, except inside code and ``<nowiki>``, where they are text;
+    heading lines there are not headings either.
+    """
+    text = _COMMENT_OR_VERBATIM.sub(lambda match: match.group("verbatim") or "", source_text)
+    verbatim = [match.span() for match in _VERBATIM.finditer(text)]
     position, title, level = 0, None, 0
     for match in _HEADING_LINE.finditer(text):
+        if any(start <= match.start() < end for start, end in verbatim):
+            continue
         yield title, level, text[position : match.start()]
         title, level, position = match.group(2), len(match.group(1)), match.end()
     yield title, level, text[position:]
@@ -231,7 +278,7 @@ class _Builder:
 
     def add_body(self, raw_body: str) -> None:
         code = mwparserfromhell.parse(raw_body)
-        tables: list[str] = []
+        tables: list[Table | Code] = []
         _scrub(code, tables)
         for node in [node for node in code.nodes if isinstance(node, Heading)]:
             code.remove(node, recursive=False)
@@ -239,15 +286,15 @@ class _Builder:
         for paragraph in body.split("\n\n"):
             self._add_paragraph(paragraph, tables)
 
-    def _add_paragraph(self, paragraph: str, tables: list[str]) -> None:
-        units: list[tuple[str, list[str]]] = []  # (list marker, wrapped lines)
+    def _add_paragraph(self, paragraph: str, tables: list[Table | Code]) -> None:
+        units: list[tuple[str, list[_Raw]]] = []  # (list marker, wrapped lines)
         for raw in paragraph.split("\n"):
             stripped = raw.strip(" \t\xa0")
             if stripped.startswith(_TABLE) and stripped[1:].isdigit():
                 self._flush(units)
-                markdown = tables[int(stripped[1:])]
-                if markdown.strip():
-                    self.elements.append(Table(markdown))
+                element = tables[int(stripped[1:])]
+                if element.markdown.strip():
+                    self.elements.append(element)
                 continue
             if stripped == _GALLERY:
                 self._flush(units)
@@ -260,26 +307,56 @@ class _Builder:
                     self._flush(units)
                     self.elements.append(Boundary("box"))
                 continue
+            # A line starting with a space is shown preformatted (often code or a list of
+            # words). It is still located as part of its paragraph, but keeps its line.
+            indent = len(raw) - len(raw.lstrip(" ")) - 1 if raw.startswith(" ") else None
             if not marker and units and not units[-1][0]:
-                units[-1][1].append(rest)  # a wrapped line of the same paragraph
+                units[-1][1].append(_Raw(rest, indent))  # a wrapped line of the same paragraph
                 self.lines_joined += 1
             else:
-                units.append((marker, [rest]))
+                units.append((marker, [_Raw(rest, indent)]))
         self._flush(units)
 
-    def _flush(self, units: list[tuple[str, list[str]]]) -> None:
+    def _flush(self, units: list[tuple[str, list[_Raw]]]) -> None:
         lines: list[Line] = []
         for marker, parts in units:
-            raw_line = _ITEM_MARKUP.sub(" ", " ".join(parts))
+            raw_line = _ITEM_MARKUP.sub(" ", " ".join(part.text for part in parts))
             tokens = tuple(_TOKEN.findall(raw_line))
             if all(token == TEMPLATE_MARK for token in tokens):
                 continue
             text = _clean_line(raw_line.replace(TEMPLATE_MARK, " "))
-            lines.append(Line(text, tokens, self.block + 1, marker))
+            lines.append(Line(text, tokens, self.block + 1, marker, _pieces(parts)))
         units.clear()
         if lines:
             self.block += 1
             self.elements.extend(lines)
+
+
+class _Raw(NamedTuple):
+    text: str
+    indent: int | None
+    """Spaces after the first one of a preformatted line; None for other lines."""
+
+
+def _pieces(parts: list[_Raw]) -> tuple[Piece, ...]:
+    """A paragraph's preformatted lines and the text between them, if it has any."""
+    if all(part.indent is None for part in parts):
+        return ()
+    groups: list[tuple[int, list[str]]] = []
+    for part in parts:
+        if part.indent is None and groups and groups[-1][0] < 0:
+            groups[-1][1].append(part.text)  # wrapped paragraph text
+        else:
+            groups.append((-1 if part.indent is None else part.indent, [part.text]))
+    pieces: list[Piece] = []
+    for indent, texts in groups:
+        raw = _ITEM_MARKUP.sub(" ", " ".join(texts))
+        tokens = tuple(_TOKEN.findall(raw))
+        if any(token != TEMPLATE_MARK for token in tokens):
+            pieces.append(
+                Piece(_clean_line(raw.replace(TEMPLATE_MARK, " ")), tokens, max(indent, 0))
+            )
+    return tuple(pieces) if len(pieces) > 1 else ()
 
 
 def _split_marker(line: str) -> tuple[str, str]:
@@ -291,11 +368,12 @@ def _split_marker(line: str) -> tuple[str, str]:
     return "".join(marker), line[position:].lstrip(" \t\xa0")
 
 
-def _scrub(code: Wikicode, tables: list[str] | None) -> None:
+def _scrub(code: Wikicode, tables: list[Table | Code] | None) -> None:
     """Remove what the search text leaves out; mark what it renders differently.
 
-    Tables are converted and collected in ``tables`` (removed if it is None); a
-    placeholder paragraph keeps their place.
+    Tables and code blocks are converted and collected in ``tables`` (tables are
+    removed and code blocks marked if it is None); a placeholder paragraph keeps
+    their place.
     """
     for node in list(code.nodes):
         if isinstance(node, Template):
@@ -314,13 +392,18 @@ def _scrub(code: Wikicode, tables: list[str] | None) -> None:
             _scrub(node.title, tables)
 
 
-def _scrub_tag(code: Wikicode, node: Tag, tables: list[str] | None) -> None:
+def _scrub_tag(code: Wikicode, node: Tag, tables: list[Table | Code] | None) -> None:
     tag = str(node.tag).strip().lower()
     markup = (node.wiki_markup or "").strip()
     if tag in _REMOVED_TAGS or (tag == "table" and tables is None):
         code.remove(node, recursive=False)
     elif tag == "table" and tables is not None:
-        tables.append(table_to_markdown(node))
+        tables.append(Table(table_to_markdown(node)))
+        code.replace(node, Text(f"\n\n{_TABLE}{len(tables) - 1}\n\n"), recursive=False)
+    elif tag in _CODE_TAGS and tables is not None and _is_inline(node):
+        code.replace(node, Text(_code_content(node, tag)), recursive=False)
+    elif tag in _CODE_TAGS and tables is not None:
+        tables.append(_code_block(node, tag))
         code.replace(node, Text(f"\n\n{_TABLE}{len(tables) - 1}\n\n"), recursive=False)
     elif tag in _MARKED_TAGS:
         code.replace(node, Text(TEMPLATE_MARK), recursive=False)
@@ -332,6 +415,34 @@ def _scrub_tag(code: Wikicode, node: Tag, tables: list[str] | None) -> None:
         code.replace(node, Text(_ITEM + markup[-1]), recursive=False)
     elif node.contents is not None:
         _scrub(node.contents, tables)
+
+
+def _is_inline(node: Tag) -> bool:
+    """``inline``, or ``enclose="none"`` as older pages write it."""
+    if node.has("inline"):
+        return True
+    return node.has("enclose") and str(node.get("enclose").value).strip().lower() == "none"
+
+
+def _code_content(node: Tag, tag: str) -> str:
+    """The code as written; ``<pre>`` content is wikitext, so its entities are decoded."""
+    content = str(node.contents) if node.contents is not None else ""
+    return html.unescape(content) if tag == "pre" else content
+
+
+def _code_block(node: Tag, tag: str) -> Code:
+    """Fenced Markdown with the language of ``lang=`` (empty if there is no code)."""
+    lines = _code_content(node, tag).split("\n")
+    while lines and not lines[0].strip():
+        lines.pop(0)
+    while lines and not lines[-1].strip():
+        lines.pop()
+    if not lines:
+        return Code("")
+    language = str(node.get("lang").value).strip() if node.has("lang") else ""
+    body = "\n".join(line.rstrip() for line in lines)
+    fence = "````" if "```" in body else "```"
+    return Code(f"{fence}{language}\n{body}\n{fence}", tuple(_WORD_TOKEN.findall(body)))
 
 
 def _normalize_spaces(text: str) -> str:
