@@ -109,17 +109,23 @@ def test_config(tmp_path: Path, model_file: Path) -> None:
     sha256 = file_digest(model_file, "sha256")
     config = load_config(run_config(tmp_path, model_file, f'sha256 = "{sha256}"'))
     assert config.language is not None
-    assert (config.language.languages, config.language.min_score, config.language.mode) == (
+    language = config.language
+    assert (language.languages, language.min_score, language.mode, language.min_chars) == (
         frozenset({"tur_Latn"}),
         0.0,
         "flag",
+        40,
     )
+    custom = load_config(run_config(tmp_path, model_file, f'sha256 = "{sha256}"\nmin_chars = 0'))
+    assert custom.language is not None
+    assert custom.language.min_chars == 0
     for body, message in (
         ("", "missing keys"),
         ('sha256 = "abc"', "64 hexadecimal"),
         (f'sha256 = "{sha256}"\nmode = "keep"', "mode"),
         (f'sha256 = "{sha256}"\nlanguages = ["turkish"]', "languages"),
         (f'sha256 = "{sha256}"\nmin_score = 2', "between 0 and 1"),
+        (f'sha256 = "{sha256}"\nmin_chars = -1', "min_chars"),
         (f'sha256 = "{sha256}"\nthreshold = 0.5', "unknown keys"),
     ):
         with pytest.raises(ConfigError, match=message):

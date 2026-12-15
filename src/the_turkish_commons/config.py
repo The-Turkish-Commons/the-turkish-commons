@@ -32,6 +32,7 @@ Example (see ``docs/pipeline.md``)::
     languages = ["tur_Latn"]     # default
     min_score = 0.5              # default 0.0
     mode = "flag"                # "flag" (default) or "drop"
+    min_chars = 40               # default 40; shorter prose is not judged
 
 Unknown keys are errors, so that a typo cannot silently fall back to a default.
 """
@@ -70,7 +71,7 @@ _REQUIRED_TOP_KEYS = {"source", "snapshot", "run_id", "version", "inputs"}
 _RUN_KEYS = {"tasks", "workers"}
 _DOWNLOAD_KEYS = {"min_interval", "timeout", "retries", "respect_robots"}
 _INPUT_KEYS = {"url", "path", "sha256", "md5", "filename"}
-_LANGUAGE_KEYS = {"model", "sha256", "languages", "min_score", "mode"}
+_LANGUAGE_KEYS = {"model", "sha256", "languages", "min_score", "mode", "min_chars"}
 _LANGUAGE_MODES = ("flag", "drop")
 _SHA256 = re.compile(r"[0-9a-f]{64}")
 
@@ -108,6 +109,9 @@ class LanguageConfig:
     mode: str = "flag"
     """``flag`` adds ``wrong_language``/``low_language_score`` to ``quality_flags``;
     ``drop`` rejects those documents."""
+    min_chars: int = 40
+    """Documents whose prose is shorter than this are identified but never flagged or
+    dropped, because the model is unreliable on a few words."""
 
 
 @dataclass(frozen=True)
@@ -227,12 +231,14 @@ def _language(data: Mapping[str, Any], base_dir: Path) -> LanguageConfig | None:
     mode = _string(table, "mode", default="flag")
     if mode not in _LANGUAGE_MODES:
         raise ConfigError(f"[language] mode: expected one of {list(_LANGUAGE_MODES)}")
+    min_chars = _int(table, "min_chars", default=40, minimum=0)
     return LanguageConfig(
         model=model if model.is_absolute() else base_dir / model,
         sha256=sha256,
         languages=frozenset(languages),
         min_score=min_score,
         mode=mode,
+        min_chars=min_chars,
     )
 
 

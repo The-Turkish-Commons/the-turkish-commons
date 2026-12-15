@@ -197,3 +197,26 @@ class TestLanguageFilter:
             LanguageFilter(FakeLanguageIdentifier(), frozenset({"tr"}), 0.5)
         with pytest.raises(ValueError):
             LanguageFilter(FakeLanguageIdentifier(), frozenset({"tur_Latn"}), 1.5)
+        with pytest.raises(ValueError):
+            LanguageFilter(FakeLanguageIdentifier(), frozenset({"tur_Latn"}), 0.5, min_chars=-1)
+
+    @pytest.mark.parametrize("mode", ["flag", "drop"])
+    def test_short_prose_is_identified_but_not_judged(self, mode: str) -> None:
+        from synthetic import FakeLanguageIdentifier
+        from the_turkish_commons.dt.steps import LanguageFilter
+
+        step = LanguageFilter(
+            FakeLanguageIdentifier(), frozenset({"tur_Latn"}), 0.5, mode=mode, min_chars=40
+        )
+        short = as_document(make_record(1))
+        # Table rows are not prose, so only the short sentence counts towards min_chars.
+        short.text = "An English sentence.\n\n| a long table row that is not counted at all |"
+        assert step.filter(short) is True
+        assert short.metadata["lang"] == "eng_Latn"
+        assert not short.metadata.get("quality_flags")
+        assert step.stats["too_short"].total == 1
+
+        long = as_document(make_record(2))
+        long.text = "An English sentence that is long enough to be judged by the model."
+        expected = True if mode == "flag" else (False, "wrong_language")
+        assert step.filter(long) == expected

@@ -69,6 +69,7 @@ def language_settings(config: RunConfig) -> LanguageSettings | None:
         language.languages,
         language.min_score,
         language.mode,
+        language.min_chars,
     )
 
 

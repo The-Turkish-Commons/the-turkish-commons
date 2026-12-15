@@ -140,6 +140,8 @@ class LanguageSettings:
     mode: str = DROP
     """``drop`` rejects documents in other languages or below ``min_score``; ``flag`` only
     adds the reason to ``quality_flags``."""
+    min_chars: int = 0
+    """Prose shorter than this is identified but neither flagged nor dropped."""
 
 
 def _qualname(obj: object) -> str:
@@ -258,6 +260,7 @@ def build_process_stage(
                 language.min_score,
                 rejections=rejection_writer(layout.rejections_dir, LANGUAGE_STEP),
                 mode=language.mode,
+                min_chars=language.min_chars,
             )
         )
     pipeline.append(
@@ -285,6 +288,7 @@ def build_process_stage(
             "languages": sorted(language.languages),
             "min_score": language.min_score,
             "mode": language.mode,
+            "min_chars": language.min_chars,
         },
         "tasks": tasks,
         "output_dir": str(output_dir),
