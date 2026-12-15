@@ -1,0 +1,18 @@
+# Turkish Wikisource (Vikikaynak) from the CirrusSearch index dump of 2026-12-13 (see
+# docs/wikisource.md). Only the works on the reviewed list in
+# the_turkish_commons.core.wikisource are kept.
+#
+# The dump has no published checksum. After the first download, copy the SHA-256 value from the
+# run's manifest into a sha256 = "..." line so that later runs verify the same file.
+
+source = "wikisource"
+snapshot = "20261213"
+run_id = "2026-12-15-a"
+version = "v0.1-dev"
+data_dir = "../data"
+
+[download]
+min_interval = 1.0
+
+[[inputs]]
+url = "https://dumps.wikimedia.org/other/cirrus_search_index/20261213/index_name=trwikisource_content/trwikisource_content-20261213-00000.json.bz2"

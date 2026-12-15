@@ -132,7 +132,9 @@ reads Turkish Tatoeba sentences (see `tatoeba.md` and `configs/tatoeba_tur.toml`
 group A legislation collected from mevzuat.gov.tr (see `mevzuat.md` and `configs/mevzuat.toml`);
 `wiktionary` reads Turkish Wiktionary entries from a CirrusSearch dump (see `wiktionary.md` and
 `configs/wiktionary_tr.toml`); `wikibooks` reads Turkish Wikibooks pages from a CirrusSearch dump
-(see `wikibooks.md` and `configs/wikibooks_tr.toml`).
+(see `wikibooks.md` and `configs/wikibooks_tr.toml`); `wikisource` reads the reviewed public-domain
+works of Turkish Wikisource from a CirrusSearch dump (see `wikisource.md` and
+`configs/wikisource_tr.toml`).
 
 **Snapshot.** Readers get the run's `snapshot`. A source whose files carry their own date (such as
 the Wikipedia dump name) may use that instead.
