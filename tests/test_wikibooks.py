@@ -235,6 +235,7 @@ def test_language_lesson_books(raw_dir: Path) -> None:
     options = {"excluded_books": ["Kopya Kitap"], "language_lesson_books": ["Örnek Programlama"]}
     SOURCE.check_options(options)
     reader = SOURCE.build_reader(inputs, options)
+    assert isinstance(reader, CirrusWikibooksReader)
     documents = {doc.metadata["title"]: doc for doc in reader.run()}
     assert documents["Örnek Programlama/Diziler"].metadata["quality_flags"] == ["language_lesson"]
     assert "quality_flags" not in documents["Yemek:Köfteler"].metadata
