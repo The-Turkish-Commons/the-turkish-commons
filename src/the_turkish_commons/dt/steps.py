@@ -14,7 +14,12 @@ from datatrove.utils.typeshelper import StatHints
 from the_turkish_commons.core.decision import TextRule, is_valid_label
 from the_turkish_commons.core.language import LanguageIdentifier, is_valid_lang_code, lid_text
 from the_turkish_commons.core.licenses import ALLOWED_LICENSES
-from the_turkish_commons.core.script import NON_LATIN_PARAGRAPH, ScriptRule, script_stats
+from the_turkish_commons.core.script import (
+    NON_LATIN_PARAGRAPH,
+    ScriptRule,
+    count_letters,
+    script_stats,
+)
 from the_turkish_commons.core.transform import TextTransform
 from the_turkish_commons.schema import validate_document
 
@@ -255,7 +260,11 @@ class LanguageFilter(BaseFilter):
     Documents whose prose (``lid_text``) is shorter than ``min_chars`` are identified and
     recorded but neither flagged nor dropped, and counted as ``too_short``: on texts of a
     few words the model often prefers a related language (the v0.1 review found every
-    flagged Tatoeba sentence and Wiktionary entry to be Turkish).
+    flagged Tatoeba sentence and Wiktionary entry to be Turkish). This applies only to
+    Latin-script text: when the predicted label is not ``_Latn`` or most of the prose's
+    letters are not Latin (a short Tatar sentence in Cyrillic), the document is judged
+    as usual. The probability of Turkish is no guide here: many short Turkish sentences
+    get almost none.
     """
 
     name = "ttc:language"
@@ -290,7 +299,7 @@ class LanguageFilter(BaseFilter):
         doc.metadata["lang"] = prediction.lang
         doc.metadata["lang_score"] = prediction.score
         doc.metadata["lid_score"] = prediction.turkish_score
-        if self.min_chars and len(lid_text(doc.text)) < self.min_chars:
+        if self.min_chars and _short_latin(lid_text(doc.text), prediction.lang, self.min_chars):
             self.stat_update("too_short")
             return True
         if prediction.lang not in self.languages:
@@ -305,3 +314,11 @@ class LanguageFilter(BaseFilter):
             return True
         mark_rejected(doc, LANGUAGE_STEP, reason, f"{prediction.lang}:{prediction.score:.3f}")
         return False, reason
+
+
+def _short_latin(prose: str, lang: str, min_chars: int) -> bool:
+    """Prose shorter than ``min_chars``, predicted as Latin script and mostly Latin letters."""
+    if len(prose) >= min_chars or not lang.endswith("_Latn"):
+        return False
+    letters, non_latin = count_letters(prose)
+    return non_latin * 2 <= letters

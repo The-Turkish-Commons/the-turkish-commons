@@ -21,6 +21,22 @@ documents in that release.
 - Behaviour switches, transclusion tags, `<center>`/`<small>` and Parsoid tags are removed from
   Wikipedia and Wikibooks Markdown outside code blocks (`wikipedia.md`).
 
+## Second review (2026-12-15)
+
+The reviewer read the v2 review files.
+
+- **Blank lines around code blocks lost (Wikibooks):** true in the v2 review files, but the cause was
+  the script that built them, not the dataset or the extraction. All 2,394 Wikibooks pages
+  re-extracted with the current code keep a blank line on both sides of every code block (205 pages
+  with code). A test now covers this.
+- **A short foreign text lost its flag (Tatoeba, Tatar in Cyrillic):** true. The `min_chars`
+  exemption now covers Latin-script text only.
+- **Remaining flags:** 6 of the 15 Tatoeba `wrong_language` samples and nearly all remaining
+  Wiktionary flags are Turkish. These are flags, not drops; Wiktionary is in the plan.
+- **Skip short texts only when Turkish is likely:** not adopted. Many short Turkish sentences get
+  almost no Turkish probability (309 flagged Tatoeba sentences under 1%), so the script test is used
+  instead.
+
 ## Plan, in order
 
 1. Convert or drop raw `{|` tables, and remove `colspan`/`rowspan`/`style` attributes left in
@@ -30,9 +46,11 @@ documents in that release.
 3. Remove raw template leftovers (`{{... bilgi kutusu`) that reach the text.
 4. Decide on Wikipedia taxonomy pages flagged `war_Latn`: keep with the flag, or score only the
    Turkish prose around the name lists.
-5. Wikisource: separate the scan header from the text, and leave out pages that are only a title
-   or a table of contents.
+5. Wikisource: separate the scan header and cover or imprint lines from the text, and leave out
+   pages that are only a title or a table of contents.
 6. Wikibooks: remove pagers and `[değiştir]` edit links.
 7. Print `attribution` in the review samples.
 8. Dataset card: name, link and license rows for Wikibooks and Wikisource, and token counts.
-9. Rebuild the release after these fixes and the Mevzuat run, and redo the review samples.
+9. Wiktionary: identify the language from definition lines only, or turn language flags off for
+   this source (54 entries are still flagged, mostly Turkish).
+10. Rebuild the release after these fixes and the Mevzuat run, and redo the review samples.
