@@ -1,0 +1,18 @@
+# Group A legislation from mevzuat.gov.tr (see docs/mevzuat.md).
+#
+# Before the run, list the documents, download their pages (resumable; run it again until it
+# reports no failures) and pack them:
+#
+#   ttc mevzuat-list data/mevzuat/list-2026-12-15.jsonl
+#   ttc mevzuat-fetch data/mevzuat/list-2026-12-15.jsonl data/mevzuat/pages
+#   ttc mevzuat-pack data/mevzuat/list-2026-12-15.jsonl data/mevzuat/pages \
+#       data/mevzuat/mevzuat-2026-12-15.jsonl.gz
+
+source = "mevzuat"
+snapshot = "2026-12-15"
+run_id = "2026-12-15-a"
+version = "v0.1-dev"
+data_dir = "../data"
+
+[[inputs]]
+path = "../data/mevzuat/mevzuat-2026-12-15.jsonl.gz"

@@ -128,7 +128,8 @@ read. Every side input named in `source_options` must be among the inputs.
 
 **Sources.** `jsonl` reads documents that already carry their metadata; `wikipedia` reads Turkish
 Wikipedia from a CirrusSearch dump (see `wikipedia.md` and `configs/wikipedia_tr.toml`); `tatoeba`
-reads Turkish Tatoeba sentences (see `tatoeba.md` and `configs/tatoeba_tur.toml`).
+reads Turkish Tatoeba sentences (see `tatoeba.md` and `configs/tatoeba_tur.toml`); `mevzuat` reads
+group A legislation collected from mevzuat.gov.tr (see `mevzuat.md` and `configs/mevzuat.toml`).
 
 **Snapshot.** Readers get the run's `snapshot`. A source whose files carry their own date (such as
 the Wikipedia dump name) may use that instead.
