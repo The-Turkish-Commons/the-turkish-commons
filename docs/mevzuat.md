@@ -46,8 +46,9 @@ They become `out_of_scope` rejections.
 
 - HTML pages are exported from Word: one `<p>` per paragraph with its lines wrapped anywhere. Each
   paragraph becomes one line of text, and blank lines separate paragraphs. A table row becomes one
-  line, with its cells joined by spaces (one or two cells) or ` | `. Scripts and styles are
-  removed. The header (number, dates, Official Gazette) and the amendment footnotes at the end
+  line, with its cells joined by spaces (one or two cells) or ` | `. Some pages wrap their whole
+  text in a layout table: a row with a cell of several paragraphs keeps those paragraphs as they
+  are, and tables nested in it are converted in place. Scripts and styles are removed. The header (number, dates, Official Gazette) and the amendment footnotes at the end
   are kept.
 - PDF-only documents are reduced to their text layer. A PDF whose text, without the Official
   Gazette page header, is shorter than 200 characters is a scan and is rejected as
