@@ -30,8 +30,13 @@ process stage manifest records them.
 
 The model reads the prose of the document on one line (`core.language.lid_text`):
 
-- Markdown table rows (lines starting with `|`) are left out, and heading and list markers are
-  removed.
+- Fenced code blocks, Markdown table rows (lines starting with `|`) and inline math (`$...$`) are
+  left out.
+- Lists and headings are left out when the paragraphs add up to at least 100 characters
+  (`MIN_PROSE`); otherwise they are kept with their markers removed. Name lists (filmographies,
+  species, players) read as another language, while the paragraphs around them are Turkish: on
+  the 6,881 Wikipedia articles flagged in v0.1-dev, leaving the lists out cut the flags by about
+  three fifths, with no change on a control sample of unflagged articles.
 - If nothing is left, the whole text is used.
 
 Models trained on running text misread the markup. On the Wikipedia sample below, the share of
@@ -53,6 +58,7 @@ languages = ["tur_Latn"]                  # default
 min_score = 0.5                           # default 0.0
 mode = "flag"                             # default
 min_chars = 40                            # default
+# min_turkish = 0.01                      # optional, see below
 ```
 
 Documents whose most likely language is not in `languages` get `wrong_language`; the others,
@@ -75,6 +81,18 @@ Turkish is not used for this: in v0.1-dev, 309 short flagged Tatoeba sentences s
 gave Turkish less than 1%. Run on the v0.1-dev release with GlotLID, the step flags 22 Tatoeba
 documents (1,981 without `min_chars`), 54 Wiktionary entries (3,487), 140 Wikibooks pages (148) and
 6,862 Wikipedia articles (6,881).
+
+**`min_turkish`.** With this option set, documents at or above `min_chars` are judged by the
+probability of Turkish alone (`lid_score`): below `min_turkish` they get `wrong_language`,
+otherwise they pass, whatever the most likely language is and however low its score. It suits
+sources whose texts are short and Turkish unless shown otherwise. On the v0.1-dev release with
+the current code, every one of the 12 flagged Tatoeba sentences with a Turkish probability below
+0.01 was in another language (English, German, Italian, Dutch, Turkmen, Tatar in Cyrillic, and a
+formula), and every flagged sentence above it was Turkish; on Wiktionary, the same rule leaves 2
+of 103 flagged entries flagged (German examples). The run configurations set `min_turkish = 0.01`
+for Tatoeba, with `mode = "drop"`, and for Wiktionary, with `mode = "flag"`. This does not
+contradict the second review below: the short sentences that give Turkish under 1% are under
+`min_chars` and are not judged at all.
 
 ## Measurements (2026-12-15)
 

@@ -12,6 +12,7 @@ from the_turkish_commons.core.wiki_extract import (
     Extraction,
     OutputLine,
     extract_article,
+    latex_math,
     strip_leftover_markup,
     to_markdown,
 )
@@ -410,4 +411,157 @@ def test_code_blocks_keep_blank_lines_around_them() -> None:
     assert to_markdown(blocks) == (
         "Şimdi bu kuralları örneklendirelim:\n\n```csharp\nclass A {}\n```\n\n"
         "Burada B sınıfı A sınıfından türetilmiştir."
+    )
+
+
+def _markdown(source: str, search_text: str) -> str:
+    return to_markdown(extract_article(search_text, source).blocks)
+
+
+def test_table_rows_opened_by_a_template_become_a_table() -> None:
+    source = (
+        "Seçimde ilçe belediye başkanları seçildi.\n\n{{Seçim tablosu|başlık=Sonuç}}\n"
+        "! Parti !! Oy\n|-\n| ANAP || 120\n|-\n| DYP || 80\n|}\n\nSonuç böyle oldu."
+    )
+    assert _markdown(source, "Seçimde ilçe belediye başkanları seçildi. Sonuç böyle oldu.") == (
+        "Seçimde ilçe belediye başkanları seçildi.\n\n"
+        "| Parti | Oy |\n|---|---|\n| ANAP | 120 |\n| DYP | 80 |\n\nSonuç böyle oldu."
+    )
+
+
+def test_indented_table_with_pipe_templates() -> None:
+    source = (
+        'Beldeler şunlardır.\n\n::{| class="wikitable"\n! Belde {{!!}} Nüfus\n|-\n'
+        "| Ayvacık {{!}}{{!}} 10\n|}\n\nSon söz burada."
+    )
+    assert _markdown(source, "Beldeler şunlardır. Son söz burada.") == (
+        "Beldeler şunlardır.\n\n| Belde | Nüfus |\n|---|---|\n| Ayvacık | 10 |\n\nSon söz burada."
+    )
+
+
+def test_heading_inside_a_table_does_not_split_it() -> None:
+    source = (
+        'Oyuncular aşağıdadır.\n\n{| class="wikitable"\n! Ad !! Rol\n|-\n| Ali || Kahraman\n'
+        "|-\n=== Yan roller ===\n|-\n| Veli || Kötü\n|}\n\nListe sona erdi."
+    )
+    assert _markdown(source, "Oyuncular aşağıdadır. Liste sona erdi.") == (
+        "Oyuncular aşağıdadır.\n\n| Ad | Rol |\n|---|---|\n| Ali | Kahraman |\n| Veli | Kötü |"
+        "\n\nListe sona erdi."
+    )
+
+
+def test_latex_math_keeps_the_tex() -> None:
+    assert (
+        latex_math(
+            "Fonksiyon ψ ( z ) = Γ \N{PRIME} ( z ) Γ ( z ) "
+            "{\\displaystyle \\psi (z)={\\frac {\\Gamma '(z)}{\\Gamma (z)}}} olarak tanımlanır."
+        )
+        == "Fonksiyon $\\psi (z)={\\frac {\\Gamma '(z)}{\\Gamma (z)}}$ olarak tanımlanır."
+    )
+    assert latex_math("göre: P 49 {\\displaystyle {\\mathfrak {P}}^{49}} ) Yunanca") == (
+        "göre: ${\\mathfrak {P}}^{49}$ ) Yunanca"
+    )
+    assert latex_math("Formülsüz metin.") == "Formülsüz metin."
+
+
+def test_leftover_links_edit_markers_and_empty_parentheses() -> None:
+    assert strip_leftover_markup(
+        "Böylece [Oxyrhynchus Papirüsleri|[Oxyrhynchus Papirüsler Koleksiyonu]]'na"
+    ) == ("Böylece Oxyrhynchus Papirüsler Koleksiyonu'na")
+    assert strip_leftover_markup("Hidrojen bağı[edit] Ana") == "Hidrojen bağı Ana"
+    assert strip_leftover_markup("[değiştir] 5.5 volt") == "5.5 volt"
+    assert strip_leftover_markup(
+        "Önce\nLaTeX/Top · https://tr.wikibooks.org/w/index.php?title=x&action=edit\nSonra"
+    ) == ("Önce\nSonra")
+    assert strip_leftover_markup("Maldivce (Dhivehi veya Divehi (), resmî dil") == (
+        "Maldivce (Dhivehi veya Divehi, resmî dil"
+    )
+    # Footnote marks, function calls and parentheses with text are left alone.
+    assert strip_leftover_markup("[1] kaynak [a] b") == "[1] kaynak [a] b"
+    assert strip_leftover_markup("print() ve f(x) (bkz.)") == "print() ve f(x) (bkz.)"
+
+
+def test_shelf_links_are_removed() -> None:
+    source = "Bu derste harfleri öğreniyoruz.\n\n[[Kitaplık:Dil|Dil kitaplığı]]"
+    assert _markdown(source, "Bu derste harfleri öğreniyoruz. Dil kitaplığı") == (
+        "Bu derste harfleri öğreniyoruz."
+    )
+
+
+def test_unbalanced_quotes_and_open_attribute_values_in_tables() -> None:
+    source = (
+        'Yapımlar aşağıdadır.\n\n{| class="wikitable"\n! Yıl !! Not\n|-\n'
+        "| 2004 || ''Armada'''nın devamı.\n|-\n"
+        '! style="background:#eee; width=" |Ödül\n| Akon\n|}\n\nListe bitti.'
+    )
+    assert _markdown(source, "Yapımlar aşağıdadır. Liste bitti.") == (
+        "Yapımlar aşağıdadır.\n\n| Yıl | Not |\n|---|---|\n| 2004 | Armada'nın devamı. |\n"
+        "| Ödül | Akon |\n\nListe bitti."
+    )
+
+
+def test_single_row_after_a_template_becomes_a_table() -> None:
+    source = (
+        "Görev boştur.\n\n{{Görevliler|başlık=Liste\n}}\n"
+        "| colspan=\"8\"|''Boş'' (2024'ten beri)\n|}\n\nSon."
+    )
+    assert _markdown(source, "Görev boştur. Son.") == (
+        "Görev boştur.\n\nBoş (2024'ten beri)\n\nSon."
+    )
+
+
+def test_table_markup_lines_are_dropped() -> None:
+    assert strip_leftover_markup('Önce\n{| table width=100% | width=50% valign="top" |\nSonra') == (
+        "Önce\nSonra"
+    )
+    assert strip_leftover_markup("| a | b |\n|---|---|\n| c | d |", table=True) == (
+        "| a | b |\n|---|---|\n| c | d |"
+    )
+
+
+def test_navigation_lines_are_dropped() -> None:
+    text = (
+        "Tarif\nKokteyl listesine dön\nÖnceki ders -- Sonraki ders\n"
+        "Dolaşım Önceki sayfa Sonraki sayfa\nÖnceki 1 2 3 Sonraki\nSon"
+    )
+    assert strip_leftover_markup(text) == "Tarif\nSon"
+    # Prose that only mentions these words stays.
+    kept = "Önceki derste sıfatları gördük, sonraki derste zarflar var."
+    assert strip_leftover_markup(kept) == kept
+
+
+def test_template_leftovers() -> None:
+    assert strip_leftover_markup(
+        "{{Takso memeli | ad = Cava | resim = x.jpg | dış = }} Cava kaplanı bir alt türdü."
+    ) == ("Cava kaplanı bir alt türdü.")
+    # An unclosed infobox takes the rest of the block with it.
+    assert strip_leftover_markup("{{Ülke bilgi kutusu | adı = Lüks\n | nüfus = 5") == ""
+    assert strip_leftover_markup("Vanikoridae {{Küçük|Gray, 1845]]") == "Vanikoridae Gray, 1845"
+    assert strip_leftover_markup("Mitkin {{küçük|(Mitkin]]/[[Mitkin)}}") == (
+        "Mitkin (Mitkin/Mitkin)"
+    )
+    assert strip_leftover_markup("LCCN-72085615-{{{3}}}") == "LCCN-72085615-"
+    assert strip_leftover_markup("{{DISPLAYTITLE:Prison Break}}Prison Break yayını") == (
+        "Prison Break yayını"
+    )
+    assert strip_leftover_markup("film (1926, {{IMDb'de film}} veri yok).") == (
+        "film (1926, veri yok)."
+    )
+    assert strip_leftover_markup("590 mph (510 kn)}} hızla") == "590 mph (510 kn) hızla"
+    # TeX braces in math are kept.
+    assert strip_leftover_markup("Formül $\\frac{{a}}{b}$ burada.") == (
+        "Formül $\\frac{{a}}{b}$ burada."
+    )
+    # In a table, an unclosed template does not remove the rows after it.
+    assert strip_leftover_markup("| a | {{x\\|k=v | b |\n| c | d |", table=True) == (
+        "| a | k=v | b |\n| c | d |"
+    )
+
+
+def test_flattened_table_paragraphs_are_dropped() -> None:
+    block = Block("text", (OutputLine('{| class="wikitable"!Ad!Yıl |-|Ali|1990 |}'),))
+    prose = Block("text", (OutputLine("Ali 1990'da doğdu."),))
+    math = Block("text", (OutputLine("|x| $\\|f\\|_{r}|}$ eşitsizliği"),))
+    assert (
+        to_markdown([block, prose, math]) == "Ali 1990'da doğdu.\n\n|x| $\\|f\\|_{r}|}$ eşitsizliği"
     )

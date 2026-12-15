@@ -199,7 +199,7 @@ def test_reader(raw_dir: Path, caplog: pytest.LogCaptureFixture) -> None:
     assert reader.stats["dropped_section:kaynakça"].total == 1
     warnings = [record for record in caplog.records if record.levelno == logging.WARNING]
     assert [(record.getMessage(), record.__dict__["books"]) for record in warnings] == [
-        ("excluded books not found in the files of this task", ["Olmayan Kitap"])
+        ("listed books not found in the files of this task", ["Olmayan Kitap"])
     ]
 
 
@@ -226,6 +226,26 @@ def test_no_warning_when_every_excluded_book_is_found(
 def test_excluded_books_option(raw_dir: Path, excluded: Any, message: str) -> None:
     with pytest.raises(ValueError, match=message):
         build_reader(raw_dir, excluded)
+
+
+def test_language_lesson_books(raw_dir: Path) -> None:
+    paths_file = raw_dir.parent / "inputs.txt"
+    paths_file.write_text(f"{DUMP}\n", encoding="utf-8")
+    inputs = SourceInputs(raw_dir, (DUMP,), paths_file)
+    options = {"excluded_books": ["Kopya Kitap"], "language_lesson_books": ["Örnek Programlama"]}
+    SOURCE.check_options(options)
+    reader = SOURCE.build_reader(inputs, options)
+    assert isinstance(reader, CirrusWikibooksReader)
+    documents = {doc.metadata["title"]: doc for doc in reader.run()}
+    assert documents["Örnek Programlama/Diziler"].metadata["quality_flags"] == ["language_lesson"]
+    assert "quality_flags" not in documents["Yemek:Köfteler"].metadata
+    assert reader.stats["language_lesson"].total == 1
+    with pytest.raises(ValueError, match="both excluded and language lessons"):
+        SOURCE.build_reader(
+            inputs, {"excluded_books": ["Kopya Kitap"], "language_lesson_books": ["Kopya Kitap"]}
+        )
+    with pytest.raises(ValueError, match="language_lesson_books"):
+        SOURCE.build_reader(inputs, {"excluded_books": [], "language_lesson_books": "Almanca"})
 
 
 def test_options_and_dump_name(tmp_path: Path) -> None:

@@ -248,6 +248,7 @@ def test_language_identification(tmp_path: Path) -> None:
         "min_score": 0.5,
         "mode": "drop",
         "min_chars": 0,
+        "min_turkish": None,
     }
 
 
