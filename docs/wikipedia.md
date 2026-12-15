@@ -65,7 +65,8 @@ text when a release is exported.
 Outside code blocks, the Markdown output leaves out markup that both texts can carry through:
 behaviour switches such as `__NOTOC__` and `__İÇİNDEKİLER__` (a line that held only a switch is
 removed), `<noinclude>`, `<includeonly>`, `<onlyinclude>`, `<center>` and `<small>` tags, and
-Parsoid tags with an `mw` id (`<i id="mwAB">metin</i>` becomes `metin`). In the v0.1-dev release
+Parsoid tags with an `mw` id (`<i id="mwAB">metin</i>` becomes `metin`, and a `<br id="mw…">` is
+removed). Blank lines around code blocks are kept. In the v0.1-dev release
 about 3,000 Wikipedia articles and 28 Wikibooks pages had at least one of these.
 
 Each extraction also reports how many lines were located, how many lines and characters came

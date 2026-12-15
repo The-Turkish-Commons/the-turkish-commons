@@ -71,7 +71,8 @@ _WORD = re.compile(r"\w+")
 _SPACES = re.compile(r"\s+")
 _STRIPPED_MARKUP = re.compile(
     r"( ?)(?:__[A-ZÇĞİÖŞÜ]{3,}__"  # behaviour switch
-    r"|(?i:</?(?:noinclude|includeonly|onlyinclude|center|small)\b[^>]*>))"
+    r"|(?i:</?(?:noinclude|includeonly|onlyinclude|center|small)\b[^>]*>)"
+    r'|<br id="mw[^"]*"[^>]*>)'
     r"( ?)"
 )
 _PARSOID_TAG = re.compile(r'<(\w+) id="mw[^"]*"[^>]*>(.*?)</\1>', re.DOTALL)
@@ -169,7 +170,10 @@ def strip_leftover_markup(text: str) -> str:
 
 
 def _one_space(match: re.Match[str]) -> str:
-    """Keep one of the spaces around removed markup, so words stay apart."""
+    """Keep one of the spaces around removed markup, so words stay apart, but none at a line's
+    start or end."""
+    if match.start() == 0 or match.end() == len(match.string):
+        return ""
     return " " if match.group(1) or match.group(2) else ""
 
 

@@ -68,6 +68,14 @@ Wiktionary entries was Turkish (mostly scored as `azj_Latn`, `tuk_Latn`, `crh_La
 `gag_Latn`), and the prose of 1,389 of the 1,406 flagged Tatoeba documents and 2,635 of the 2,760
 flagged Wiktionary documents was under 40 characters. Set `min_chars = 0` to judge every document.
 
+The exemption covers Latin-script text only. When the predicted label is not `_Latn`, or most of
+the prose's letters are not Latin, a short document is judged as usual: the second review found a
+37-character Tatar sentence in Cyrillic that had lost its `wrong_language` flag. The probability of
+Turkish is not used for this: in v0.1-dev, 309 short flagged Tatoeba sentences such as "Kuyu kuru."
+gave Turkish less than 1%. Run on the v0.1-dev release with GlotLID, the step flags 22 Tatoeba
+documents (1,981 without `min_chars`), 54 Wiktionary entries (3,487), 140 Wikibooks pages (148) and
+6,862 Wikipedia articles (6,881).
+
 ## Measurements (2026-12-15)
 
 Random samples of the v0.1 test outputs in the workspace, scored with this code:
