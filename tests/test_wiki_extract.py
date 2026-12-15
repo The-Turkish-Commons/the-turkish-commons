@@ -16,6 +16,7 @@ from the_turkish_commons.core.wikitext import (
     DROPPED_SECTIONS,
     TEMPLATE_MARK,
     Boundary,
+    Code,
     Line,
     SectionHeading,
     heading_key,
@@ -240,6 +241,126 @@ def test_structure_elements() -> None:
         Boundary("gallery", "gallery"),
     )
     assert structure.dropped_sections == ("Notlar",)
+
+
+def test_code_blocks() -> None:
+    wikitext = (
+        "Bir sınıf şöyle tanımlanır:\n"
+        '<syntaxhighlight lang="csharp">\nclass A\n{\n    class B {}  \n}\n</syntaxhighlight>\n'
+        '<source lang="csharp" enclose="none">B</source> sınıfı A sınıfının içindedir ve '
+        '<syntaxhighlight lang="csharp" inline>new A()</syntaxhighlight> bir nesne oluşturur.\n\n'
+        "<pre>\nif (x &lt; 3 &amp;&amp; y) {} <!-- not -->\n</pre>\n\n<source>\n\n</source>\n"
+        "{{kod|y}} değişkeni koşulda kullanılır.\n"
+    )
+    search_text = (
+        "Bir sınıf şöyle tanımlanır: class A { class B {} } B sınıfı A sınıfının içindedir ve "
+        "new A() bir nesne oluşturur. if (x < 3 && y) {} <!-- not --> y değişkeni koşulda "
+        "kullanılır."
+    )
+    csharp = "```csharp\nclass A\n{\n    class B {}\n}\n```"
+    pre = "```\nif (x < 3 && y) {} <!-- not -->\n```"
+    extraction = extract_article(search_text, wikitext)
+    assert to_markdown(extraction.blocks) == (
+        f"Bir sınıf şöyle tanımlanır:\n\n{csharp}\n\n"
+        "B sınıfı A sınıfının içindedir ve new A() bir nesne oluşturur.\n\n"
+        f"{pre}\n\ny değişkeni koşulda kullanılır."
+    )
+    assert [block.kind for block in extraction.blocks] == ["text", "code", "text", "code", "text"]
+    stats = extraction.stats
+    assert (stats.code_blocks, stats.code_located, stats.code_chars) == (
+        2,
+        2,
+        len(csharp) + len(pre),
+    )
+    # The template output after the code is attached to its line, not taken for code.
+    assert (stats.lines, stats.lines_located, stats.gaps_attached) == (3, 3, 1)
+    assert (stats.cut_chars, stats.a_only_chars, stats.gaps_dropped) == (0, 0, 0)
+
+
+def test_code_symbols_are_not_attached_to_the_next_line() -> None:
+    wikitext = "Örnek:\n<pre>\nint f() { return 0; }\n</pre>\n{{kod|f}} sıfır döndürür.\n"
+    search_text = "Örnek: int f() { return 0; } f sıfır döndürür."
+    assert to_markdown(extract_article(search_text, wikitext).blocks) == (
+        "Örnek:\n\n```\nint f() { return 0; }\n```\n\nf sıfır döndürür."
+    )
+
+
+def test_code_block_not_in_the_search_text() -> None:
+    wikitext = "Önce bu satır gelir.\n<pre>\nkod satırı\n</pre>\nSonra bu satır gelir.\n"
+    search_text = "Önce bu satır gelir. başka bir çıktı Sonra bu satır gelir."
+    extraction = extract_article(search_text, wikitext)
+    assert to_markdown(extraction.blocks) == (
+        "Önce bu satır gelir.\n\n```\nkod satırı\n```\n\nSonra bu satır gelir."
+    )
+    assert (extraction.stats.code_located, extraction.stats.cut_chars) == (
+        0,
+        len("başka bir çıktı"),
+    )
+
+
+def test_code_keeps_comments_and_heading_lines() -> None:
+    wikitext = (
+        "<syntaxhighlight lang=wikitext>\n== Başlık ==\n<!-- açıklama -->\n</syntaxhighlight>\n"
+        "<!-- gizli -->Metin.\n<nowiki>== Yazı ==</nowiki>\n"
+    )
+    structure = page_structure(wikitext)
+    assert structure.elements[0] == Code(
+        "```wikitext\n== Başlık ==\n<!-- açıklama -->\n```", ("Başlık", "açıklama")
+    )
+    assert [element.text for element in structure.elements[1:] if isinstance(element, Line)] == [
+        "Metin. == Yazı =="
+    ]
+    assert not any(isinstance(element, SectionHeading) for element in structure.elements)
+
+
+def test_code_block_fences() -> None:
+    wikitext = "<syntaxhighlight lang=markdown>\n```python\nprint(1)\n```\n</syntaxhighlight>\n"
+    structure = page_structure(wikitext)
+    assert structure.elements == (
+        Code("````markdown\n```python\nprint(1)\n```\n````", ("python", "print", "1")),
+    )
+
+
+def test_preformatted_lines_keep_their_lines() -> None:
+    wikitext = (
+        "Renkler şunlardır:\n blau = mavi\n   //rot = kırmızı\n"
+        "Bu cümle önceki satırlara\neklenmez ama kendi satırına katılır.\n"
+    )
+    search_text = (
+        "Renkler şunlardır: blau = mavi //rot = kırmızı Bu cümle önceki satırlara eklenmez ama "
+        "kendi satırına katılır."
+    )
+    structure = page_structure(wikitext)
+    (line,) = structure.elements
+    assert isinstance(line, Line)
+    assert [(piece.text, piece.indent) for piece in line.pieces] == [
+        ("Renkler şunlardır:", 0),
+        ("blau = mavi", 0),
+        ("//rot = kırmızı", 2),
+        ("Bu cümle önceki satırlara eklenmez ama kendi satırına katılır.", 0),
+    ]
+    assert structure.lines_joined == 4  # located as one paragraph, as before
+    expected = (
+        "Renkler şunlardır:\nblau = mavi\n  //rot = kırmızı\n"
+        "Bu cümle önceki satırlara eklenmez ama kendi satırına katılır."
+    )
+    assert to_markdown(extract_article(search_text, wikitext).blocks) == expected
+    # Not found in the search text: the wikitext rendering keeps the same lines.
+    assert to_markdown(extract_article("Başka bir metin.", wikitext).blocks) == expected
+
+
+def test_preformatted_piece_not_found_stays_on_the_previous_line() -> None:
+    # A preformatted line is cut at its first word: template output before it stays above.
+    wikitext = "Adımlar:\n {{adım|1}} başla\n bitir\n"
+    search_text = "Adımlar: 1. adım: başla bitir"
+    assert to_markdown(extract_article(search_text, wikitext).blocks) == (
+        "Adımlar: 1. adım:\nbaşla\nbitir"
+    )
+    wikitext = "Adımlar şunlar:\n x y\n w z\nSon söz burada.\n"
+    search_text = "Adımlar şunlar: x y q z Son söz burada."
+    assert to_markdown(extract_article(search_text, wikitext).blocks) == (
+        "Adımlar şunlar:\nx y q z\nSon söz burada."
+    )
 
 
 def test_heading_keys() -> None:
