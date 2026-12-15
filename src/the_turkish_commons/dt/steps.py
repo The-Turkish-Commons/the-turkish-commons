@@ -249,7 +249,8 @@ class LanguageFilter(BaseFilter):
 
     Rejects with ``wrong_language`` when the predicted language is not in
     ``languages`` and with ``low_language_score`` when the score is below
-    ``min_score``.
+    ``min_score``. In ``flag`` mode nothing is dropped: the reason is added to the
+    document's ``quality_flags`` and counted as ``flagged`` and ``flagged_<reason>``.
     """
 
     name = "ttc:language"
@@ -260,7 +261,10 @@ class LanguageFilter(BaseFilter):
         languages: frozenset[str],
         min_score: float,
         rejections: DiskWriter | None = None,
+        mode: str = DROP,
     ) -> None:
+        if mode not in FILTER_MODES:
+            raise ValueError(f"mode must be one of {sorted(FILTER_MODES)}, got {mode!r}")
         if not languages or not all(is_valid_lang_code(code) for code in languages):
             raise ValueError(f"languages must be codes like 'tur_Latn', got {sorted(languages)}")
         if not 0.0 <= min_score <= 1.0:
@@ -270,17 +274,22 @@ class LanguageFilter(BaseFilter):
         self.identifier = identifier
         self.languages = languages
         self.min_score = min_score
+        self.mode = mode
 
     def filter(self, doc: Document) -> bool | tuple[bool, str]:
         prediction = self.identifier.predict(doc.text)
         doc.metadata["lang"] = prediction.lang
         doc.metadata["lang_score"] = prediction.score
         doc.metadata["lid_score"] = prediction.turkish_score
-        detail = f"{prediction.lang}:{prediction.score:.3f}"
         if prediction.lang not in self.languages:
-            mark_rejected(doc, LANGUAGE_STEP, "wrong_language", detail)
-            return False, "wrong_language"
-        if prediction.score < self.min_score:
-            mark_rejected(doc, LANGUAGE_STEP, "low_language_score", detail)
-            return False, "low_language_score"
-        return True
+            reason = "wrong_language"
+        elif prediction.score < self.min_score:
+            reason = "low_language_score"
+        else:
+            return True
+        if self.mode == FLAG:
+            add_flag(doc, reason)
+            self.stat_update("flagged", f"flagged_{reason}")
+            return True
+        mark_rejected(doc, LANGUAGE_STEP, reason, f"{prediction.lang}:{prediction.score:.3f}")
+        return False, reason

@@ -25,7 +25,7 @@ from the_turkish_commons.download import DownloadError
 from the_turkish_commons.log import configure_logging
 from the_turkish_commons.provenance import ManifestMismatchError
 from the_turkish_commons.release import ReleaseError, build_release
-from the_turkish_commons.runner import InputError, OutputExistsError, run_source
+from the_turkish_commons.runner import InputError, ModelError, OutputExistsError, run_source
 from the_turkish_commons.sources.mevzuat_fetch import fetch_list, fetch_pages, pack
 from the_turkish_commons.sources.registry import available_sources, get_source
 from the_turkish_commons.sources.tatoeba import fetch_license_exceptions
@@ -155,7 +155,13 @@ def main(argv: Sequence[str] | None = None) -> int:
     except ConfigError as error:
         print(f"ttc: error: {error}", file=sys.stderr)
         return 2
-    except (OutputExistsError, InputError, DownloadError, ManifestMismatchError) as error:
+    except (
+        OutputExistsError,
+        InputError,
+        ModelError,
+        DownloadError,
+        ManifestMismatchError,
+    ) as error:
         print(f"ttc: error: {error}", file=sys.stderr)
         return 1
     summary = {

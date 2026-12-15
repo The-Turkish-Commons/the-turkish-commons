@@ -64,6 +64,29 @@ def test_html_to_text() -> None:
     )
 
 
+def test_layout_tables() -> None:
+    # Some pages put their whole text in one table cell, with data tables inside it.
+    html = (
+        "<table><tr><td><p>ÖRNEK YÖNETMELİĞİ</p><p>BİRİNCİ BÖLÜM</p>"
+        "<p>MADDE 1 \u2013 (1) Amaç.</p>"
+        "<table><tr><td>Sayı</td><td>Madde</td><td>Tarih</td></tr>"
+        "<tr><td><p>7000</p></td><td>2</td><td>1/1/2020</td></tr></table>"
+        "<p>MADDE 2 \u2013 Yürürlük.</p></td></tr></table>"
+        "<p>Son paragraf.</p><td>Tablosuz hücre</td><p>Bitti.</p>"
+    )
+    assert html_to_text(html).split("\n\n") == [
+        "ÖRNEK YÖNETMELİĞİ",
+        "BİRİNCİ BÖLÜM",
+        "MADDE 1 \u2013 (1) Amaç.",
+        "Sayı | Madde | Tarih",
+        "7000 | 2 | 1/1/2020",
+        "MADDE 2 \u2013 Yürürlük.",
+        "Son paragraf.",
+        "Tablosuz hücre",
+        "Bitti.",
+    ]
+
+
 def test_pdf_text() -> None:
     text = "Birinci satır devam-\nediyor ve\nbiter.\n\n  İkinci paragraf  \n\n\n"
     assert pdf_to_text(text) == "Birinci satır devamediyor ve biter.\n\nİkinci paragraf"
