@@ -21,6 +21,11 @@ search window is looked up once more with a unique anchor in the rest of A
   - longer: kept as a block of its own (``a_only``), usually template output.
 - A text after the last located line (reference and link lists): cut.
 - Tables come from the wikitext (A has none) and keep their place.
+- Code blocks come from the wikitext too. A has their code flattened: it is
+  located like a line and replaced by the code block (A text spanning a code
+  block that is not located is cut).
+- A paragraph with preformatted lines is located as a whole, and its A text is
+  cut back into those lines.
 - A B line that cannot be located keeps its own wikitext rendering
   (``origin="b"``), so that its content is not lost silently, unless every one
   of its words is in the ``a_only`` block kept for the same gap.
@@ -38,8 +43,10 @@ from typing import Literal
 from the_turkish_commons.core.wikitext import (
     TEMPLATE_MARK,
     Boundary,
+    Code,
     Line,
     PageStructure,
+    Piece,
     SectionHeading,
     Table,
     page_structure,
@@ -67,7 +74,7 @@ class OutputLine:
 
 @dataclass(frozen=True, slots=True)
 class Block:
-    kind: Literal["heading", "text", "a_only", "table"]
+    kind: Literal["heading", "text", "a_only", "table", "code"]
     lines: tuple[OutputLine, ...]
     level: int = 0
     """Heading level (number of ``=`` signs); 0 for other blocks."""
@@ -88,9 +95,14 @@ class ExtractionStats:
     """Small A gaps dropped for lack of evidence."""
     gap_chars_dropped: int
     cut_chars: int
-    """A text cut with left-out sections and galleries, and after the last located line."""
+    """A text cut: with left-out sections, galleries and code blocks not located, and
+    after the last located line."""
     tables: int = 0
     table_chars: int = 0
+    code_blocks: int = 0
+    code_located: int = 0
+    """Code blocks whose flattened code was located in A."""
+    code_chars: int = 0
 
 
 @dataclass(frozen=True, slots=True)
@@ -116,7 +128,7 @@ def to_markdown(blocks: Sequence[Block]) -> str:
     for block in blocks:
         if block.kind == "heading":
             parts.append(f"{'#' * max(block.level, 2)} {block.lines[0].text}")
-        elif block.kind == "table":
+        elif block.kind in ("table", "code"):
             parts.append(block.lines[0].text)
         else:
             parts.append("\n".join(_render_lines(block.lines)))
@@ -251,6 +263,9 @@ def _all_words_in(words: Sequence[str], text: str) -> bool:
 
 
 def _is_cut(element: object) -> bool:
+    """Search text spanning this element is cut: left out on purpose, or kept from wikitext."""
+    if isinstance(element, Code):
+        return True
     return isinstance(element, Boundary) and element.kind in ("section", "gallery")
 
 
@@ -277,9 +292,10 @@ def align(a_text: str, page: PageStructure) -> Extraction:
     cursor = 0
     lines = 0
     for index, element in enumerate(elements):
-        if not isinstance(element, Line):
+        if isinstance(element, Line):
+            lines += 1
+        elif not isinstance(element, Code) or not element.tokens:
             continue
-        lines += 1
         span = _locate(words, element.tokens, cursor)
         if span is not None:
             located[index] = span
@@ -287,6 +303,10 @@ def align(a_text: str, page: PageStructure) -> Extraction:
 
     order = sorted(located)
     spans = {index: _char_span(a_text, words, located[index]) for index in order}
+    for index in order:
+        element = elements[index]
+        if isinstance(element, Code):
+            spans[index] = _code_chars(a_text, words, located[index], spans[index], element)
     counts = _Counts()
     previous = -1
     for current in order:
@@ -298,10 +318,11 @@ def align(a_text: str, page: PageStructure) -> Extraction:
     tail_start = spans[order[-1]][1] if order else 0
     counts.cut_chars += len(a_text[tail_start:].strip())
 
-    blocks = _build_blocks(a_text, elements, order, spans, counts)
+    blocks = _build_blocks(a_text, words, elements, order, located, spans, counts)
+    code_located = sum(isinstance(elements[index], Code) for index in order)
     stats = ExtractionStats(
         lines=lines,
-        lines_located=len(order),
+        lines_located=len(order) - code_located,
         fallback_lines=counts.fallback_lines,
         fallback_chars=counts.fallback_chars,
         a_only_chars=counts.a_only_chars,
@@ -313,8 +334,70 @@ def align(a_text: str, page: PageStructure) -> Extraction:
         table_chars=sum(
             len(element.markdown) for element in elements if isinstance(element, Table)
         ),
+        code_blocks=sum(isinstance(element, Code) for element in elements),
+        code_located=code_located,
+        code_chars=sum(len(element.markdown) for element in elements if isinstance(element, Code)),
     )
     return Extraction(tuple(_drop_empty_headings(blocks)), page.dropped_sections, stats)
+
+
+def _split_pieces(
+    a_text: str, words: _Words, span: _Span, chars: list[int], pieces: Sequence[Piece]
+) -> str:
+    """The A text of a located paragraph, cut into the lines of its pieces.
+
+    Each piece after the first starts where its first words are found, after the
+    previous piece; a piece whose words are not found stays on the previous line.
+    """
+    start, end = chars
+    cuts = [(start, pieces[0].indent)]
+    previous, previous_words = span.start, _word_count(pieces[0])
+    for piece in pieces[1:]:
+        anchor = next((segment[:_ANCHOR] for segment in _segments(piece.tokens) if segment), [])
+        low = previous + max(1, int(previous_words * 0.6))
+        position = words.find(anchor, low, span.end) if anchor else None
+        if position is None:
+            previous_words += _word_count(piece)
+            continue
+        offset = words.starts[position]
+        while offset > cuts[-1][0] and not a_text[offset - 1].isspace():
+            offset -= 1  # punctuation before the first word, such as "//" or "("
+        cuts.append((offset, piece.indent))
+        previous, previous_words = position, _word_count(piece)
+    lines = []
+    for (offset, indent), (next_offset, _) in zip(cuts, [*cuts[1:], (end, 0)], strict=True):
+        text = _normalize(a_text[offset:next_offset])
+        if text:
+            lines.append(" " * indent + text)
+    return "\n".join(lines)
+
+
+def _code_chars(a_text: str, words: _Words, span: _Span, chars: list[int], code: Code) -> list[int]:
+    """Widen a located code block's span over the symbols before its first word and
+    after its last one (``{``, ``});``), so that they are not taken for text."""
+    body = code.markdown.split("\n", 1)[1].rsplit("\n", 1)[0]
+    pieces = _WORD.split(body)
+    lead = sum(not char.isspace() for char in pieces[0])
+    trail = sum(not char.isspace() for char in pieces[-1])
+    start = _over_symbols(a_text, words.starts[span.start], -1, lead)
+    end = _over_symbols(a_text, words.ends[span.end], 1, trail)
+    return [min(start, chars[0]), max(end, chars[1])]
+
+
+def _over_symbols(text: str, position: int, step: int, count: int) -> int:
+    """Move from ``position`` over spaces and up to ``count`` other non-word characters."""
+    while count > 0:
+        index = position - 1 if step < 0 else position
+        if not 0 <= index < len(text) or _WORD.match(text, index):
+            break
+        if not text[index].isspace():
+            count -= 1
+        position += step
+    return position
+
+
+def _word_count(piece: Piece) -> int:
+    return sum(token != TEMPLATE_MARK for token in piece.tokens)
 
 
 def _char_span(text: str, words: _Words, span: _Span) -> list[int]:
@@ -340,14 +423,21 @@ def _handle_gap(
     size = len(_WORD.findall(gap))
     if size == 0:
         return
+    # A code block keeps its wikitext rendering, so A text attached to it would be lost.
+    current_is_line = isinstance(elements[current], Line)
+    previous_is_line = previous >= 0 and isinstance(elements[previous], Line)
     if any(_is_cut(elements[index]) for index in range(previous + 1, current)):
         counts.cut_chars += len(gap.strip())
-    elif size <= SMALL_GAP and (not gap[-1].isspace() or located[current].start_evidence):
+    elif (
+        size <= SMALL_GAP
+        and current_is_line
+        and (not gap[-1].isspace() or located[current].start_evidence)
+    ):
         spans[current][0] -= len(gap)
         counts.gaps_attached += 1
     elif (
         size <= SMALL_GAP
-        and previous >= 0
+        and previous_is_line
         and (not gap[0].isspace() or located[previous].end_evidence)
     ):
         spans[previous][1] += len(gap)
@@ -367,8 +457,10 @@ def _handle_gap(
 
 def _build_blocks(
     a_text: str,
+    words: _Words,
     elements: Sequence[object],
     order: list[int],
+    located: dict[int, _Span],
     spans: dict[int, list[int]],
     counts: _Counts,
 ) -> list[Block]:
@@ -402,8 +494,14 @@ def _build_blocks(
         elif isinstance(element, Table):
             close()
             blocks.append(Block("table", (OutputLine(element.markdown),)))
+        elif isinstance(element, Code):
+            close()
+            blocks.append(Block("code", (OutputLine(element.markdown),)))
         elif isinstance(element, Boundary):
             close()
+        elif isinstance(element, Line) and index in spans and element.pieces:
+            text = _split_pieces(a_text, words, located[index], spans[index], element.pieces)
+            add(OutputLine(text, element.marker), element.block)
         elif isinstance(element, Line) and index in spans:
             start, end = spans[index]
             add(OutputLine(_normalize(a_text[start:end]), element.marker), element.block)
@@ -414,7 +512,11 @@ def _build_blocks(
             if kept is not None and _all_words_in(line_words, kept):
                 close()  # its words are all in the A-only block kept for this gap
                 continue
-            add(OutputLine(element.text, element.marker, "b"), element.block)
+            text = (
+                "\n".join(" " * piece.indent + piece.text for piece in element.pieces)
+                or element.text
+            )
+            add(OutputLine(text, element.marker, "b"), element.block)
             counts.fallback_lines += 1
             counts.fallback_chars += len(element.text)
     close()

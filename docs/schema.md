@@ -25,7 +25,7 @@ validation are rejected, not written.
 | `license` | string | no | SPDX identifier or `LicenseRef-*`; must be on the allow-list below |
 | `license_evidence` | string | no | What the license claim rests on (URL, template, legal article) |
 | `attribution` | string | yes | Required for CC BY and CC BY-SA licenses |
-| `doc_type` | string | yes | Legislation type (kanun, yönetmelik, ...) |
+| `doc_type` | string | yes | Kind of document within its source: legislation type for `mevzuat` (kanun, yönetmelik, ...); `entry` or `inflected_form` for `wiktionary_tr`; `book`, `cookbook` or `wikijunior` for `wikibooks_tr` |
 | `rg_section` | string | yes | Official Gazette section |
 | `lang` | string | yes | ISO 639-3 code plus script, e.g. `tur_Latn`; null if language identification did not run |
 | `lang_score` | float32 | yes | Confidence in [0, 1]; set together with `lang` |
