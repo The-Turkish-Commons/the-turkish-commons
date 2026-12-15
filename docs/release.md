@@ -2,6 +2,7 @@
 
 `ttc release` turns the processed documents of one version into a release: the directory that is
 published on Hugging Face. It is the third step of the phase 2 plan, after `split` and `process`.
+Before a release, read the review samples of each source (`review.md`).
 
 ```
 uv run ttc release data/processed/v0.1-dev data/release/v0.1 --name v0.1
