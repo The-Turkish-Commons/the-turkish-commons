@@ -5,6 +5,7 @@ from __future__ import annotations
 import hashlib
 import json
 import shutil
+import time
 from pathlib import Path
 from typing import Any
 
@@ -221,6 +222,16 @@ def test_local_input_checksum_is_verified(tmp_path: Path) -> None:
     shutil.rmtree(config.data_dir)
     config = load_config(basic_config(tmp_path, extra=f'sha256 = "{good}"'))
     assert len(run_source(config).raw_files) == 1
+
+
+def test_rewritten_inputs_keep_their_checksum(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """``basic_config`` rewrites the input; its checksum must not depend on the clock."""
+    first = write_inputs(tmp_path / "local").read_bytes()
+    monkeypatch.setattr(time, "time", lambda: 2_000_000_000.0)
+    second = write_inputs(tmp_path / "local").read_bytes()
+    assert first == second
 
 
 class StubDownloader:

@@ -1,0 +1,222 @@
+"""The release step: title headings, exact deduplication, outputs and the dataset card."""
+
+from __future__ import annotations
+
+import gzip
+import json
+from datetime import date
+from pathlib import Path
+from typing import Any
+
+import pyarrow as pa
+import pyarrow.parquet as pq
+import pytest
+
+from the_turkish_commons.card import dataset_card
+from the_turkish_commons.cli import main
+from the_turkish_commons.core.release import keep_order, text_key, titled_text
+from the_turkish_commons.release import ReleaseError, build_release
+from the_turkish_commons.schema import ARROW_SCHEMA
+
+LAW = "ÖRNEK KANUNU\n\nMADDE 1 \u2013 (1) Bu Kanun örnektir."
+
+
+def test_titled_text() -> None:
+    assert titled_text(None, "Metin.") == "Metin."
+    assert titled_text(" \n", "Metin.") == "Metin."
+    assert titled_text("Ankara", "Ankara, bir kenttir.") == "# Ankara\n\nAnkara, bir kenttir."
+    assert titled_text("Gaziantep", "Gaziantep ilinin ilçesi.").startswith("# Gaziantep\n\n")
+    assert titled_text("  ev  ", "## Ad\n\n1. Konut.") == "# ev\n\n## Ad\n\n1. Konut."
+    # legislation opens with its title, sometimes over several lines
+    assert titled_text("ÖRNEK KANUNU", LAW) == LAW
+    long_title = "ÖRNEK AYDINLATMA,\r\nISITMA KANUNU"
+    law = "ÖRNEK AYDINLATMA,\n\nISITMA KANUNU\n\nKanun Numarası : 1"
+    assert titled_text(long_title, law) == law
+    assert titled_text("Örnek", "Örnek") == "Örnek"
+
+
+def test_keep_order_and_keys() -> None:
+    orders = [
+        keep_order("open_license", "a"),
+        keep_order("official_text", "z"),
+        keep_order("unknown", "a"),
+        keep_order("public_domain", "b"),
+        keep_order("open_license", "0"),
+    ]
+    assert sorted(orders) == [
+        (0, "z"),
+        (1, "b"),
+        (2, "0"),
+        (2, "a"),
+        (3, "a"),
+    ]
+    assert text_key("Aynı metin.") == text_key("Aynı metin.")
+    assert text_key("Aynı metin.") != text_key("Aynı metin")
+
+
+def row(doc_id: str, source_id: str, text: str, **fields: Any) -> dict[str, Any]:
+    license_id, basis = fields.pop("license", ("CC-BY-SA-4.0", "open_license"))
+    return {
+        "id": doc_id,
+        "text": text,
+        "source_id": source_id,
+        "source_doc_id": doc_id,
+        "url": f"https://example.org/{doc_id}",
+        "title": fields.pop("title", None),
+        "snapshot": "2026-12-13",
+        "fetch_date": date(2026, 12, 14),
+        "rights_basis": basis,
+        "license": license_id,
+        "license_evidence": "https://example.org/license",
+        "attribution": None,
+        "doc_type": None,
+        "rg_section": None,
+        "lang": None,
+        "lang_score": None,
+        "lid_score": fields.pop("lid_score", None),
+        "non_latin_ratio": 0.0,
+        "pii_redactions": [],
+        "quality_flags": [],
+        "pipeline_version": "test",
+        **fields,
+    }
+
+
+def write(path: Path, rows: list[dict[str, Any]]) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    pq.write_table(pa.Table.from_pylist(rows, schema=ARROW_SCHEMA), path)
+
+
+@pytest.fixture
+def processed(tmp_path: Path) -> Path:
+    root = tmp_path / "processed" / "v0.1-test"
+    official = ("LicenseRef-TR-FSEK-31", "official_text")
+    write(
+        root / "pd_official" / "000_mevzuat_00000.parquet",
+        [
+            row("m1", "mevzuat", LAW, title="ÖRNEK KANUNU", license=official),
+        ],
+    )
+    write(
+        root / "cc_by_sa" / "000_wiktionary_tr_00000.parquet",
+        [
+            row("w1", "wiktionary_tr", "## Özel ad\n\n1. Bir soyadı.", title="Örnekoğlu"),
+            row("w2", "wiktionary_tr", "## Özel ad\n\n1. Bir soyadı.", title="Denemeci"),
+            row("w3", "wiktionary_tr", "## Ad\n\n1. Konut.", title="ev", lid_score=0.98),
+        ],
+    )
+    write(
+        root / "cc_by_sa" / "000_wikipedia_tr_00000.parquet",
+        [
+            row("a1", "wikipedia_tr", LAW, title="ÖRNEK KANUNU"),  # a copy of the law
+            row("a2", "wikipedia_tr", "Ankara, bir kenttir.", title="Ankara"),
+        ],
+    )
+    by = ("LicenseRef-CC-BY-2.0-FR", "open_license")
+    write(
+        root / "cc_by" / "000_tatoeba_00000.parquet",
+        [
+            row("t2", "tatoeba", "Merhaba.", license=by),
+            row("t1", "tatoeba", "Merhaba.", license=by),
+            row("t3", "tatoeba", "Merhaba.", license=by),
+        ],
+    )
+    return root
+
+
+def read(path: Path) -> list[dict[str, Any]]:
+    rows: list[dict[str, Any]] = pq.read_table(path).to_pylist()
+    return rows
+
+
+def test_build_release(tmp_path: Path, processed: Path) -> None:
+    output = tmp_path / "release" / "v0.1"
+    result = build_release(processed, output, name="v0.1")
+    assert result.output_dir == output and output.is_dir()
+    assert not output.with_name("v0.1.partial").exists()
+
+    law = read(output / "pd_official" / "000_mevzuat_00000.parquet")
+    assert [(r["id"], r["text"]) for r in law] == [("m1", LAW)]
+    wiktionary = read(output / "cc_by_sa" / "000_wiktionary_tr_00000.parquet")
+    assert [r["text"] for r in wiktionary] == [
+        "# Örnekoğlu\n\n## Özel ad\n\n1. Bir soyadı.",
+        "# Denemeci\n\n## Özel ad\n\n1. Bir soyadı.",
+        "# ev\n\n## Ad\n\n1. Konut.",
+    ]
+    wikipedia = read(output / "cc_by_sa" / "000_wikipedia_tr_00000.parquet")
+    assert [r["id"] for r in wikipedia] == ["a2"]  # the law is kept as the official text
+    tatoeba = read(output / "cc_by" / "000_tatoeba_00000.parquet")
+    assert [r["id"] for r in tatoeba] == ["t1"]
+    assert pq.read_schema(output / "cc_by" / "000_tatoeba_00000.parquet") == ARROW_SCHEMA
+
+    with gzip.open(output / "rejections" / "exact_duplicate.jsonl.gz", "rt") as handle:
+        rejections = [json.loads(line) for line in handle]
+    assert sorted((r["id"], r["detail"]) for r in rejections) == [
+        ("a1", "m1"),
+        ("t2", "t1"),
+        ("t3", "t1"),
+    ]
+    assert {r["reason"] for r in rejections} == {"exact_duplicate"}
+    assert all("text" not in r for r in rejections)
+
+    record = json.loads((output / "release.json").read_text(encoding="utf-8"))
+    assert record == result.record
+    assert record["subsets"]["cc_by"] == {
+        "documents_in": 3,
+        "duplicates": 2,
+        "documents": 1,
+        "lid_scored": 0,
+        "characters": len("Merhaba."),
+    }
+    wiktionary_counts = next(s for s in record["sources"] if s["source_id"] == "wiktionary_tr")
+    assert (wiktionary_counts["documents"], wiktionary_counts["lid_scored"]) == (3, 1)
+    assert [i["path"] for i in record["inputs"]] == [
+        "cc_by/000_tatoeba_00000.parquet",
+        "cc_by_sa/000_wikipedia_tr_00000.parquet",
+        "cc_by_sa/000_wiktionary_tr_00000.parquet",
+        "pd_official/000_mevzuat_00000.parquet",
+    ]
+    assert all(len(o["sha256"]) == 64 for o in record["outputs"])
+    card = (output / "README.md").read_text(encoding="utf-8")
+    assert card == dataset_card(record)
+
+    with pytest.raises(ReleaseError, match="already exists"):
+        build_release(processed, output, name="v0.1")
+
+
+def test_dataset_card(tmp_path: Path, processed: Path) -> None:
+    record = build_release(processed, tmp_path / "out", name="v0.1").record
+    card = dataset_card(record)
+    assert card.startswith("---\npretty_name: The Turkish Commons\n")
+    for subset in ("pd_official", "cc_by", "cc_by_sa"):
+        assert f"- config_name: {subset}\n  data_files: {subset}/*.parquet" in card
+    assert "size_categories:\n- n<1K" in card
+    assert "This release has 6 documents" in card
+    assert "[Turkish Wikipedia](https://tr.wikipedia.org)" in card
+    assert "Language identification (GlotLID) scored 1 of the 6 documents" in card
+    no_scores = {**record, "sources": [{**s, "lid_scored": 0} for s in record["sources"]]}
+    assert "Language identification did not run" in dataset_card(no_scores)
+    assert "3 copies were removed" in card
+    assert "## Known limitations" in card
+    assert "/docs/takedown.md" in card
+
+
+def test_release_errors(tmp_path: Path, processed: Path) -> None:
+    with pytest.raises(ReleaseError, match="not a directory"):
+        build_release(tmp_path / "missing", tmp_path / "out", name="x")
+    empty = tmp_path / "empty"
+    empty.mkdir()
+    with pytest.raises(ReleaseError, match="no Parquet files"):
+        build_release(empty, tmp_path / "out", name="x")
+    write(processed / "other" / "x.parquet", [row("x", "x", "Metin.")])
+    with pytest.raises(ReleaseError, match="unknown subsets"):
+        build_release(processed, tmp_path / "out", name="x")
+
+
+def test_cli(tmp_path: Path, processed: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    output = tmp_path / "release"
+    assert main(["release", str(processed), str(output), "--name", "v0.1"]) == 0
+    summary = json.loads(capsys.readouterr().out)
+    assert summary["subsets"]["pd_official"]["documents"] == 1
+    assert main(["release", str(processed), str(output), "--name", "v0.1"]) == 1
+    assert "already exists" in capsys.readouterr().err
