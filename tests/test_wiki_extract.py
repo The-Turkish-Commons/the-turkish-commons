@@ -519,6 +519,17 @@ def test_table_markup_lines_are_dropped() -> None:
     )
 
 
+def test_navigation_lines_are_dropped() -> None:
+    text = (
+        "Tarif\nKokteyl listesine dön\nÖnceki ders -- Sonraki ders\n"
+        "Dolaşım Önceki sayfa Sonraki sayfa\nÖnceki 1 2 3 Sonraki\nSon"
+    )
+    assert strip_leftover_markup(text) == "Tarif\nSon"
+    # Prose that only mentions these words stays.
+    kept = "Önceki derste sıfatları gördük, sonraki derste zarflar var."
+    assert strip_leftover_markup(kept) == kept
+
+
 def test_template_leftovers() -> None:
     assert strip_leftover_markup(
         "{{Takso memeli | ad = Cava | resim = x.jpg | dış = }} Cava kaplanı bir alt türdü."
