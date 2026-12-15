@@ -52,12 +52,21 @@ sha256 = "c964997a5e23b495f19412fa3236dcd35840a1f72184e7fe19eda9445adfec32"
 languages = ["tur_Latn"]                  # default
 min_score = 0.5                           # default 0.0
 mode = "flag"                             # default
+min_chars = 40                            # default
 ```
 
 Documents whose most likely language is not in `languages` get `wrong_language`; the others,
 whose `lang_score` is below `min_score`, get `low_language_score`. In `flag` mode (the default) the
 reason is added to `quality_flags` and nothing is dropped. In `drop` mode these documents are
 rejected and the reason is recorded in the language step's rejection records.
+
+Documents whose prose (`lid_text`) is shorter than `min_chars` characters are identified and get
+`lang`, `lang_score` and `lid_score`, but are neither flagged nor dropped; the step counts them as
+`too_short`. On a few words the model often prefers a related language. In the v0.1-dev release,
+built without this limit, every one of 30 sampled flagged Tatoeba sentences and 30 sampled flagged
+Wiktionary entries was Turkish (mostly scored as `azj_Latn`, `tuk_Latn`, `crh_Latn`, `uzn_Latn` or
+`gag_Latn`), and the prose of 1,389 of the 1,406 flagged Tatoeba documents and 2,635 of the 2,760
+flagged Wiktionary documents was under 40 characters. Set `min_chars = 0` to judge every document.
 
 ## Measurements (2026-12-15)
 

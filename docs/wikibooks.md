@@ -64,6 +64,9 @@ converted from the wikitext. Two parts of that method matter more for books than
 - **Preformatted lines.** A wikitext line that starts with a space is shown as preformatted text
   (often code, a word list or numbered steps). Each such line keeps its own line instead of being
   joined into a paragraph.
+- **Leftover markup.** Behaviour switches (`__TOC__`, `__İÇİNDEKİLER__`), transclusion tags and
+  `<center>`/`<small>` are removed outside code blocks, as for Wikipedia; inside a code block
+  (an HTML lesson, for example) they are kept.
 
 A page with no text left is rejected as `empty_text`; one that cannot be parsed, as
 `extraction_error`.
