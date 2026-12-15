@@ -20,6 +20,7 @@ from the_turkish_commons.core.decision import TextRule
 
 BUILTIN_SOURCES: dict[str, str] = {
     "jsonl": "the_turkish_commons.sources.jsonl",
+    "tatoeba": "the_turkish_commons.sources.tatoeba",
     "wikipedia": "the_turkish_commons.sources.wikipedia",
 }
 """Source name -> module defining ``SOURCE``."""
@@ -34,6 +35,8 @@ class SourceInputs:
     """Document file names inside ``raw_dir``, in configuration order (no side inputs)."""
     paths_file: Path
     """A file listing ``files``, one per line, for datatrove readers' ``paths_file``."""
+    snapshot: str = ""
+    """The run's snapshot (the source's own date or version, from the configuration)."""
 
 
 def _no_filters(options: Mapping[str, Any]) -> Sequence[tuple[str, TextRule]]:
