@@ -20,6 +20,7 @@ from the_turkish_commons.core.decision import TextRule
 
 BUILTIN_SOURCES: dict[str, str] = {
     "jsonl": "the_turkish_commons.sources.jsonl",
+    "mevzuat": "the_turkish_commons.sources.mevzuat",
     "tatoeba": "the_turkish_commons.sources.tatoeba",
     "wikipedia": "the_turkish_commons.sources.wikipedia",
 }
