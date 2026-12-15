@@ -115,6 +115,10 @@ def test_transcluded_text() -> None:
         "Kapak sayfası.\n\nBirinci paragraf burada.\n\nİkinci bölüm başlar."
     )
     assert transcluded_text(tag('<pages index="Kitap.pdf" />'), SCANS, available).count("\n\n") == 4
+    # Pages are numbered from 1: a range from 0 starts at page 1.
+    assert transcluded_text(tag('<pages index="Kitap.pdf" from=0 to=1 />'), SCANS, available) == (
+        "Kapak sayfası."
+    )
     assert (
         transcluded_text(tag("<pages index=Kitap.pdf include=1,3 />"), SCANS, available)
         == "Kapak sayfası.\n\nİkinci bölüm sürer.\n\nÜçüncü bölüm."
@@ -179,7 +183,15 @@ def page(page_id: int, title: str, source_text: str, text: str, **extra: Any) ->
 
 
 def scan(page_id: int, title: str, source_text: str) -> dict[str, Any]:
-    return page(page_id, title, source_text, "", namespace=250, namespace_text="Sayfa")
+    return page(
+        page_id,
+        title,
+        source_text,
+        "",
+        namespace=250,
+        namespace_text="Sayfa",
+        content_model="proofread-page",
+    )
 
 
 HEADER = "{{Eser başlığı\n|başlık= Kürk Mantolu Madonna\n|eser sahibi= Sabahattin Ali\n}}\n"

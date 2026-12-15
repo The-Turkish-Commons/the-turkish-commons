@@ -62,6 +62,11 @@ def page_url(page_title: str) -> str:
     return cirrus.page_url(PAGE_URL, page_title)
 
 
+# Scanned pages (Page namespace) have ProofreadPage's own content model in the dump, not
+# wikitext; reading only wikitext dropped every scanned page and so every transcluded work.
+_CONTENT_MODEL: dict[object, str] = {0: "wikitext", PAGE_NAMESPACE: "proofread-page"}
+
+
 class CirrusWikisourceReader(CirrusDumpReader):
     """Read a CirrusSearch dump of Turkish Wikisource into the documents of the listed works."""
 
@@ -142,7 +147,7 @@ class CirrusWikisourceReader(CirrusDumpReader):
             )
 
     def _content_records(self, filepath: str, *, count: bool = False) -> Iterator[dict[str, Any]]:
-        """Primary wikitext pages of the main and page namespaces.
+        """Primary pages of the main namespace (wikitext) and page namespace (proofread-page).
 
         With ``count``, every other page (a redirect, another namespace) is counted as
         ``skipped_not_article``; only the last pass counts, so each page counts once.
@@ -157,11 +162,9 @@ class CirrusWikisourceReader(CirrusDumpReader):
                     raise ValueError("a dump line is not a JSON object")
                 if set(record) == {"index"}:
                     continue
-                if (
-                    record.get("page_type") != "primary"
-                    or record.get("content_model") != "wikitext"
-                    or record.get("namespace") not in (0, PAGE_NAMESPACE)
-                ):
+                if record.get("page_type") != "primary" or record.get(
+                    "content_model"
+                ) != _CONTENT_MODEL.get(record.get("namespace")):
                     if count:
                         self.stat_update("skipped_not_article")
                     continue
