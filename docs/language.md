@@ -1,0 +1,75 @@
+# Language identification
+
+The process stage can identify the language of each document with a fastText model. TTC uses
+GlotLID (decision F2-5 of the phase 2 plan). The step records the prediction and the probability of
+Turkish (`lid_score`). It can flag documents in other languages or with low scores, or drop them.
+The thresholds for v0.1 are not decided yet.
+
+## Model
+
+- **Model:** [GlotLID](https://huggingface.co/cis-lmu/glotlid) v4 (`model_v4.bin`, December 2026
+  release). It has 2,580 labels such as `tur_Latn` (ISO 639-3 code and ISO 15924 script).
+- **File:** 781 MB, SHA-256 `c964997a5e23b495f19412fa3236dcd35840a1f72184e7fe19eda9445adfec32`.
+- **License:** Apache-2.0 with notices; see the model's LICENSE file.
+- **Package:** It runs with `fasttext-turbo`, a build of fastText with prebuilt wheels (same
+  `import fasttext` and API).
+
+The model file is not in the repository. Download it from the revision that was measured here:
+
+```
+mkdir -p models/glotlid
+curl -L -o models/glotlid/model_v4.bin \
+  https://huggingface.co/cis-lmu/glotlid/resolve/4f3ae7047429cd39a273cd98a64e96b26a3402d7/model_v4.bin
+sha256sum models/glotlid/model_v4.bin
+```
+
+A run names the file and its SHA-256. The runner checks both before the run starts, and the
+process stage manifest records them.
+
+## What the model reads and what is recorded
+
+The model reads the prose of the document on one line (`core.language.lid_text`):
+
+- Markdown table rows (lines starting with `|`) are left out, and heading and list markers are
+  removed.
+- If nothing is left, the whole text is used.
+
+Models trained on running text misread the markup. On the Wikipedia sample below, the share of
+articles scored below 0.5 for Turkish was 5.8% when the whole Markdown text was read, and 1.1% with
+`lid_text`. With the whole text, 4.4% of the articles came out as other languages, mostly
+`crk_Latn` and `crh_Latn` with low confidence; the lowest-scoring ones were articles with tables.
+
+- `lang`, `lang_score`: the most likely language and its probability.
+- `lid_score`: the probability of `tur_Latn`, whatever the most likely language is. When Turkish is
+  not among the ten most likely labels, it is read from the full distribution.
+
+## Configuration
+
+```toml
+[language]
+model = "../models/glotlid/model_v4.bin"   # relative to the configuration file
+sha256 = "c964997a5e23b495f19412fa3236dcd35840a1f72184e7fe19eda9445adfec32"
+languages = ["tur_Latn"]                  # default
+min_score = 0.5                           # default 0.0
+mode = "flag"                             # default
+```
+
+Documents whose most likely language is not in `languages` get `wrong_language`; the others,
+whose `lang_score` is below `min_score`, get `low_language_score`. In `flag` mode (the default) the
+reason is added to `quality_flags` and nothing is dropped. In `drop` mode these documents are
+rejected and the reason is recorded in the language step's rejection records.
+
+## Measurements (2026-12-15)
+
+Random samples of the v0.1 test outputs in the workspace, scored with this code:
+
+| Source | Documents | Median `lid_score` | Below 0.5 | Below 0.9 | Most likely not `tur_Latn` |
+|---|---|---|---|---|---|
+| Wikipedia | 21,000 | 0.998 | 1.1% | 10.1% | 0.7% |
+| Wiktionary | 7,000 | 0.999 | 0.6% | 1.8% | 0.5% |
+| Tatoeba | 7,000 | 1.000 | 0.2% | 1.1% | 0.2% |
+
+- The lowest-scoring Wikipedia articles in the sample are lists of names (species, places,
+  players).
+- On Wiktionary and Tatoeba, low scores come with very short texts.
+- Scoring took about 0.5 ms per Wikipedia article on one core.
