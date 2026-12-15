@@ -57,6 +57,11 @@ class TestNormalize:
         assert result.text == "Türkiye"
         assert result.changes["invisible_chars"] == 5
 
+    def test_noncharacters_are_removed_and_replacement_character_kept(self) -> None:
+        result = normalize_text("a\U0010fffe b\ufffe c\ufdd0d\ufffd")
+        assert result.text == "a b cd\ufffd"
+        assert result.changes["invisible_chars"] == 3
+
     def test_zero_width_joiner_is_kept(self) -> None:
         text = "Yazılımcı: \N{WOMAN}\N{ZERO WIDTH JOINER}\N{PERSONAL COMPUTER}"
         assert normalize_text(text).text == text
