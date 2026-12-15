@@ -80,8 +80,9 @@ Legislation is collected with `ttc mevzuat-list`, `mevzuat-fetch` and `mevzuat-p
 [docs/mevzuat.md](docs/mevzuat.md). Turkish Wiktionary needs only its dump; see
 [docs/wiktionary.md](docs/wiktionary.md) and `configs/wiktionary_tr.toml`. Turkish Wikibooks needs
 its dump and the list of excluded books; see [docs/wikibooks.md](docs/wikibooks.md) and
-`configs/wikibooks_tr.toml`. Language identification uses the GlotLID model, downloaded
-separately; see [docs/language.md](docs/language.md).
+`configs/wikibooks_tr.toml`. Turkish Wikisource needs only its dump and keeps a reviewed list of
+works; see [docs/wikisource.md](docs/wikisource.md) and `configs/wikisource_tr.toml`. Language
+identification uses the GlotLID model, downloaded separately; see [docs/language.md](docs/language.md).
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) for conventions.
 

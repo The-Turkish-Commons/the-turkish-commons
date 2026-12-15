@@ -19,8 +19,8 @@ from __future__ import annotations
 
 import html
 import re
-from collections.abc import Iterator
-from dataclasses import dataclass
+from collections.abc import Iterator, Mapping
+from dataclasses import dataclass, field
 from typing import Literal, NamedTuple
 
 import mwparserfromhell
@@ -33,6 +33,7 @@ TEMPLATE_MARK = "\ue000"
 """Token for removed template output (a private-use character)."""
 
 _GALLERY = "\ue001"
+_CUT = "\ue004"  # a template whose rendered text is cut (``WikitextOptions.cut``)
 _ITEM = "\ue002"  # followed by one list markup character: *, #, ; or :
 _TABLE = "\ue003"  # followed by the index of the table or code block in the section
 
@@ -79,6 +80,8 @@ _COMMENT_OR_VERBATIM = re.compile(
     r"|<!--.*?(?:-->|\Z)",
     re.DOTALL | re.IGNORECASE,
 )
+_POEM_LINE = re.compile(r"\n(?=[^\n])")
+_TEMPLATE_PREFIX = re.compile(r"^(?:şablon|template)\s*:\s*", re.IGNORECASE)
 _HEADING_LINE = re.compile(r"^(={1,6})[ \t]*(.+?)[ \t]*\1[ \t]*$", re.MULTILINE)
 _MEDIA_OR_CATEGORY = re.compile(
     r"^\s*:?\s*(dosya|file|resim|image|kategori|category|ortam|media)\s*:", re.IGNORECASE
@@ -178,13 +181,14 @@ class Line:
 class Boundary:
     """Something the search text may contain but the wikitext lines do not.
 
-    ``section`` and ``gallery``: left out on purpose, so search text between the
-    lines around it is cut. ``box``: a template on a line of its own (infobox,
-    quote box, rating box). It ends the paragraph, and the search text next to it
-    is not attached to the neighbouring lines without other evidence.
+    ``section``, ``gallery`` and ``cut`` (a template in ``WikitextOptions.cut``):
+    left out on purpose, so search text between the lines around it is cut.
+    ``box``: a template on a line of its own (infobox, quote box, rating box). It
+    ends the paragraph, and the search text next to it is not attached to the
+    neighbouring lines without other evidence.
     """
 
-    kind: Literal["section", "gallery", "box"]
+    kind: Literal["section", "gallery", "box", "cut"]
     title: str = ""
     level: int = 0
 
@@ -221,9 +225,28 @@ class PageStructure:
     """Wrapped wikitext lines joined into their paragraph."""
 
 
-def page_structure(source_text: str) -> PageStructure:
+@dataclass(frozen=True, slots=True)
+class WikitextOptions:
+    """How a wiki's own templates are read; the default reads every template as output
+    that only the search text has.
+
+    Template names are compared with their first letter in upper case and without a
+    namespace prefix (``Orta`` for ``{{orta|...}}`` and ``{{Şablon:Orta|...}}``).
+    """
+
+    layout: Mapping[str, str] = field(default_factory=dict)
+    """Layout templates -> the parameter holding the text they show (``"1"`` for the
+    first positional one). The template is replaced by that text."""
+    cut: frozenset[str] = frozenset()
+    """Boxes around the text (headers, footers, notices): their rendered text is cut."""
+
+
+DEFAULT_OPTIONS = WikitextOptions()
+
+
+def page_structure(source_text: str, options: WikitextOptions = DEFAULT_OPTIONS) -> PageStructure:
     """Read the headings, paragraph lines and list items of a wikitext page."""
-    builder = _Builder()
+    builder = _Builder(options)
     drop_level: int | None = None
     for raw_title, level, raw_body in _sections(source_text):
         if raw_title is not None:
@@ -264,13 +287,14 @@ def _sections(source_text: str) -> Iterator[tuple[str | None, int, str]]:
 
 def _plain_title(raw_title: str) -> str:
     code = mwparserfromhell.parse(raw_title)
-    _scrub(code, None)
-    plain = str(code.strip_code()).replace(TEMPLATE_MARK, "")
+    _scrub(code, None, DEFAULT_OPTIONS)
+    plain = str(code.strip_code()).replace(TEMPLATE_MARK, "").replace(_CUT, "")
     return _normalize_spaces(_ITEM_MARKUP.sub(" ", plain))
 
 
 class _Builder:
-    def __init__(self) -> None:
+    def __init__(self, options: WikitextOptions) -> None:
+        self.options = options
         self.elements: list[Element] = []
         self.dropped_sections: list[str] = []
         self.lines_joined = 0
@@ -279,7 +303,7 @@ class _Builder:
     def add_body(self, raw_body: str) -> None:
         code = mwparserfromhell.parse(raw_body)
         tables: list[Table | Code] = []
-        _scrub(code, tables)
+        _scrub(code, tables, self.options)
         for node in [node for node in code.nodes if isinstance(node, Heading)]:
             code.remove(node, recursive=False)
         body = str(code.strip_code(normalize=True, collapse=True, keep_template_params=False))
@@ -299,6 +323,10 @@ class _Builder:
             if stripped == _GALLERY:
                 self._flush(units)
                 self.elements.append(Boundary("gallery", "gallery"))
+                continue
+            if stripped == _CUT:
+                self._flush(units)
+                self.elements.append(Boundary("cut"))
                 continue
             marker, rest = _split_marker(stripped)
             if not _WORD_CHAR.search(_ITEM_MARKUP.sub("", rest).replace(TEMPLATE_MARK, "")):
@@ -368,7 +396,7 @@ def _split_marker(line: str) -> tuple[str, str]:
     return "".join(marker), line[position:].lstrip(" \t\xa0")
 
 
-def _scrub(code: Wikicode, tables: list[Table | Code] | None) -> None:
+def _scrub(code: Wikicode, tables: list[Table | Code] | None, options: WikitextOptions) -> None:
     """Remove what the search text leaves out; mark what it renders differently.
 
     Tables and code blocks are converted and collected in ``tables`` (tables are
@@ -377,22 +405,46 @@ def _scrub(code: Wikicode, tables: list[Table | Code] | None) -> None:
     """
     for node in list(code.nodes):
         if isinstance(node, Template):
-            code.replace(node, Text(TEMPLATE_MARK), recursive=False)
+            _scrub_template(code, node, tables, options)
         elif isinstance(node, Comment):
             code.remove(node, recursive=False)
         elif isinstance(node, Tag):
-            _scrub_tag(code, node, tables)
+            _scrub_tag(code, node, tables, options)
         elif isinstance(node, Wikilink):
             title = str(node.title)
             if _MEDIA_OR_CATEGORY.match(title) or _INTERLANGUAGE.match(title):
                 code.remove(node, recursive=False)
             elif node.text is not None:
-                _scrub(node.text, tables)
+                _scrub(node.text, tables, options)
         elif isinstance(node, ExternalLink) and node.title is not None:
-            _scrub(node.title, tables)
+            _scrub(node.title, tables, options)
 
 
-def _scrub_tag(code: Wikicode, node: Tag, tables: list[Table | Code] | None) -> None:
+def template_key(name: object) -> str:
+    """A template's name as ``WikitextOptions`` lists it: no namespace prefix, single
+    spaces, first letter in upper case (``Orta`` for ``Şablon:orta``)."""
+    key = _SPACES.sub(" ", _TEMPLATE_PREFIX.sub("", str(name).strip()).replace("_", " "))
+    return key[:1].upper() + key[1:]
+
+
+def _scrub_template(
+    code: Wikicode, node: Template, tables: list[Table | Code] | None, options: WikitextOptions
+) -> None:
+    key = template_key(node.name) if options.layout or options.cut else ""
+    parameter = options.layout.get(key)
+    if key in options.cut:
+        code.replace(node, Text(f"\n\n{_CUT}\n\n"), recursive=False)
+    elif parameter is not None and node.has(parameter):
+        shown = node.get(parameter).value
+        _scrub(shown, tables, options)
+        code.replace(node, shown, recursive=False)
+    else:
+        code.replace(node, Text(TEMPLATE_MARK), recursive=False)
+
+
+def _scrub_tag(
+    code: Wikicode, node: Tag, tables: list[Table | Code] | None, options: WikitextOptions
+) -> None:
     tag = str(node.tag).strip().lower()
     markup = (node.wiki_markup or "").strip()
     if tag in _REMOVED_TAGS or (tag == "table" and tables is None):
@@ -413,8 +465,26 @@ def _scrub_tag(code: Wikicode, node: Tag, tables: list[Table | Code] | None) -> 
         code.replace(node, Text(" "), recursive=False)
     elif tag in _LIST_TAGS and markup and markup[-1] in _LIST_MARKUP:
         code.replace(node, Text(_ITEM + markup[-1]), recursive=False)
+    elif tag == "poem" and node.contents is not None:
+        _scrub(node.contents, tables, options)
+        code.replace(node, _poem_lines(node.contents), recursive=False)
     elif node.contents is not None:
-        _scrub(node.contents, tables)
+        _scrub(node.contents, tables, options)
+
+
+def _poem_lines(contents: Wikicode) -> Wikicode:
+    """A poem's lines, each starting with a space, so that it keeps its own line
+    (``Piece``) as MediaWiki shows it; blank lines still separate stanzas."""
+    for child in contents.nodes:
+        if isinstance(child, Text):
+            child.value = _POEM_LINE.sub("\n ", child.value)
+    first = contents.nodes[0] if contents.nodes else None
+    if isinstance(first, Text) and not first.value.startswith("\n"):
+        first.value = "\n " + first.value
+    elif first is not None and not isinstance(first, Text):
+        contents.insert(0, Text("\n "))
+    contents.append(Text("\n"))
+    return contents
 
 
 def _is_inline(node: Tag) -> bool:

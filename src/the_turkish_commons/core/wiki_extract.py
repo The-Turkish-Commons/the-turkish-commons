@@ -41,6 +41,7 @@ from dataclasses import dataclass, field
 from typing import Literal
 
 from the_turkish_commons.core.wikitext import (
+    DEFAULT_OPTIONS,
     TEMPLATE_MARK,
     Boundary,
     Code,
@@ -49,6 +50,7 @@ from the_turkish_commons.core.wikitext import (
     Piece,
     SectionHeading,
     Table,
+    WikitextOptions,
     page_structure,
 )
 
@@ -113,9 +115,11 @@ class Extraction:
     stats: ExtractionStats
 
 
-def extract_article(text: str, source_text: str) -> Extraction:
+def extract_article(
+    text: str, source_text: str, options: WikitextOptions = DEFAULT_OPTIONS
+) -> Extraction:
     """Extract an article from a CirrusSearch record's ``text`` and ``source_text``."""
-    return align(text, page_structure(source_text))
+    return align(text, page_structure(source_text, options))
 
 
 def to_markdown(blocks: Sequence[Block]) -> str:
@@ -266,7 +270,7 @@ def _is_cut(element: object) -> bool:
     """Search text spanning this element is cut: left out on purpose, or kept from wikitext."""
     if isinstance(element, Code):
         return True
-    return isinstance(element, Boundary) and element.kind in ("section", "gallery")
+    return isinstance(element, Boundary) and element.kind in ("section", "gallery", "cut")
 
 
 @dataclass
