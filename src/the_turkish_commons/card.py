@@ -1,0 +1,245 @@
+"""The dataset card (``README.md``) of a release, written from its ``release.json`` record.
+
+The card is meant for the Hugging Face dataset repository: YAML metadata with one
+configuration per subset, then the sources, counts, fields, processing, known
+limitations, license obligations and the takedown process. Facts about each source
+are kept in ``SOURCES``; counts come from the record.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Mapping
+from dataclasses import dataclass
+from typing import Any
+
+REPOSITORY = "https://github.com/The-Turkish-Commons/the-turkish-commons"
+DOCS = f"{REPOSITORY}/blob/main/docs"
+
+
+@dataclass(frozen=True)
+class SourceInfo:
+    name: str
+    home: str
+    license: str
+    doc: str
+    """File under ``docs/`` that describes the source's extraction."""
+    notes: tuple[str, ...] = ()
+    """Known limitations."""
+
+
+SOURCES: Mapping[str, SourceInfo] = {
+    "wikipedia_tr": SourceInfo(
+        name="Turkish Wikipedia",
+        home="https://tr.wikipedia.org",
+        license="CC BY-SA 4.0",
+        doc="wikipedia.md",
+        notes=(
+            "Biographies of living people are left out.",
+            "Reference lists, external links and similar closing sections are cut.",
+            "Tables written in wikitext are converted to Markdown; tables that templates "
+            "generate (such as population tables) are missing.",
+        ),
+    ),
+    "wiktionary_tr": SourceInfo(
+        name="Turkish Wiktionary",
+        home="https://tr.wiktionary.org",
+        license="CC BY-SA 4.0",
+        doc="wiktionary.md",
+        notes=(
+            "Only definitions and editor examples are kept: quotations from published works "
+            "and example sentences without clear markup are dropped.",
+            "Most entries are inflected forms, marked with `doc_type = inflected_form`.",
+        ),
+    ),
+    "tatoeba": SourceInfo(
+        name="Tatoeba, Turkish sentences",
+        home="https://tatoeba.org",
+        license="CC BY 2.0 FR",
+        doc="tatoeba.md",
+        notes=(
+            "One document per sentence; sentences flagged with a license problem are left out.",
+        ),
+    ),
+    "mevzuat": SourceInfo(
+        name="Turkish legislation (mevzuat.gov.tr)",
+        home="https://www.mevzuat.gov.tr",
+        license="Official texts, free to use under Article 31 of the Turkish Copyright Law (FSEK)",
+        doc="mevzuat.md",
+        notes=(
+            "Laws, regulations, communiqués and presidential circulars as consolidated on "
+            "mevzuat.gov.tr; the Constitution and the rules of procedure of parliament and "
+            "the high courts are not included.",
+            "Documents whose text is only an image, including the presidential circulars "
+            "(scanned PDFs), are missing.",
+        ),
+    ),
+}
+
+SUBSETS: Mapping[str, str] = {
+    "pd_official": "Public-domain and official texts. No attribution is required, though naming "
+    "the source is good practice.",
+    "cc0": "CC0 1.0. No conditions.",
+    "cc_by": "CC BY licenses. Reuse requires attribution: each document's `attribution` and "
+    "`url`, and the license.",
+    "cc_by_sa": "CC BY-SA licenses. Reuse requires attribution, and adaptations must be shared "
+    "under the same license.",
+}
+
+FIELDS: tuple[tuple[str, str], ...] = (
+    ("id", "Stable document ID"),
+    ("text", "The text; Markdown headings, lists and tables where the source has them"),
+    ("source_id", "Source (`wikipedia_tr`, `wiktionary_tr`, `tatoeba`, `mevzuat`, ...)"),
+    ("source_doc_id", "ID in the source"),
+    ("url", "Address of the document in the source"),
+    ("title", "Title, if the source has one"),
+    ("snapshot", "Dump or snapshot the document comes from"),
+    ("fetch_date", "Download date"),
+    ("rights_basis", "`public_domain`, `official_text` or `open_license`"),
+    ("license", "SPDX identifier or `LicenseRef-*`"),
+    ("license_evidence", "What the license claim rests on"),
+    ("attribution", "Attribution required by CC BY and CC BY-SA licenses"),
+    ("doc_type", "Document type, e.g. legislation type or `inflected_form`"),
+    ("rg_section", "Official Gazette section"),
+    ("lang", "Most likely language (e.g. `tur_Latn`); null if identification did not run"),
+    ("lang_score", "Probability of `lang`"),
+    ("lid_score", "Probability of Turkish (`tur_Latn`)"),
+    ("non_latin_ratio", "Share of letters that are not in Latin script"),
+    ("pii_redactions", "Personal data masked: type and count"),
+    ("quality_flags", "Checks the document was flagged by but kept"),
+    ("pipeline_version", "Git commit of the code that wrote the document"),
+)
+
+
+def dataset_card(record: Mapping[str, Any]) -> str:
+    """The card of a release, from its ``release.json`` record."""
+    subsets: Mapping[str, Mapping[str, int]] = record["subsets"]
+    sources: list[Mapping[str, Any]] = record["sources"]
+    documents = sum(entry["documents"] for entry in subsets.values())
+    characters = sum(entry["characters"] for entry in subsets.values())
+    duplicates = sum(entry["duplicates"] for entry in subsets.values())
+    scored = sum(entry.get("lid_scored", 0) for entry in sources)
+    lines = [
+        "---",
+        "pretty_name: The Turkish Commons",
+        "language:",
+        "- tr",
+        "license: other",
+        "license_name: mixed-open",
+        f"license_link: {DOCS}/content-policy.md",
+        "task_categories:",
+        "- text-generation",
+        "size_categories:",
+        f"- {_size_category(documents)}",
+        "configs:",
+    ]
+    for subset in sorted(subsets):
+        lines += [f"- config_name: {subset}", f"  data_files: {subset}/*.parquet"]
+    lines += [
+        "---",
+        "",
+        f"# The Turkish Commons {record['name']}",
+        "",
+        "Turkish text that may be shared: public-domain and official texts and openly licensed "
+        f"text, with the provenance and license of every document. Built with the pipelines in "
+        f"[{REPOSITORY.removeprefix('https://')}]({REPOSITORY}); this card was written by "
+        "`ttc release` from the release record (`release.json`).",
+        "",
+        f"This release has {documents:,} documents and {characters:,} characters of text.",
+        "",
+        "## Subsets",
+        "",
+        "Each configuration holds the documents of one kind of license; use them separately or "
+        "together according to their terms.",
+        "",
+        "| Configuration | Documents | Characters | Terms |",
+        "|---|---|---|---|",
+    ]
+    for subset in sorted(subsets):
+        counts = subsets[subset]
+        terms = SUBSETS.get(subset, "")
+        lines.append(
+            f"| `{subset}` | {counts['documents']:,} | {counts['characters']:,} | {terms} |"
+        )
+    lines += [
+        "",
+        "## Sources",
+        "",
+        "| Source | Configuration | Documents | Characters | License |",
+        "|---|---|---|---|---|",
+    ]
+    for entry in sources:
+        info = SOURCES.get(entry["source_id"])
+        name = f"[{info.name}]({info.home})" if info else f"`{entry['source_id']}`"
+        license_text = info.license if info else ""
+        lines.append(
+            f"| {name} | `{entry['subset']}` | {entry['documents']:,} | "
+            f"{entry['characters']:,} | {license_text} |"
+        )
+    lines += ["", "## Fields", "", "| Field | Content |", "|---|---|"]
+    lines += [f"| `{name}` | {content} |" for name, content in FIELDS]
+    lines += [
+        "",
+        "## Processing",
+        "",
+        "Each source has its own extraction, described in the repository: "
+        + ", ".join(
+            f"[{SOURCES[entry['source_id']].name}]({DOCS}/{SOURCES[entry['source_id']].doc})"
+            for entry in sources
+            if entry["source_id"] in SOURCES
+        )
+        + f". Then every document goes through the same steps ([pipeline]({DOCS}/pipeline.md)):",
+        "",
+        "- Text repair (ftfy) and Unicode NFC normalization; invisible and direction-control "
+        "characters are removed.",
+        "- E-mail addresses, phone numbers, IBANs and Turkish ID numbers are masked; the counts "
+        "are in `pii_redactions`.",
+        "- Text in other scripts is kept and measured (`non_latin_ratio`); paragraphs mostly in "
+        "another script are flagged `non_latin_paragraph`.",
+        (
+            f"- Language identification (GlotLID) scored {scored:,} of the {documents:,} "
+            "documents (`lang`, `lang_score`, `lid_score`); in the others these fields are null."
+            if scored
+            else "- Language identification did not run for this release: `lang`, `lang_score` "
+            "and `lid_score` are null."
+        ),
+        "- Each document is checked against the schema before it is written.",
+        "- At release, a document with a title gets a `# <title>` heading, unless its text "
+        "already opens with the title. Then texts that are exactly the same are kept once: "
+        f"{duplicates:,} copies were removed. The copy with the strongest rights basis is "
+        "kept, then the one with the smallest ID.",
+    ]
+    notes = [
+        f"- {info.name}: {note}"
+        for entry in sources
+        if (info := SOURCES.get(entry["source_id"])) is not None
+        for note in info.notes
+    ]
+    if notes:
+        lines += ["", "## Known limitations", "", *notes]
+    lines += [
+        "",
+        "## Licenses and attribution",
+        "",
+        "Every document carries its `license`, `license_evidence` and, where the license asks "
+        "for it, its `attribution`. When you redistribute documents of the `cc_by` or `cc_by_sa` "
+        "configurations, keep their attribution and URL and name the license; adaptations of "
+        "`cc_by_sa` documents must be shared under the same license. The rules for what may "
+        f"enter the dataset are in the [content policy]({DOCS}/content-policy.md).",
+        "",
+        "## Personal data and takedown",
+        "",
+        "Personal data is masked where the filters can find it, and biographies of living "
+        "people are left out of Wikipedia, but mistakes are possible. To ask for a document to "
+        f"be removed, follow the [takedown process]({DOCS}/takedown.md).",
+        "",
+    ]
+    return "\n".join(lines)
+
+
+def _size_category(documents: int) -> str:
+    bounds = [(1_000, "n<1K"), (10_000, "1K<n<10K"), (100_000, "10K<n<100K")]
+    bounds += [(1_000_000, "100K<n<1M"), (10_000_000, "1M<n<10M"), (100_000_000, "10M<n<100M")]
+    for bound, label in bounds:
+        if documents < bound:
+            return label
+    return "100M<n<1B"
