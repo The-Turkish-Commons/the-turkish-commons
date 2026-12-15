@@ -7,7 +7,8 @@ import io
 import json
 import threading
 import urllib.request
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
+from dataclasses import dataclass
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any, ClassVar
@@ -27,6 +28,7 @@ from the_turkish_commons.core.mevzuat import (
 )
 from the_turkish_commons.download import Downloader
 from the_turkish_commons.runner import run_source
+from the_turkish_commons.sources import mevzuat_fetch
 from the_turkish_commons.sources.mevzuat_fetch import (
     document_key,
     fetch_list,
@@ -162,10 +164,30 @@ class _Site(BaseHTTPRequestHandler):
         self.reply(200, json.dumps({"recordsTotal": len(rows), "data": page}).encode())
 
 
+@dataclass
+class Site:
+    base: str
+    stop: Callable[[], None]
+
+
+def serve(handler: type[BaseHTTPRequestHandler]) -> Site:
+    httpd = ThreadingHTTPServer(("127.0.0.1", 0), handler)
+    thread = threading.Thread(target=httpd.serve_forever, daemon=True)
+    thread.start()
+
+    def stop() -> None:
+        if thread.is_alive():
+            httpd.shutdown()
+            httpd.server_close()
+            thread.join()
+
+    return Site(f"http://127.0.0.1:{httpd.server_address[1]}", stop)
+
+
 @pytest.fixture
-def site() -> Iterator[str]:
-    httpd = ThreadingHTTPServer(("127.0.0.1", 0), _Site)
-    base = f"http://127.0.0.1:{httpd.server_address[1]}"
+def site() -> Iterator[Site]:
+    running = serve(_Site)
+    base = running.base
     genelge = {"isPlainTextBlank": True, "resmiGazeteTarihiYil": "2018", "resmiGazeteTarihiAy": "7"}
     _Site.lists = {
         "Kanun": [item("9999", 1, "ÖRNEK KANUNU"), item("2709", 1, "ANAYASA")],
@@ -184,7 +206,7 @@ def site() -> Iterator[str]:
             item(
                 "1",
                 22,
-                "Başka yılın genelgesi",
+                "Aynı numaralı başka genelge",
                 resmiGazeteTarihiGun="16",
                 **genelge,
                 url=f"{base}/MevzuatMetin/CumhurbaskanligiGenelgeleri/20180716-1.pdf",
@@ -192,13 +214,10 @@ def site() -> Iterator[str]:
         ],
     }
     _Site.posts = []
-    thread = threading.Thread(target=httpd.serve_forever, daemon=True)
-    thread.start()
     try:
-        yield base
+        yield running
     finally:
-        httpd.shutdown()
-        httpd.server_close()
+        running.stop()
 
 
 def local_opener() -> urllib.request.OpenerDirector:
@@ -217,9 +236,12 @@ def local_downloader() -> Downloader:
     )
 
 
-def test_list_fetch_pack_and_run(tmp_path: Path, site: str) -> None:
+def test_list_fetch_pack_and_run(
+    tmp_path: Path, site: Site, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(mevzuat_fetch, "PAGE_SIZE", 1)
     listed = tmp_path / "mevzuat" / "list.jsonl"
-    record = fetch_list(listed, base=site, opener=local_opener(), sleep=lambda seconds: None)
+    record = fetch_list(listed, base=site.base, opener=local_opener(), sleep=lambda seconds: None)
     assert record["totals"] == {
         "kanunlar": 2,
         "tuzukler": 1,
@@ -230,13 +252,15 @@ def test_list_fetch_pack_and_run(tmp_path: Path, site: str) -> None:
     keys = [document_key(row) for row in read_list(listed)]
     assert keys == ["1.5.9999", "17.5.5", "22.5.20180715-1", "22.5.20180716-1", "7.5.10001"]
     assert all(post["parameters"]["antiforgerytoken"] == "T0KEN" for post in _Site.posts)
+    starts = [post["start"] for post in _Site.posts if post["parameters"]["MevzuatTur"] == "Kanun"]
+    assert starts == [0, 1]
     with pytest.raises(FileExistsError):
-        fetch_list(listed, base=site, opener=local_opener(), sleep=lambda seconds: None)
+        fetch_list(listed, base=site.base, opener=local_opener(), sleep=lambda seconds: None)
 
     pages = tmp_path / "mevzuat" / "pages"
-    counts = fetch_pages(listed, pages, downloader=local_downloader(), base=site, limit=2)
+    counts = fetch_pages(listed, pages, downloader=local_downloader(), base=site.base, limit=2)
     assert (counts["fetched"], counts["out_of_scope"]) == (2, 1)
-    counts = fetch_pages(listed, pages, downloader=local_downloader(), base=site)
+    counts = fetch_pages(listed, pages, downloader=local_downloader(), base=site.base)
     assert (counts["fetched"], counts["present"]) == (2, 2)
     assert sorted(path.name for path in pages.iterdir()) == [
         "1.5.9999.html",
@@ -258,6 +282,7 @@ def test_list_fetch_pack_and_run(tmp_path: Path, site: str) -> None:
         "data_dir": str(tmp_path / "data"),
         "inputs": [{"path": str(packed)}],
     }
+    site.stop()  # no server thread while the run forks its workers
     result = run_source(parse_config(data, tmp_path))
     rows = {
         row["source_doc_id"]: row
@@ -291,7 +316,9 @@ def test_list_fetch_pack_and_run(tmp_path: Path, site: str) -> None:
     ]
 
 
-def test_expired_token_is_renewed(tmp_path: Path, site: str) -> None:
+def test_expired_token_is_renewed(tmp_path: Path, site: Site) -> None:
+    """A rejected listing request opens the home page again for a new token and retries."""
+
     class Expiring(_Site):
         failures = 1
 
@@ -303,15 +330,11 @@ def test_expired_token_is_renewed(tmp_path: Path, site: str) -> None:
                 return
             super().do_POST()
 
-    httpd = ThreadingHTTPServer(("127.0.0.1", 0), Expiring)
-    thread = threading.Thread(target=httpd.serve_forever, daemon=True)
-    thread.start()
+    expiring = serve(Expiring)
     try:
-        base = f"http://127.0.0.1:{httpd.server_address[1]}"
         record = fetch_list(
-            tmp_path / "list.jsonl", base=base, opener=local_opener(), sleep=lambda s: None
+            tmp_path / "list.jsonl", base=expiring.base, opener=local_opener(), sleep=lambda s: None
         )
-        assert record["documents"] == 5
     finally:
-        httpd.shutdown()
-        httpd.server_close()
+        expiring.stop()
+    assert (record["documents"], Expiring.failures) == (5, 0)
