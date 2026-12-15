@@ -393,7 +393,21 @@ def test_leftover_markup_is_removed() -> None:
 def test_strip_leftover_markup() -> None:
     assert strip_leftover_markup('<b id="mwAB"><i id="mwAC">İç</i> içe</b>') == "İç içe"
     assert strip_leftover_markup("Satır bir\n__TOC__\n\nSatır iki") == "Satır bir\n\nSatır iki"
+    assert strip_leftover_markup('| KOR<br id="mw9w"><br>Hot 100 |') == "| KOR<br>Hot 100 |"
+    assert strip_leftover_markup("__TOC__ Giriş") == "Giriş"
     # Capitals in prose and other tags are left alone.
     assert strip_leftover_markup("__init__ ve <smallcaps>x</smallcaps>") == (
         "__init__ ve <smallcaps>x</smallcaps>"
+    )
+
+
+def test_code_blocks_keep_blank_lines_around_them() -> None:
+    blocks = (
+        Block("text", (OutputLine("Şimdi bu kuralları örneklendirelim:"),)),
+        Block("code", (OutputLine("```csharp\nclass A {}\n```"),)),
+        Block("text", (OutputLine("__TOC__ Burada B sınıfı A sınıfından türetilmiştir."),)),
+    )
+    assert to_markdown(blocks) == (
+        "Şimdi bu kuralları örneklendirelim:\n\n```csharp\nclass A {}\n```\n\n"
+        "Burada B sınıfı A sınıfından türetilmiştir."
     )

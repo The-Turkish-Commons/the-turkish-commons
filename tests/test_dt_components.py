@@ -220,3 +220,33 @@ class TestLanguageFilter:
         long.text = "An English sentence that is long enough to be judged by the model."
         expected = True if mode == "flag" else (False, "wrong_language")
         assert step.filter(long) == expected
+
+    def test_short_non_latin_prose_is_still_judged(self) -> None:
+        from dataclasses import dataclass
+
+        from the_turkish_commons.core.language import LanguagePrediction
+        from the_turkish_commons.dt.steps import LanguageFilter
+
+        @dataclass(frozen=True)
+        class Fixed:
+            lang: str
+
+            def predict(self, text: str) -> LanguagePrediction:
+                return LanguagePrediction(self.lang, 0.9, turkish_score=0.0)
+
+        tatar = as_document(make_record(1))
+        tatar.text = "Мин монда яшәү вакытын озайта аламмы?"
+        step = LanguageFilter(
+            Fixed("tat_Cyrl"), frozenset({"tur_Latn"}), 0.5, mode="flag", min_chars=40
+        )
+        assert step.filter(tatar) is True
+        assert tatar.metadata["quality_flags"] == ["wrong_language"]
+
+        # A Latin label on mostly Cyrillic letters is judged too.
+        latin_label = as_document(make_record(2))
+        latin_label.text = tatar.text
+        step = LanguageFilter(
+            Fixed("crh_Latn"), frozenset({"tur_Latn"}), 0.5, mode="flag", min_chars=40
+        )
+        assert step.filter(latin_label) is True
+        assert latin_label.metadata["quality_flags"] == ["wrong_language"]
