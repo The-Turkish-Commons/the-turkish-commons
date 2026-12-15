@@ -12,7 +12,7 @@ from datatrove.pipeline.writers.disk_base import DiskWriter
 from datatrove.utils.typeshelper import StatHints
 
 from the_turkish_commons.core.decision import TextRule, is_valid_label
-from the_turkish_commons.core.language import LanguageIdentifier, is_valid_lang_code
+from the_turkish_commons.core.language import LanguageIdentifier, is_valid_lang_code, lid_text
 from the_turkish_commons.core.licenses import ALLOWED_LICENSES
 from the_turkish_commons.core.script import NON_LATIN_PARAGRAPH, ScriptRule, script_stats
 from the_turkish_commons.core.transform import TextTransform
@@ -251,6 +251,11 @@ class LanguageFilter(BaseFilter):
     ``languages`` and with ``low_language_score`` when the score is below
     ``min_score``. In ``flag`` mode nothing is dropped: the reason is added to the
     document's ``quality_flags`` and counted as ``flagged`` and ``flagged_<reason>``.
+
+    Documents whose prose (``lid_text``) is shorter than ``min_chars`` are identified and
+    recorded but neither flagged nor dropped, and counted as ``too_short``: on texts of a
+    few words the model often prefers a related language (the v0.1 review found every
+    flagged Tatoeba sentence and Wiktionary entry to be Turkish).
     """
 
     name = "ttc:language"
@@ -262,6 +267,7 @@ class LanguageFilter(BaseFilter):
         min_score: float,
         rejections: DiskWriter | None = None,
         mode: str = DROP,
+        min_chars: int = 0,
     ) -> None:
         if mode not in FILTER_MODES:
             raise ValueError(f"mode must be one of {sorted(FILTER_MODES)}, got {mode!r}")
@@ -269,18 +275,24 @@ class LanguageFilter(BaseFilter):
             raise ValueError(f"languages must be codes like 'tur_Latn', got {sorted(languages)}")
         if not 0.0 <= min_score <= 1.0:
             raise ValueError(f"min_score must be in [0, 1], got {min_score}")
+        if min_chars < 0:
+            raise ValueError(f"min_chars must not be negative, got {min_chars}")
         # datatrove annotates exclusion_writer as DiskWriter but defaults it to None.
         super().__init__(exclusion_writer=rejections)  # type: ignore[arg-type]
         self.identifier = identifier
         self.languages = languages
         self.min_score = min_score
         self.mode = mode
+        self.min_chars = min_chars
 
     def filter(self, doc: Document) -> bool | tuple[bool, str]:
         prediction = self.identifier.predict(doc.text)
         doc.metadata["lang"] = prediction.lang
         doc.metadata["lang_score"] = prediction.score
         doc.metadata["lid_score"] = prediction.turkish_score
+        if self.min_chars and len(lid_text(doc.text)) < self.min_chars:
+            self.stat_update("too_short")
+            return True
         if prediction.lang not in self.languages:
             reason = "wrong_language"
         elif prediction.score < self.min_score:

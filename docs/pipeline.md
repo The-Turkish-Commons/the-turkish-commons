@@ -69,10 +69,11 @@ are reserved.
 
 ### Language identification
 
-With `LanguageSettings` (identifier, accepted languages, minimum score, mode), the `language` step
+With `LanguageSettings` (identifier, accepted languages, minimum score, mode, minimum prose length), the `language` step
 stores the prediction in `lang` / `lang_score`. Documents in other languages get the reason
 `wrong_language`, and documents with low scores get `low_language_score`. In `drop` mode these
-documents are rejected; in `flag` mode they are kept with the reason in `quality_flags`. Labels are
+documents are rejected; in `flag` mode they are kept with the reason in `quality_flags`. Documents
+whose prose is shorter than `min_chars` are identified but neither flagged nor dropped. Labels are
 ISO 639-3 plus script, e.g. `tur_Latn`. The step also stores the probability of Turkish in
 `lid_score`, whatever the predicted language is; if the identifier reports only the most likely
 language, `lid_score` is known only when that language is Turkish. `ttc run` uses GlotLID when the
@@ -118,6 +119,7 @@ sha256 = "<hex digest>"      # checked before the run starts
 languages = ["tur_Latn"]     # default
 min_score = 0.5              # default 0.0
 mode = "flag"                # "flag" (default) keeps documents and adds a quality flag; "drop"
+min_chars = 40               # default 40: shorter prose is identified but not judged
 ```
 
 Unknown keys are errors, so a typo cannot silently fall back to a default.

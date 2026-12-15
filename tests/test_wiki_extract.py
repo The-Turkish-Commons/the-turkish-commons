@@ -8,8 +8,11 @@ from __future__ import annotations
 
 from the_turkish_commons.core.wiki_extract import (
     SMALL_GAP,
+    Block,
     Extraction,
+    OutputLine,
     extract_article,
+    strip_leftover_markup,
     to_markdown,
 )
 from the_turkish_commons.core.wikitext import (
@@ -368,3 +371,29 @@ def test_heading_keys() -> None:
     assert heading_key(" Dış  Bağlantılar: ") == "dış bağlantılar"
     assert heading_key("Ayrıca bakınız") in DROPPED_SECTIONS
     assert heading_key("Eserleri") not in DROPPED_SECTIONS
+
+
+def test_leftover_markup_is_removed() -> None:
+    blocks = (
+        Block(
+            "text", (OutputLine("__NOTOC__"), OutputLine('Giriş <i id="mwAiY">metni</i> burada.'))
+        ),
+        Block("heading", (OutputLine("__İÇİNDEKİLER__"),), level=2),
+        Block("heading", (OutputLine("<small>Tarih</small>"),), level=2),
+        Block("text", (OutputLine("<noinclude>"),)),
+        Block("table", (OutputLine("| <center> Takım | <center> Puan |\n|---|---|\n| A | 3 |"),)),
+        Block("code", (OutputLine("```html\n<center>Ortalanmış metin</center>\n```"),)),
+    )
+    assert to_markdown(blocks) == (
+        "Giriş metni burada.\n\n## Tarih\n\n| Takım | Puan |\n|---|---|\n| A | 3 |\n\n"
+        "```html\n<center>Ortalanmış metin</center>\n```"
+    )
+
+
+def test_strip_leftover_markup() -> None:
+    assert strip_leftover_markup('<b id="mwAB"><i id="mwAC">İç</i> içe</b>') == "İç içe"
+    assert strip_leftover_markup("Satır bir\n__TOC__\n\nSatır iki") == "Satır bir\n\nSatır iki"
+    # Capitals in prose and other tags are left alone.
+    assert strip_leftover_markup("__init__ ve <smallcaps>x</smallcaps>") == (
+        "__init__ ve <smallcaps>x</smallcaps>"
+    )

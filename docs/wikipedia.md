@@ -62,6 +62,12 @@ The output is Markdown: `##` for top-level section headings (wikitext `==`), `##
 title is not part of the text. It is in the `title` field, and `# <title>` is prefixed to the
 text when a release is exported.
 
+Outside code blocks, the Markdown output leaves out markup that both texts can carry through:
+behaviour switches such as `__NOTOC__` and `__İÇİNDEKİLER__` (a line that held only a switch is
+removed), `<noinclude>`, `<includeonly>`, `<onlyinclude>`, `<center>` and `<small>` tags, and
+Parsoid tags with an `mw` id (`<i id="mwAB">metin</i>` becomes `metin`). In the v0.1-dev release
+about 3,000 Wikipedia articles and 28 Wikibooks pages had at least one of these.
+
 Each extraction also reports how many lines were located, how many lines and characters came
 from the wikitext alone, how much A text was kept as separate blocks, attached, dropped or cut,
 and which sections were left out. Because A has no section boundaries, the cut text is counted
