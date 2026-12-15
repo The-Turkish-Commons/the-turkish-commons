@@ -83,6 +83,8 @@ its dump and the list of excluded books; see [docs/wikibooks.md](docs/wikibooks.
 `configs/wikibooks_tr.toml`. Turkish Wikisource needs only its dump and keeps a reviewed list of
 works; see [docs/wikisource.md](docs/wikisource.md) and `configs/wikisource_tr.toml`. Language
 identification uses the GlotLID model, downloaded separately; see [docs/language.md](docs/language.md).
+Before a release, `uv run ttc review-sample` picks documents of each source to read by hand; see
+[docs/review.md](docs/review.md).
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) for conventions.
 
