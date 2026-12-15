@@ -25,10 +25,14 @@ _INVISIBLE = re.compile(
     "\N{WORD JOINER}"
     "\N{LEFT-TO-RIGHT ISOLATE}-\N{POP DIRECTIONAL ISOLATE}"
     "\N{ZERO WIDTH NO-BREAK SPACE}"  # also the byte order mark
-    "]"
+    "\ufdd0-\ufdef"  # noncharacters, never meant to be interchanged
+    + "".join(chr(plane * 0x10000 + last) for plane in range(17) for last in (0xFFFE, 0xFFFF))
+    + "]"
 )
-"""Characters that carry no content in Turkish text. ZWJ and ZWNJ are kept because
-emoji sequences and other scripts need them."""
+"""Characters that carry no content in Turkish text, and Unicode noncharacters
+(U+FDD0..U+FDEF, U+FFFE, U+FFFF and their equivalents in every plane). ZWJ and ZWNJ
+are kept because emoji sequences and other scripts need them. U+FFFD (the
+replacement character) is kept: where it occurs it is in the source text."""
 
 _SPACES = re.compile(
     "["

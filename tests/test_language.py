@@ -36,6 +36,21 @@ def test_lid_text() -> None:
     assert lid_text("1923 yılında") == "1923 yılında"
 
 
+def test_lid_text_leaves_out_lists_when_there_is_enough_prose() -> None:
+    prose = (
+        "Grup 1976 yılında kuruldu ve birçok albüm yayımladı; ilk albümü bütün ülkede çok satıldı."
+    )
+    text = (
+        f"# Grup\n\n{prose} Formül $x^2$ burada.\n\n```sql\nSELECT name FROM albums;\n```\n\n"
+        "## Albümler\n\n- Back for the Attack\n"
+    )
+    assert lid_text(text) == f"{prose} Formül burada."
+    # With little prose the list items are kept.
+    assert lid_text("# Grup\n\nGrup kuruldu.\n\n- Back for the Attack") == (
+        "Grup Grup kuruldu. Back for the Attack"
+    )
+
+
 @pytest.fixture(scope="module")
 def model_file(tmp_path_factory: pytest.TempPathFactory) -> Path:
     """A tiny fastText model with GlotLID-style labels, trained on invented sentences."""
@@ -119,6 +134,12 @@ def test_config(tmp_path: Path, model_file: Path) -> None:
     custom = load_config(run_config(tmp_path, model_file, f'sha256 = "{sha256}"\nmin_chars = 0'))
     assert custom.language is not None
     assert custom.language.min_chars == 0
+    assert custom.language.min_turkish is None
+    judged = load_config(
+        run_config(tmp_path, model_file, f'sha256 = "{sha256}"\nmin_turkish = 0.01')
+    )
+    assert judged.language is not None
+    assert judged.language.min_turkish == 0.01
     for body, message in (
         ("", "missing keys"),
         ('sha256 = "abc"', "64 hexadecimal"),
@@ -126,6 +147,7 @@ def test_config(tmp_path: Path, model_file: Path) -> None:
         (f'sha256 = "{sha256}"\nlanguages = ["turkish"]', "languages"),
         (f'sha256 = "{sha256}"\nmin_score = 2', "between 0 and 1"),
         (f'sha256 = "{sha256}"\nmin_chars = -1', "min_chars"),
+        (f'sha256 = "{sha256}"\nmin_turkish = 1.5', "min_turkish"),
         (f'sha256 = "{sha256}"\nthreshold = 0.5', "unknown keys"),
     ):
         with pytest.raises(ConfigError, match=message):

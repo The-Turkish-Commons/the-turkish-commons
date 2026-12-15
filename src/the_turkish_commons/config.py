@@ -33,6 +33,7 @@ Example (see ``docs/pipeline.md``)::
     min_score = 0.5              # default 0.0
     mode = "flag"                # "flag" (default) or "drop"
     min_chars = 40               # default 40; shorter prose is not judged
+    min_turkish = 0.01           # optional; judge by the probability of Turkish alone
 
 Unknown keys are errors, so that a typo cannot silently fall back to a default.
 """
@@ -71,7 +72,7 @@ _REQUIRED_TOP_KEYS = {"source", "snapshot", "run_id", "version", "inputs"}
 _RUN_KEYS = {"tasks", "workers"}
 _DOWNLOAD_KEYS = {"min_interval", "timeout", "retries", "respect_robots"}
 _INPUT_KEYS = {"url", "path", "sha256", "md5", "filename"}
-_LANGUAGE_KEYS = {"model", "sha256", "languages", "min_score", "mode", "min_chars"}
+_LANGUAGE_KEYS = {"model", "sha256", "languages", "min_score", "mode", "min_chars", "min_turkish"}
 _LANGUAGE_MODES = ("flag", "drop")
 _SHA256 = re.compile(r"[0-9a-f]{64}")
 
@@ -112,6 +113,9 @@ class LanguageConfig:
     min_chars: int = 40
     """Documents whose prose is shorter than this are identified but never flagged or
     dropped, because the model is unreliable on a few words."""
+    min_turkish: float | None = None
+    """When set, a document is judged by its probability of Turkish alone: below this it
+    is ``wrong_language``, otherwise it passes, whatever the most likely language."""
 
 
 @dataclass(frozen=True)
@@ -232,6 +236,11 @@ def _language(data: Mapping[str, Any], base_dir: Path) -> LanguageConfig | None:
     if mode not in _LANGUAGE_MODES:
         raise ConfigError(f"[language] mode: expected one of {list(_LANGUAGE_MODES)}")
     min_chars = _int(table, "min_chars", default=40, minimum=0)
+    min_turkish = None
+    if "min_turkish" in table:
+        min_turkish = _float(table, "min_turkish", default=0.0, minimum=0.0)
+        if min_turkish > 1.0:
+            raise ConfigError("[language] min_turkish: expected a number between 0 and 1")
     return LanguageConfig(
         model=model if model.is_absolute() else base_dir / model,
         sha256=sha256,
@@ -239,6 +248,7 @@ def _language(data: Mapping[str, Any], base_dir: Path) -> LanguageConfig | None:
         min_score=min_score,
         mode=mode,
         min_chars=min_chars,
+        min_turkish=min_turkish,
     )
 
 

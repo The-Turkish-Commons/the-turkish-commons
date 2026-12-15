@@ -102,6 +102,39 @@ tables are converted from the wikitext (`the_turkish_commons.core.wikitable`):
   `kazandı`, `·`, `!`), and icons or notes without text (`bayraksimge`, `efn`). Other templates
   are removed.
 - A table with a single cell is a layout box: its text becomes a paragraph.
+- Columns that are empty in every row are dropped, and a cell whose text is only attributes
+  (`style=...`, often left by a template such as `{{oBoş}}`) is read as attributes with an empty
+  cell.
+- Some tables are not written as plain `{| ... |}` blocks, and are repaired before parsing:
+  `{{!}}` and `{{!!}}` outside templates stand for `|` and `||`; a table indented with `:` loses
+  its indent; rows (`|-`, `|`, `!`) with no opening `{|` above them, as when a template such as
+  `{{Seçim tablosu}}` opens the table, are wrapped in one; a stray `|}` is dropped; and a section
+  heading inside a table does not split it. On the 2026-12-15 review these were the cause of the
+  raw table markup left in about 5,400 articles, most of them local election results.
+- IPA templates (`IPA`, `IPA link`, `IPAslink`, `IPAblink`) show their symbols.
+
+**Math.** A `<math>` formula is shown by Wikipedia as MathML symbols followed by its TeX source
+(`{\displaystyle ...}`), and both reach the search text. The TeX is kept as `$tex$` and the
+spaced-out symbols before it are removed (`latex_math`).
+
+**Other leftovers.** Edit markers (`[edit]`, `[değiştir]`, `[düzenle]`, `[kaynağı değiştir]`),
+navigation-box lines with edit addresses, the text of wiki links left in brackets by source typos
+(`[[...]]`), links to a Wikibooks shelf (`Kitaplık:`), and empty parentheses left where an image or a
+template stood (`Divehi ()`) are removed.
+
+**Broken templates.** A template whose wikitext is wrong (an unclosed infobox, a parameter
+without a value, a stray `}}`) is shown by Wikipedia as text and reaches the search text. Outside
+`$...$` math, a closed template with named parameters or none is removed, one with only unnamed
+parameters is replaced by their text (`{{küçük|metin}}` → `metin`), an unset parameter
+(`{{{3}}}`) is removed, and an unclosed template with named parameters is removed with the rest of
+its paragraph (in a table, only its `{{name|`). Stray `[[` and `]]` are removed too.
+
+**Flattened tables.** A table that cannot be parsed from the wikitext (most often a layout table
+around other tables, or rows with markup that the parser cannot follow) can reach the text with
+its markup run together on one line (`{| class="wikitable"!Ad!Yıl |-...`). Such paragraphs,
+starting with table markup, are dropped: they read neither as a table nor as prose. Before that,
+quotes are removed from table lines (an unbalanced `''` took the rest of a table into one cell)
+and an attribute left open (`width=" |`) is closed.
 
 Measured on the same pilot sample, on the articles whose revision is the same in FineWiki (which
 renders tables from HTML): where the tables of an article correspond one to one (86 tables in 79

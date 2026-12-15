@@ -142,6 +142,8 @@ class LanguageSettings:
     adds the reason to ``quality_flags``."""
     min_chars: int = 0
     """Prose shorter than this is identified but neither flagged nor dropped."""
+    min_turkish: float | None = None
+    """When set, documents are judged by their probability of Turkish alone."""
 
 
 def _qualname(obj: object) -> str:
@@ -261,6 +263,7 @@ def build_process_stage(
                 rejections=rejection_writer(layout.rejections_dir, LANGUAGE_STEP),
                 mode=language.mode,
                 min_chars=language.min_chars,
+                min_turkish=language.min_turkish,
             )
         )
     pipeline.append(
@@ -289,6 +292,7 @@ def build_process_stage(
             "min_score": language.min_score,
             "mode": language.mode,
             "min_chars": language.min_chars,
+            "min_turkish": language.min_turkish,
         },
         "tasks": tasks,
         "output_dir": str(output_dir),

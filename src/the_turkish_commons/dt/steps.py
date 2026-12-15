@@ -265,6 +265,13 @@ class LanguageFilter(BaseFilter):
     letters are not Latin (a short Tatar sentence in Cyrillic), the document is judged
     as usual. The probability of Turkish is no guide here: many short Turkish sentences
     get almost none.
+
+    With ``min_turkish`` set, longer documents are judged by the probability of Turkish
+    alone: below it they are ``wrong_language``, otherwise they pass, whatever the most
+    likely language and its score. For sources of short Turkish texts (Tatoeba
+    sentences, Wiktionary entries), where the model often prefers a related language,
+    the v0.1 review found that 0.01 separated the sentences in other languages from the
+    Turkish ones that were flagged.
     """
 
     name = "ttc:language"
@@ -277,6 +284,7 @@ class LanguageFilter(BaseFilter):
         rejections: DiskWriter | None = None,
         mode: str = DROP,
         min_chars: int = 0,
+        min_turkish: float | None = None,
     ) -> None:
         if mode not in FILTER_MODES:
             raise ValueError(f"mode must be one of {sorted(FILTER_MODES)}, got {mode!r}")
@@ -286,6 +294,8 @@ class LanguageFilter(BaseFilter):
             raise ValueError(f"min_score must be in [0, 1], got {min_score}")
         if min_chars < 0:
             raise ValueError(f"min_chars must not be negative, got {min_chars}")
+        if min_turkish is not None and not 0.0 <= min_turkish <= 1.0:
+            raise ValueError(f"min_turkish must be in [0, 1], got {min_turkish}")
         # datatrove annotates exclusion_writer as DiskWriter but defaults it to None.
         super().__init__(exclusion_writer=rejections)  # type: ignore[arg-type]
         self.identifier = identifier
@@ -293,6 +303,7 @@ class LanguageFilter(BaseFilter):
         self.min_score = min_score
         self.mode = mode
         self.min_chars = min_chars
+        self.min_turkish = min_turkish
 
     def filter(self, doc: Document) -> bool | tuple[bool, str]:
         prediction = self.identifier.predict(doc.text)
@@ -302,7 +313,11 @@ class LanguageFilter(BaseFilter):
         if self.min_chars and _short_latin(lid_text(doc.text), prediction.lang, self.min_chars):
             self.stat_update("too_short")
             return True
-        if prediction.lang not in self.languages:
+        if self.min_turkish is not None:
+            if (prediction.turkish_score or 0.0) >= self.min_turkish:
+                return True
+            reason = "wrong_language"
+        elif prediction.lang not in self.languages:
             reason = "wrong_language"
         elif prediction.score < self.min_score:
             reason = "low_language_score"

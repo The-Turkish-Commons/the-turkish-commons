@@ -72,10 +72,87 @@ _SPACES = re.compile(r"\s+")
 _STRIPPED_MARKUP = re.compile(
     r"( ?)(?:__[A-ZÇĞİÖŞÜ]{3,}__"  # behaviour switch
     r"|(?i:</?(?:noinclude|includeonly|onlyinclude|center|small)\b[^>]*>)"
-    r'|<br id="mw[^"]*"[^>]*>)'
+    r'|<br id="mw[^"]*"[^>]*>'
+    r"|\[(?:edit|değiştir|düzenle|kaynağı değiştir)(?: \| (?:kaynağı )?değiştir)?\])"  # edit link
     r"( ?)"
 )
+_EDIT_URL = re.compile(r"[?&]action=edit\b")
+# A line of table markup with nothing but attributes, left when a table was not closed
+# (an outer layout table around other tables): ``{| table width=100% | width=50% |``.
+_TABLE_MARKUP_LINE = re.compile(
+    r"\s*(?:\{\||\|\}|\|-(?!-))"
+    r"(?:\s*+(?:[\w-]++(?:\s*=\s*(?:\"[^\"\n]*+\"|'[^'\n]*+'|[^\s|\"']++))?+|\|))*+\s*"
+)
+# Parentheses that only held an image or a template without text: ``Divehi ()``.
+_EMPTY_PARENS = re.compile(r"(?:^|[ \t])\([ \t]*[,;:]?[ \t]*\)(?=[ \t]|[,.;:]|$)")
+# Link markup that the search text kept because the wikitext had it wrong: ``[[a|[b]]``,
+# ``[a|b]]``, ``[[a|b]``, ``[[a]]``. The shown text stays.
+_LINK_LEFTOVER = re.compile(
+    r"\[\[?(?P<target>[^\[\]|\n]+)(?:\|\[?(?P<shown>[^\[\]|\n]+))?\]\]\]?"
+    r"|\[\[(?P<target2>[^\[\]|\n]+)\|(?P<shown2>[^\[\]|\n]+)\](?!\])"
+)
+_RAW_TABLE_MARKUP = re.compile(r"\{\||\|\}|\|-(?!-)")
+# Leftover template markup (``_drop_templates``).
+_UNSET_PARAMETER = re.compile(r"\{\{\{[^{}\n]*\}\}\}")
+_INLINE_MATH = re.compile(r"(\$[^$\n]+\$)")
+_TEMPLATE_BRACES = re.compile(r"\{\{|\}\}")
+_TEMPLATE_PIPE = re.compile(r"\\?\|")
+_TEMPLATE_HEAD = re.compile(r"[^{}|\n]*(?:\\?\|)?")
+_NAMED_PARAMETER = re.compile(r"\|\s*[^\s|={}][^|={}\n]*=")
+# Link brackets left alone after ``_LINK_LEFTOVER``: ``Mitkin (Миткин]]/[[Митькин)``.
+_STRAY_LINK = re.compile(r"\[\[|\]\]")
 _PARSOID_TAG = re.compile(r'<(\w+) id="mw[^"]*"[^>]*>(.*?)</\1>', re.DOTALL)
+_MATH_TEX = re.compile(r"\{\\(?:display|text)style\b ?")
+_TEX_COMMAND = re.compile(r"\\([A-Za-z]+)")
+_NON_SPACE = re.compile(r"\S+")
+_LETTER = re.compile(r"[^\W\d_]")
+_STOP_WORDS = frozenset(
+    {"ve", "ile", "veya", "ya", "da", "de", "ki", "bir", "bu", "şu", "o", "için", "olarak"}
+    | {"ise", "gibi", "and", "or", "the", "of", "a", "an", "is"}
+)
+_GREEK = {
+    "alpha": "\N{GREEK SMALL LETTER ALPHA}",
+    "beta": "\N{GREEK SMALL LETTER BETA}",
+    "gamma": "\N{GREEK SMALL LETTER GAMMA}",
+    "delta": "\N{GREEK SMALL LETTER DELTA}",
+    "epsilon": "\N{GREEK LUNATE EPSILON SYMBOL}",
+    "varepsilon": "\N{GREEK SMALL LETTER EPSILON}",
+    "zeta": "\N{GREEK SMALL LETTER ZETA}",
+    "eta": "\N{GREEK SMALL LETTER ETA}",
+    "theta": "\N{GREEK SMALL LETTER THETA}",
+    "vartheta": "\N{GREEK THETA SYMBOL}",
+    "iota": "\N{GREEK SMALL LETTER IOTA}",
+    "kappa": "\N{GREEK SMALL LETTER KAPPA}",
+    "lambda": "\N{GREEK SMALL LETTER LAMDA}",
+    "mu": "\N{GREEK SMALL LETTER MU}",
+    "nu": "\N{GREEK SMALL LETTER NU}",
+    "xi": "\N{GREEK SMALL LETTER XI}",
+    "pi": "\N{GREEK SMALL LETTER PI}",
+    "varpi": "\N{GREEK PI SYMBOL}",
+    "rho": "\N{GREEK SMALL LETTER RHO}",
+    "varrho": "\N{GREEK RHO SYMBOL}",
+    "sigma": "\N{GREEK SMALL LETTER SIGMA}",
+    "varsigma": "\N{GREEK SMALL LETTER FINAL SIGMA}",
+    "tau": "\N{GREEK SMALL LETTER TAU}",
+    "upsilon": "\N{GREEK SMALL LETTER UPSILON}",
+    "phi": "\N{GREEK PHI SYMBOL}",
+    "varphi": "\N{GREEK SMALL LETTER PHI}",
+    "chi": "\N{GREEK SMALL LETTER CHI}",
+    "psi": "\N{GREEK SMALL LETTER PSI}",
+    "omega": "\N{GREEK SMALL LETTER OMEGA}",
+    "Gamma": "\N{GREEK CAPITAL LETTER GAMMA}",
+    "Delta": "\N{GREEK CAPITAL LETTER DELTA}",
+    "Theta": "\N{GREEK CAPITAL LETTER THETA}",
+    "Lambda": "\N{GREEK CAPITAL LETTER LAMDA}",
+    "Xi": "\N{GREEK CAPITAL LETTER XI}",
+    "Pi": "\N{GREEK CAPITAL LETTER PI}",
+    "Sigma": "\N{GREEK CAPITAL LETTER SIGMA}",
+    "Upsilon": "\N{GREEK CAPITAL LETTER UPSILON}",
+    "Phi": "\N{GREEK CAPITAL LETTER PHI}",
+    "Psi": "\N{GREEK CAPITAL LETTER PSI}",
+    "Omega": "\N{GREEK CAPITAL LETTER OMEGA}",
+}
+"""TeX commands for Greek letters and the letters in the MathML rendering."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -146,27 +223,189 @@ def to_markdown(blocks: Sequence[Block]) -> str:
         if block.kind == "code":
             parts.append(block.lines[0].text)
         elif block.kind == "heading":
-            title = strip_leftover_markup(block.lines[0].text)
+            title = strip_leftover_markup(latex_math(block.lines[0].text))
             if title:
                 parts.append(f"{'#' * max(block.level, 2)} {title}")
         elif block.kind == "table":
-            parts.append(strip_leftover_markup(block.lines[0].text))
+            parts.append(strip_leftover_markup(block.lines[0].text, table=True))
         else:
-            parts.append(strip_leftover_markup("\n".join(_render_lines(block.lines))))
+            text = strip_leftover_markup(latex_math("\n".join(_render_lines(block.lines))))
+            if not _is_flattened_table(text):
+                parts.append(text)
     return "\n\n".join(part for part in parts if part)
 
 
-def strip_leftover_markup(text: str) -> str:
-    """Remove behaviour switches and leftover tags; drop lines that only held them."""
+def _is_flattened_table(text: str) -> bool:
+    """A paragraph that is a table's markup run together (``{| class=... !Ad!Yıl |-``).
+
+    Such a table could not be parsed from the wikitext (often a layout table around
+    other tables) and reached the text with its markup on one line; it cannot be read
+    as a table or as prose. Markdown tables are table blocks and never come here.
+    """
+    if not text.startswith(("{|", "|")):
+        return False
+    return _RAW_TABLE_MARKUP.search(_INLINE_MATH.sub("", text)) is not None
+
+
+def strip_leftover_markup(text: str, *, table: bool = False) -> str:
+    """Remove behaviour switches and leftover tags; drop lines that only held them.
+
+    Template and link markup that the search text shows because the wikitext had it
+    wrong is removed too (``_drop_templates``). In a table, an unclosed template does
+    not take the rest of the table with it.
+    """
     previous = None
     while previous != text:  # nested Parsoid tags
         previous, text = text, _PARSOID_TAG.sub(r"\2", text)
+    text = _drop_templates(text, cut_unclosed=not table)
     lines = []
     for line in text.split("\n"):
-        cleaned = _STRIPPED_MARKUP.sub(_one_space, line).rstrip()
+        if _EDIT_URL.search(line) or _TABLE_MARKUP_LINE.fullmatch(line):
+            continue  # a navigation box with its "edit this box" link, or table markup
+        cleaned = _LINK_LEFTOVER.sub(_link_text, line)
+        cleaned = _STRAY_LINK.sub("", cleaned)
+        cleaned = _STRIPPED_MARKUP.sub(_one_space, cleaned)
+        cleaned = _EMPTY_PARENS.sub("", cleaned).rstrip()
         if cleaned.strip() or not line.strip():
             lines.append(cleaned)
     return "\n".join(lines).strip("\n")
+
+
+def _drop_templates(text: str, *, cut_unclosed: bool) -> str:
+    """Remove template markup left in the text, outside ``$...$`` math.
+
+    - An unset parameter (``{{{3}}}``) is removed.
+    - A closed template with named parameters (an infobox shown as text) or without
+      parameters (``{{DISPLAYTITLE:...}}``, ``{{IMDb'de film}}``) is removed; one with
+      only unnamed parameters (``{{küçük|metin}}``) is replaced by their text.
+    - An unclosed template with named parameters is removed with the rest of the block
+      when ``cut_unclosed`` is set (only an infobox follows it there); otherwise, and
+      for an unclosed template without them, only its ``{{name|`` is removed.
+    - A ``}}`` left alone is removed.
+    """
+    if "{{" not in text and "}}" not in text:
+        return text
+    parts = _INLINE_MATH.split(_UNSET_PARAMETER.sub("", text))
+    for index in range(0, len(parts), 2):  # odd indexes are math
+        parts[index] = _drop_template_markup(parts[index], cut_unclosed=cut_unclosed)
+    return "".join(parts)
+
+
+def _drop_template_markup(text: str, *, cut_unclosed: bool) -> str:
+    kept: list[str] = []
+    position = 0
+    while (start := text.find("{{", position)) != -1:
+        kept.append(text[position:start])
+        end = _template_end(text, start)
+        body = text[start + 2 : end - 2 if end != -1 else len(text)]
+        if end == -1:
+            if cut_unclosed and _NAMED_PARAMETER.search(body):
+                position = len(text)
+                break
+            position = start + 2 + _TEMPLATE_HEAD.match(body).end()  # type: ignore[union-attr]
+            continue
+        params = _TEMPLATE_PIPE.split(body)[1:]
+        if params and not _NAMED_PARAMETER.search(body):
+            kept.append(" ".join(param.strip() for param in params))
+        elif text[end : end + 1] == " " and (start == 0 or text[start - 1] in " \n"):
+            end += 1  # one space, not two, where the template stood
+        position = end
+    kept.append(text[position:])
+    return "".join(kept).replace("}}", "")
+
+
+def _template_end(text: str, start: int) -> int:
+    """The index after the ``}}`` that closes the template at ``start``, or -1."""
+    depth = 0
+    for match in _TEMPLATE_BRACES.finditer(text, start):
+        depth += 1 if match.group() == "{{" else -1
+        if depth == 0:
+            return match.end()
+    return -1
+
+
+def _link_text(match: re.Match[str]) -> str:
+    for group in ("shown", "shown2", "target", "target2"):
+        if match.group(group):
+            return match.group(group)
+    return ""
+
+
+def latex_math(text: str) -> str:
+    """Keep one form of each formula of the search text: its TeX, as ``$...$``.
+
+    The search text has a formula twice: the text of its MathML rendering, as
+    space-separated symbols (``ψ ( z ) = Γ ' ( z ) Γ ( z )``), followed by its TeX
+    in braces (``{\\displaystyle \\psi (z)={\\frac {\\Gamma '(z)}{\\Gamma (z)}}}``). The
+    TeX is kept; the rendered symbols before it are removed as far as they can be
+    told from the words around them (``_rendered_start``).
+    """
+    if "style" not in text:
+        return text
+    parts: list[str] = []
+    position = 0
+    for match in _MATH_TEX.finditer(text):
+        if match.start() < position:
+            continue
+        end = _balanced_end(text, match.start())
+        if end is None:
+            continue
+        tex = text[match.end() : end - 1].strip()
+        start = _rendered_start(text, position, match.start(), tex)
+        parts.append(text[position:start])
+        parts.append(f"${tex}$" if tex else "")
+        position = end
+    parts.append(text[position:])
+    return "".join(parts)
+
+
+def _balanced_end(text: str, start: int) -> int | None:
+    """End of the brace group opening at ``start``, on the same line; None if unbalanced."""
+    depth = 0
+    escaped = False
+    for index in range(start, len(text)):
+        char = text[index]
+        if escaped:
+            escaped = False
+        elif char == "\\":
+            escaped = True
+        elif char == "{":
+            depth += 1
+        elif char == "}":
+            depth -= 1
+            if depth == 0:
+                return index + 1
+        elif char == "\n":
+            return None
+    return None
+
+
+def _rendered_start(text: str, floor: int, end: int, tex: str) -> int:
+    """Start of the rendered symbols of a formula that end at ``end``.
+
+    Going back word by word, a word is a rendered symbol if it has no letters, or
+    if its letters are in the TeX (as written, or as the Greek letters of its
+    commands) and it is short or written in the TeX as it is. A common Turkish or
+    English word that the TeX does not have stops it.
+    """
+    greek = {_GREEK[name] for name in _TEX_COMMAND.findall(tex) if name in _GREEK}
+    plain = _TEX_COMMAND.sub(lambda match: f" {match.group(1)} ", tex)
+    plain_words = set(plain.split())
+    start = end
+    for match in reversed(list(_NON_SPACE.finditer(text, floor, end))):
+        if text[match.end() : start].strip():
+            break
+        word = match.group()
+        letters = _LETTER.findall(word)
+        if letters:
+            if word.lower() in _STOP_WORDS and word not in plain_words:
+                break
+            if not all(letter in greek or letter in plain for letter in letters):
+                break
+            if len(word) > 3 and word not in plain and not all(c in greek for c in letters):
+                break
+        start = match.start()
+    return start
 
 
 def _one_space(match: re.Match[str]) -> str:

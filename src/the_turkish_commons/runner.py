@@ -70,6 +70,7 @@ def language_settings(config: RunConfig) -> LanguageSettings | None:
         language.min_score,
         language.mode,
         language.min_chars,
+        language.min_turkish,
     )
 
 

@@ -225,6 +225,10 @@ TEMPLATES: dict[str, Resolver] = {
     "dil": _second_or_first,
     "lang": _second_or_first,
     "ill": _first,
+    "ipa": _second_or_first,
+    "ipa link": _first,
+    "ipaslink": _first,
+    "ipablink": _first,
     "escyıl": _first,
     # measurements
     "convert": _convert,
@@ -290,6 +294,13 @@ def _render(code: Wikicode, depth: int = 0) -> None:
             _render(node.title, depth)
 
 
+_ATTRIBUTES_ONLY = re.compile(
+    r"""^\s*(?:(?:colspan|rowspan|style|class|align|valign|bgcolor|width|scope)\s*=\s*"""
+    r"""(?:"[^"]*"|'[^']*'|[^\s"']+)\s*)+$""",
+    re.IGNORECASE,
+)
+
+
 @dataclass(frozen=True, slots=True)
 class _Cell:
     text: str
@@ -307,7 +318,19 @@ def _span(tag: Tag, name: str) -> int:
 
 def _cell(tag: Tag) -> _Cell:
     text = render_cell(tag.contents) if tag.contents is not None else ""
-    return _Cell(text.replace("|", "\\|"), _span(tag, "colspan"), _span(tag, "rowspan"))
+    colspan, rowspan = _span(tag, "colspan"), _span(tag, "rowspan")
+    if _ATTRIBUTES_ONLY.match(text):
+        # ``| colspan="3" {{N/A}}``: a template gives the ``|`` that ends the attributes,
+        # so they are read as the cell's text.
+        colspan = max(colspan, _attribute_span(text, "colspan"))
+        rowspan = max(rowspan, _attribute_span(text, "rowspan"))
+        text = ""
+    return _Cell(text.replace("|", "\\|"), colspan, rowspan)
+
+
+def _attribute_span(text: str, name: str) -> int:
+    match = re.search(rf"\b{name}\s*=\s*[\"']?(\d+)", text, re.IGNORECASE)
+    return max(1, min(MAX_SPAN, int(match.group(1)))) if match else 1
 
 
 def _is_cell(node: object) -> bool:
@@ -388,4 +411,6 @@ def _grid(rows: list[list[_Cell]]) -> list[list[str]]:
     height = len(rows)  # spans past the last row are ignored
     width = 1 + max(column for _, column in placed)
     grid = [[placed.get((row, column), "") for column in range(width)] for row in range(height)]
-    return [row for row in grid if any(cell for cell in row)]
+    grid = [row for row in grid if any(cell for cell in row)]
+    kept = [column for column in range(width) if any(row[column] for row in grid)]
+    return [[row[column] for column in kept] for row in grid]

@@ -83,10 +83,14 @@ _COMMENT_OR_VERBATIM = re.compile(
 _POEM_LINE = re.compile(r"\n(?=[^\n])")
 _TEMPLATE_PREFIX = re.compile(r"^(?:şablon|template)\s*:\s*", re.IGNORECASE)
 _HEADING_LINE = re.compile(r"^(={1,6})[ \t]*(.+?)[ \t]*\1[ \t]*$", re.MULTILINE)
+_INDENTED_TABLE = re.compile(r"^[ \t]*:+[ \t]*\{\|")
+_TEMPLATE_LINE = re.compile(r"^\{\{.*\}\}$")
 _MEDIA_OR_CATEGORY = re.compile(
     r"^\s*:?\s*(dosya|file|resim|image|kategori|category|ortam|media)\s*:", re.IGNORECASE
 )
 _INTERLANGUAGE = re.compile(r"^\s*[a-z]{2,3}(-[a-z]+)*\s*:")
+_SHELF = re.compile(r"^\s*:?\s*(kitaplık|shelf)\s*:", re.IGNORECASE)  # Wikibooks navigation
+_REMOVED_LINKS = (_MEDIA_OR_CATEGORY, _INTERLANGUAGE, _SHELF)
 _ITEM_MARKUP = re.compile(f"{_ITEM}[*#;:]")
 _TOKEN = re.compile(rf"\w+|{TEMPLATE_MARK}")
 _WORD_TOKEN = re.compile(r"\w+")
@@ -275,7 +279,9 @@ def _sections(source_text: str) -> Iterator[tuple[str | None, int, str]]:
     heading lines there are not headings either.
     """
     text = _COMMENT_OR_VERBATIM.sub(lambda match: match.group("verbatim") or "", source_text)
+    text = _prepare_tables(text, [match.span() for match in _VERBATIM.finditer(text)])
     verbatim = [match.span() for match in _VERBATIM.finditer(text)]
+    verbatim += _closed_tables(text, verbatim)
     position, title, level = 0, None, 0
     for match in _HEADING_LINE.finditer(text):
         if any(start <= match.start() < end for start, end in verbatim):
@@ -283,6 +289,141 @@ def _sections(source_text: str) -> Iterator[tuple[str | None, int, str]]:
         yield title, level, text[position : match.start()]
         title, level, position = match.group(2), len(match.group(1)), match.end()
     yield title, level, text[position:]
+
+
+def _lines_with_offsets(text: str) -> Iterator[tuple[int, str]]:
+    position = 0
+    for line in text.split("\n"):
+        yield position, line
+        position += len(line) + 1
+
+
+def _inside(position: int, spans: list[tuple[int, int]]) -> bool:
+    return any(start <= position < end for start, end in spans)
+
+
+def _prepare_tables(text: str, verbatim: list[tuple[int, int]]) -> str:
+    """Make tables that MediaWiki shows but the parser would not see into ordinary tables.
+
+    - A table indented with ``:`` (``::{| ...``) loses the indent.
+    - Table rows outside any table and template, as left by a template that opens
+      the table (``{{Seçim tablosu|...}}`` followed by ``|-`` rows and ``|}``), get
+      the ``{|`` they lack, and a ``|}`` where the rows end without one. The rows end
+      at ``|}``, a heading, a template on a line of its own, or a blank line not
+      followed by more table markup.
+    - A ``|}`` outside any table and template is dropped.
+    - ``{{!}}`` and ``{{!!}}`` outside templates, written in tables for ``|`` and
+      ``||``, become those.
+    - Bold and italic quotes are removed from the lines of tables, where they are not
+      shown anyway (cells keep their text only). An unbalanced one, as in
+      ``''Armada'''nın``, would otherwise make the parser take the rest of the table
+      into one cell. Three quotes between letters are read as MediaWiki reads them
+      there: the italic ends and one apostrophe stays.
+    - An empty attribute value written without its closing quote (``width=" |``) is
+      closed.
+    """
+    lines = list(_lines_with_offsets(text))
+    out: list[str] = []
+    templates = tables = 0
+    in_rows = False
+    previous = ""
+    for index, (offset, line) in enumerate(lines):
+        if _inside(offset, verbatim):
+            out.append(line)
+            continue
+        if templates == 0:
+            line = line.replace("{{!!}}", "||").replace("{{!}}", "|")
+        stripped = line.strip()
+        at_top = templates == 0 and tables == 0
+        if at_top and _INDENTED_TABLE.match(line):
+            line = line.lstrip(" \t:")
+            stripped = line.strip()
+        if templates == 0 and (tables or in_rows):
+            line = _table_row(line)
+            stripped = line.strip()
+        if in_rows:
+            ends_rows = (
+                _HEADING_LINE.match(stripped) is not None
+                or _TEMPLATE_LINE.match(stripped) is not None
+                or (not stripped and not _next_is_table_markup(lines, index))
+            )
+            if ends_rows:
+                out.append("|}")
+                in_rows = False
+            elif stripped.startswith("|}"):
+                in_rows = False
+                out.append(line)
+                previous = stripped
+                continue
+            else:
+                out.append(line)
+                if stripped:
+                    previous = stripped
+                continue
+        if at_top and (
+            stripped.startswith(("|-", "|+"))
+            or (
+                stripped.startswith(("!", "|"))
+                and not stripped.startswith("|}")
+                and previous.endswith("}}")
+            )
+        ):
+            out.append("{|")
+            out.append(_table_row(line))
+            in_rows = True
+            previous = stripped
+            continue
+        if at_top and stripped.startswith("|}"):
+            continue
+        out.append(line)
+        if templates == 0 and stripped.startswith("{|"):
+            tables += 1
+        elif templates == 0 and tables and stripped.startswith("|}"):
+            tables -= 1
+        templates = max(0, templates + line.count("{{") - line.count("}}"))
+        if stripped:
+            previous = stripped
+    if in_rows:
+        out.append("|}")
+    return "\n".join(out)
+
+
+_SUFFIX_APOSTROPHE = re.compile(r"(?<=\w)'''(?=\w)")
+_QUOTES = re.compile(r"'{2,}")
+_OPEN_EMPTY_VALUE = re.compile(r'(?<=[\w-])=" (?=\|)')
+
+
+def _table_row(line: str) -> str:
+    line = _QUOTES.sub("", _SUFFIX_APOSTROPHE.sub("'", line))
+    return _OPEN_EMPTY_VALUE.sub('="" ', line)
+
+
+def _next_is_table_markup(lines: list[tuple[int, str]], index: int) -> bool:
+    for _, line in lines[index + 1 :]:
+        if line.strip():
+            return line.strip().startswith(("|", "!"))
+    return False
+
+
+def _closed_tables(text: str, verbatim: list[tuple[int, int]]) -> list[tuple[int, int]]:
+    """Spans of tables, outside templates, that are closed: a heading line there is
+    table content, not a section heading."""
+    spans: list[tuple[int, int]] = []
+    templates = depth = start = 0
+    for offset, line in _lines_with_offsets(text):
+        if _inside(offset, verbatim):
+            continue
+        stripped = line.strip()
+        if templates == 0 and stripped.startswith("{|"):
+            if depth == 0:
+                start = offset
+            depth += 1
+        elif templates == 0 and depth and stripped.startswith("|}"):
+            depth -= 1
+            if depth == 0:
+                spans.append((start, offset + len(line)))
+        templates = max(0, templates + line.count("{{") - line.count("}}"))
+    return spans
 
 
 def _plain_title(raw_title: str) -> str:
@@ -412,7 +553,9 @@ def _scrub(code: Wikicode, tables: list[Table | Code] | None, options: WikitextO
             _scrub_tag(code, node, tables, options)
         elif isinstance(node, Wikilink):
             title = str(node.title)
-            if _MEDIA_OR_CATEGORY.match(title) or _INTERLANGUAGE.match(title):
+            if any(
+                pattern.match(title) for pattern in (_MEDIA_OR_CATEGORY, _INTERLANGUAGE, _SHELF)
+            ):
                 code.remove(node, recursive=False)
             elif node.text is not None:
                 _scrub(node.text, tables, options)
