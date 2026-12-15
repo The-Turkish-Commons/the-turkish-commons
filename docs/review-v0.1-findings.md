@@ -51,13 +51,15 @@ outside code blocks and `$...$` math, before (v0.1-dev) and after (v0.1-dev3).
 | `[[` or `]]` | 1,451 → 0 | 4 → 0 |
 | Empty parentheses | 915 → 225 | 193 → 122 |
 | `[edit]`-style links | 6 → 3 | 13 → 0 |
+| Lines with `←`, `→`, "listesine dön" or a pager | 1,267 → 1,154 | 170 → 60 |
 | U+FFFD | 2 → 2 | 1 → 1 |
 
 Math is now kept once, as LaTeX in `$...$`; counted inside math, `{{` appears in 987 Wikipedia
 articles and `\displaystyle` in 20, all as TeX. Of the remaining raw table markup, 168 articles have
 a nested table flattened into a Markdown table cell. Of the empty parentheses, 115 are function
 calls such as `wait()` and about 80 are empty cells in road lists. The U+FFFD characters are in the
-source text.
+source text. The remaining arrow lines are content (station lists, sound changes such as
+`*el → *elig`), apart from 4 Origami pages.
 
 - **Tables and math:** repaired as above (`wikipedia.md`). Paragraphs that are only a flattened
   table are dropped; their content is lost, not rebuilt.
@@ -74,7 +76,7 @@ source text.
   are redirects, 1 is not an article, 153 are in excluded books and 87 are empty after extraction.
 - **Wikisource:** the 19 documents are the reviewed list in `core.wikisource`; the other 9,584 pages
   are left out on purpose.
-- **Noncharacters** are removed in normalisation.
+- **Noncharacters** are removed in normalisation, and Wikibooks navigation lines are dropped.
 
 Not done: Wikisource cover and imprint lines (plan item 5), the dataset card (item 8), a minimum
 prose filter for Wikibooks, and OCR or NSFW checks.
