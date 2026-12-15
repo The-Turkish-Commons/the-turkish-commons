@@ -1,0 +1,403 @@
+"""Turkish Wikisource (Vikikaynak) rules: which works are kept and how their text is read
+(``docs/wikisource.md``).
+
+Only works on the reviewed list are kept (``WORKS`` and ``ALL_WORKS_OF``): Turkish original
+works whose author died long enough ago for the work to be in the public domain, and that
+were first published in the Latin script (1928 or later), so that the text is not a
+transcription from the Ottoman script. The list was reviewed work by work on the
+2026-12-13 dump; anything not on it is left out.
+
+A work's page is named ``<work>`` and its chapters ``<work>/<chapter>``. Large works keep
+their text on the pages of a scanned book (the ``Sayfa`` namespace) and show them with a
+``<pages index=... from=... to=.../>`` tag; ``expand_pages`` puts those pages' wikitext in
+place of the tag so that the A+ extraction (``the_turkish_commons.core.wiki_extract``) has
+the structure of the text that the page shows.
+"""
+
+from __future__ import annotations
+
+import re
+from collections.abc import Callable, Mapping
+from dataclasses import dataclass
+from types import MappingProxyType
+from typing import NamedTuple
+
+import mwparserfromhell
+from mwparserfromhell.nodes import Tag, Text
+
+from the_turkish_commons.core.wikitext import WikitextOptions, template_key
+
+PAGE_NAMESPACE = 250
+"""``Sayfa``: one page of a scanned book, ``<index file>/<page number>``."""
+
+FIRST_LATIN_YEAR = 1928
+"""The Turkish Latin alphabet was adopted in November 1928: a work first published before
+1928 was published in the Ottoman script, and its text here is a transcription."""
+
+COPYRIGHT_YEARS = 70
+"""FSEK article 27: protection lasts 70 years after the end of the year of the author's death."""
+
+
+@dataclass(frozen=True, slots=True)
+class Work:
+    """A work on the reviewed list, with the evidence that it may be kept."""
+
+    title: str
+    """The work's page title; its chapters are ``<title>/<chapter>``."""
+    author: str
+    born: int
+    died: int
+    first_published: int
+    """The year the work was first published, in the Latin script."""
+    evidence: str
+    """Where the dates come from."""
+
+
+WORKS: tuple[Work, ...] = (
+    Work(
+        "Kürk Mantolu Madonna",
+        "Sabahattin Ali",
+        1907,
+        1948,
+        1943,
+        "Remzi Kitabevi edition of 1943 (the page's yıl and yayıncı); serialized in Hakikat "
+        "in 1940-41",
+    ),
+    Work(
+        "İstiklâl Harbimizin Esasları",
+        "Kâzım Karabekir",
+        1882,
+        1948,
+        1951,
+        "The 1933 printing was confiscated at the press; the book was published in 1951",
+    ),
+    Work(
+        "İstanbul'da Semai Kahveleri ve Meydan Şairleri",
+        "Osman Cemal Kaygılı",
+        1890,
+        1945,
+        1937,
+        "Published in 1937 (Türk Ansiklopedisi, biographies of the author)",
+    ),
+    Work(
+        "Aksak Timur'un Devlet Politikası",
+        "Mahmut Esat Bozkurt",
+        1892,
+        1943,
+        1943,
+        "First edition: Yeni Sabah Neşriyatı, 1943",
+    ),
+    Work(
+        "Mahmut Esat Bozkurt'un Sosyalizmin ve Sosyal Mücadelelerin Tarihi kitabına yazdığı ön söz",
+        "Mahmut Esat Bozkurt",
+        1892,
+        1943,
+        1941,
+        "The page's yıl: 1941",
+    ),
+    Work("Kamâlizm", "Şeref Aykut", 1874, 1939, 1936, "Published in 1936"),
+    Work(
+        "İkinciteşrin ve Mahmut Esat Bozkurt",
+        "Cemil Bilsel",
+        1879,
+        1949,
+        1944,
+        "The page's yıl: 1944",
+    ),
+    Work(
+        "Birdenbire Sönen Kandilin Hikâyesi",
+        "Sabahattin Ali",
+        1907,
+        1948,
+        1935,
+        "In the author's first story collection, Değirmen (1935)",
+    ),
+    Work(
+        "Geometri",
+        "Mustafa Kemal Atatürk",
+        1881,
+        1938,
+        1937,
+        "Kültür Bakanlığı publication, 1936-37 (partial text)",
+    ),
+)
+"""Works kept by title (rows 1-7, 10 and 11 of the review of 2026-12-15)."""
+
+
+ALL_WORKS_OF: tuple[Work, ...] = (
+    Work(
+        "",
+        "Orhan Veli Kanık",
+        1914,
+        1950,
+        1936,
+        "His first poems were published in 1936; his books in 1941-1949",
+    ),
+    Work("", "Rüştü Onur", 1920, 1944, 1928, "Born in 1920: nothing of his predates 1928"),
+)
+"""Authors whose every work on Wikisource is kept, except translations (rows 8 and 9 of the
+review): poets whose whole published work is from after 1928. ``title`` is empty."""
+
+
+HEADER_TEMPLATES = frozenset({"Eser başlığı"})
+"""The box at the top of a work's page, with its title, author and notes."""
+
+AUTHOR_PARAMETERS = ("eser sahibi", "esersahibi", "yazar")
+TRANSLATOR_PARAMETERS = ("çevirmen", "çeviren", "tercüme", "mütercim")
+
+WIKISOURCE_OPTIONS = WikitextOptions(
+    layout=MappingProxyType(
+        {
+            name: "1"
+            for name in (
+                "Orta",
+                "Center",
+                "Block center",
+                "Sola hizala",
+                "Smaller",
+                "Larger",
+                "X-larger",
+                "Xxx-larger",
+                "Büyük",
+                "Küçük",
+                "Serif",
+            )
+        }
+    ),
+    cut=frozenset(HEADER_TEMPLATES | {"Eser son"}),
+)
+"""Layout templates show their first parameter; the header and footer boxes are cut."""
+
+
+class Header(NamedTuple):
+    author: str | None
+    translator: str | None
+
+
+class Exclusion(NamedTuple):
+    reason: str
+    detail: str | None
+
+
+def public_domain_until(year: int) -> int:
+    """The last year of death whose works are in the public domain in ``year``."""
+    return year - COPYRIGHT_YEARS - 1
+
+
+def work_root(title: str) -> str:
+    """The work of a page: its title up to the first ``/``."""
+    return title.split("/", 1)[0].strip()
+
+
+def _plain(value: object) -> str | None:
+    """A template parameter as plain text; a link gives its target without the namespace."""
+    code = mwparserfromhell.parse(str(value))
+    links = code.filter_wikilinks(recursive=False)
+    if len(links) == 1 and not str(code).replace(str(links[0]), "").strip():
+        target = str(links[0].title).strip()
+        text = target.split(":", 1)[1] if ":" in target else target
+    else:
+        text = str(code.strip_code())
+    text = re.sub(r"\s+", " ", text).strip()
+    return text or None
+
+
+def header(source_text: str) -> Header:
+    """The author and translator named in a page's header box, if it has one."""
+    for template in mwparserfromhell.parse(source_text).filter_templates(recursive=False):
+        if template_key(template.name) not in HEADER_TEMPLATES:
+            continue
+        values: dict[str, str | None] = {}
+        for parameter in template.params:
+            values[str(parameter.name).strip().lower()] = _plain(parameter.value)
+        author = next((values[name] for name in AUTHOR_PARAMETERS if values.get(name)), None)
+        translator = next(
+            (values[name] for name in TRANSLATOR_PARAMETERS if values.get(name)), None
+        )
+        return Header(author, translator)
+    return Header(None, None)
+
+
+def selected_work(title: str, author: str | None) -> Work | None:
+    """The reviewed entry that keeps a page, given its work's header author, if any."""
+    root = work_root(title)
+    for work in WORKS:
+        if root == work.title:
+            return work
+    for work in ALL_WORKS_OF:
+        if author == work.author:
+            return work
+    return None
+
+
+def exclusion(work: Work | None, header_of_work: Header, snapshot_year: int) -> Exclusion | None:
+    """Why a page is left out, if it is.
+
+    ``not_selected``: its work is not on the reviewed list. ``translation``: its work's header
+    names a translator. ``not_public_domain``: the author died too recently for the year of
+    the dump (a safeguard; every author on the list died in 1955 or earlier).
+    """
+    if work is None:
+        return Exclusion("not_selected", None)
+    if header_of_work.translator is not None:
+        return Exclusion("translation", header_of_work.translator)
+    if work.died > public_domain_until(snapshot_year):
+        return Exclusion("not_public_domain", work.author)
+    return None
+
+
+# --- scanned pages ----------------------------------------------------------------------
+
+_NOINCLUDE = re.compile(r"<noinclude\s*>.*?</noinclude\s*>", re.DOTALL | re.IGNORECASE)
+_RANGE = re.compile(r"^\s*(\d+)\s*(?:-\s*(\d+)\s*)?$")
+
+
+class TransclusionError(ValueError):
+    """A ``<pages>`` tag that cannot be expanded; ``reason`` names the problem."""
+
+    def __init__(self, reason: str, detail: str) -> None:
+        super().__init__(f"{reason}: {detail}")
+        self.reason = reason
+        self.detail = detail
+
+
+def page_body(source_text: str) -> str:
+    """A scanned page's text without its header and footer (``<noinclude>`` parts)."""
+    return _NOINCLUDE.sub("", source_text).strip("\n")
+
+
+def index_name(value: str) -> str:
+    """An index file name as used in page titles: spaces, first letter in upper case."""
+    name = re.sub(r"\s+", " ", value.replace("_", " ")).strip()
+    return name[:1].upper() + name[1:]
+
+
+def _numbers(value: str) -> list[int]:
+    numbers: list[int] = []
+    for part in value.split(","):
+        if not part.strip():
+            continue
+        match = _RANGE.match(part)
+        if match is None:
+            raise TransclusionError("bad_page_list", value)
+        first = int(match.group(1))
+        last = int(match.group(2) or first)
+        numbers.extend(range(first, last + 1))
+    return numbers
+
+
+def _attribute(tag: Tag, name: str) -> str | None:
+    return str(tag.get(name).value).strip() if tag.has(name) else None
+
+
+def page_titles(tag: Tag, available: Callable[[str], list[int]]) -> list[str]:
+    """The titles of the pages a ``<pages>`` tag shows, in order.
+
+    As in ProofreadPage, ``include`` adds pages to the ``from``/``to`` range, or alone
+    names the pages shown. ``available(index)`` lists the page numbers of an index found
+    in the dump; it is used when the tag gives no ``from``/``to`` or ``include``.
+    """
+    index = _attribute(tag, "index")
+    if not index:
+        raise TransclusionError("no_index", str(tag)[:80])
+    index = index_name(index)
+    start, end = _attribute(tag, "from"), _attribute(tag, "to")
+    include, exclude = _attribute(tag, "include"), _attribute(tag, "exclude")
+    numbers = available(index) if not (start or end or include) else []
+    if start or end:
+        available_numbers = available(index)
+        if (start and not start.isdigit()) or (end and not end.isdigit()):
+            raise TransclusionError("bad_page_list", f"from={start} to={end}")
+        low = int(start) if start else min(available_numbers, default=None)
+        high = int(end) if end else max(available_numbers, default=None)
+        if low is None or high is None:
+            raise TransclusionError("missing_page", f"{index}/{start or end}")
+        numbers = list(range(low, high + 1))
+    if include:
+        numbers = sorted(set(numbers) | set(_numbers(include)))
+    if exclude:
+        removed = set(_numbers(exclude))
+        numbers = [number for number in numbers if number not in removed]
+    if not numbers:
+        raise TransclusionError("missing_page", index)
+    return [f"{index}/{number}" for number in numbers]
+
+
+def _section(text: str, name: str, *, begin: bool, end: bool, title: str) -> str:
+    quoted = re.escape(name)
+    start_tag = re.compile(rf"<section\s+begin\s*=\s*[\"']?{quoted}[\"']?\s*/?>", re.IGNORECASE)
+    end_tag = re.compile(rf"<section\s+end\s*=\s*[\"']?{quoted}[\"']?\s*/?>", re.IGNORECASE)
+    if begin:
+        match = start_tag.search(text)
+        if match is None:
+            raise TransclusionError("section_not_found", f"{title}#{name}")
+        text = text[match.end() :]
+    if end:
+        match = end_tag.search(text)
+        if match is None:
+            raise TransclusionError("section_not_found", f"{title}#{name}")
+        text = text[: match.start()]
+    return text
+
+
+_SECTION_TAG = re.compile(r"<section\s+(?:begin|end)\s*=[^>]*>", re.IGNORECASE)
+
+
+def transcluded_text(
+    tag: Tag, pages: Mapping[str, str], available: Callable[[str], list[int]]
+) -> str:
+    """The wikitext a ``<pages>`` tag shows: its pages' bodies, joined by blank lines.
+
+    ``fromsection`` cuts the first page before the section's ``<section begin>``,
+    ``tosection`` the last page after its ``<section end>``, ``onlysection`` every page to
+    the section. A missing page or section raises ``TransclusionError``.
+    """
+    titles = page_titles(tag, available)
+    from_section = _attribute(tag, "fromsection")
+    to_section = _attribute(tag, "tosection")
+    only_section = _attribute(tag, "onlysection")
+    bodies: list[str] = []
+    for position, title in enumerate(titles):
+        if title not in pages:
+            raise TransclusionError("missing_page", title)
+        body = page_body(pages[title])
+        if only_section:
+            body = _section(body, only_section, begin=True, end=True, title=title)
+        if from_section and position == 0:
+            body = _section(body, from_section, begin=True, end=False, title=title)
+        if to_section and position == len(titles) - 1:
+            body = _section(body, to_section, begin=False, end=True, title=title)
+        bodies.append(_SECTION_TAG.sub("", body).strip("\n"))
+    return "\n\n".join(body for body in bodies if body.strip())
+
+
+def pages_tags(source_text: str) -> list[Tag]:
+    return [
+        node
+        for node in mwparserfromhell.parse(source_text).filter_tags()
+        if str(node.tag).strip().lower() == "pages"
+    ]
+
+
+def referenced_indexes(source_text: str) -> set[str]:
+    """The index files whose pages a page shows (empty for most pages)."""
+    if "<pages" not in source_text.lower():
+        return set()
+    return {
+        index_name(str(tag.get("index").value))
+        for tag in pages_tags(source_text)
+        if tag.has("index") and str(tag.get("index").value).strip()
+    }
+
+
+def expand_pages(
+    source_text: str, pages: Mapping[str, str], available: Callable[[str], list[int]]
+) -> str:
+    """The page's wikitext with each ``<pages>`` tag replaced by the text it shows."""
+    if "<pages" not in source_text.lower():
+        return source_text
+    code = mwparserfromhell.parse(source_text)
+    for tag in [node for node in code.filter_tags() if str(node.tag).strip().lower() == "pages"]:
+        text = transcluded_text(tag, pages, available)
+        code.replace(tag, Text(f"\n\n{text}\n\n"))
+    return str(code)
