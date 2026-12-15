@@ -14,7 +14,7 @@ circulars) come as the PDF's text layer and are only tidied (``pdf_to_text``).
 from __future__ import annotations
 
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from html.parser import HTMLParser
 
 DOC_TYPES = {
@@ -47,62 +47,134 @@ def _clean(text: str) -> str:
     return _SPACES.sub(" ", text).strip()
 
 
+@dataclass
+class _Context:
+    """Where text goes: the document, or a table cell (paragraphs and the current one)."""
+
+    paragraphs: list[str] = field(default_factory=list)
+    text: list[str] = field(default_factory=list)
+
+    def flush(self) -> None:
+        paragraph = _clean("".join(self.text))
+        if paragraph:
+            self.paragraphs.append(paragraph)
+        self.text = []
+
+
+@dataclass
+class _Table:
+    row: list[_Context] | None = None
+    cell: _Context | None = None
+    implicit: bool = False
+    """Opened by a row or cell outside any table; closed with that row or cell."""
+
+
 class _Collector(HTMLParser):
+    """Paragraphs of a page; see ``html_to_text`` for tables."""
+
     def __init__(self) -> None:
         super().__init__(convert_charrefs=True)
-        self.blocks: list[str] = []
-        self._text: list[str] = []
+        self.document = _Context()
+        self._tables: list[_Table] = []
         self._skip = 0
-        self._row: list[str] | None = None
-        self._cell: list[str] | None = None
+
+    @property
+    def blocks(self) -> list[str]:
+        return self.document.paragraphs
+
+    def _context(self) -> _Context:
+        for table in reversed(self._tables):
+            if table.cell is not None:
+                return table.cell
+        return self.document
 
     def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
         if tag in _SKIP_TAGS:
             self._skip += 1
+        elif tag == "table":
+            self._context().flush()
+            self._tables.append(_Table())
         elif tag == "tr":
-            self._flush()
-            self._row = []
-        elif tag in ("td", "th") and self._row is not None:
-            self._cell = []
+            table = self._table()
+            self._end_row(table)
+            table.row = []
+        elif tag in ("td", "th"):
+            table = self._table()
+            if table.row is None:
+                table.row = []
+            self._end_cell(table)
+            table.cell = _Context()
         elif tag == "br":
-            self._target().append(" ")
-        elif tag in _BLOCK_TAGS and self._cell is None:
-            self._flush()
+            self._context().text.append(" ")
+        elif tag in _BLOCK_TAGS:
+            self._context().flush()
 
     def handle_endtag(self, tag: str) -> None:
         if tag in _SKIP_TAGS:
             self._skip = max(0, self._skip - 1)
-        elif tag in ("td", "th") and self._row is not None and self._cell is not None:
-            self._row.append(_clean("".join(self._cell)))
-            self._cell = None
-        elif tag == "tr" and self._row is not None:
-            cells = [cell for cell in self._row if cell]
-            if cells:
-                self.blocks.append((" " if len(cells) <= 2 else " | ").join(cells))
-            self._row = None
-        elif tag in _BLOCK_TAGS and self._cell is None:
-            self._flush()
+        elif tag == "table" and self._tables:
+            table = self._tables.pop()
+            self._end_row(table)
+        elif tag == "tr" and self._tables:
+            self._end_row(self._tables[-1])
+            self._close_implicit()
+        elif tag in ("td", "th") and self._tables:
+            self._end_cell(self._tables[-1])
+            self._close_implicit()
+        elif tag in _BLOCK_TAGS:
+            self._context().flush()
 
     def handle_data(self, data: str) -> None:
         if not self._skip:
-            self._target().append(data)
+            self._context().text.append(data)
 
-    def _target(self) -> list[str]:
-        return self._cell if self._cell is not None else self._text
+    def _table(self) -> _Table:
+        if not self._tables:  # a row or cell outside any table
+            self._context().flush()
+            self._tables.append(_Table(implicit=True))
+        return self._tables[-1]
 
-    def _flush(self) -> None:
-        text = _clean("".join(self._text))
-        if text:
-            self.blocks.append(text)
-        self._text = []
+    def _close_implicit(self) -> None:
+        if self._tables and self._tables[-1].implicit:
+            self._end_row(self._tables.pop())
+
+    def _end_cell(self, table: _Table) -> None:
+        if table.cell is not None and table.row is not None:
+            table.cell.flush()
+            table.row.append(table.cell)
+        table.cell = None
+
+    def _end_row(self, table: _Table) -> None:
+        self._end_cell(table)
+        row, table.row = table.row, None
+        if not row:
+            return
+        target = self._context()  # the enclosing cell or the document
+        target.flush()
+        cells = [cell.paragraphs for cell in row if cell.paragraphs]
+        if all(len(paragraphs) == 1 for paragraphs in cells):
+            line = (" " if len(cells) <= 2 else " | ").join(p[0] for p in cells)
+            if line:
+                target.paragraphs.append(line)
+        else:  # a layout table: its cells hold the document's paragraphs
+            for paragraphs in cells:
+                target.paragraphs.extend(paragraphs)
 
     def close(self) -> None:
         super().close()
-        self._flush()
+        while self._tables:
+            self._end_row(self._tables.pop())
+        self.document.flush()
 
 
 def html_to_text(html: str) -> str:
-    """Paragraphs of a document page's HTML, separated by blank lines."""
+    """Paragraphs of a document page's HTML, separated by blank lines.
+
+    A table row whose cells hold one paragraph each becomes one line, its cells
+    joined by a space (one or two cells) or `` | ``. A row with a cell of several
+    paragraphs is a layout table, which some pages wrap around their whole text:
+    its paragraphs are kept as they are.
+    """
     collector = _Collector()
     collector.feed(html)
     collector.close()
