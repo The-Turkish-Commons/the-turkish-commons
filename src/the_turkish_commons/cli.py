@@ -25,6 +25,7 @@ from the_turkish_commons.download import DownloadError
 from the_turkish_commons.log import configure_logging
 from the_turkish_commons.provenance import ManifestMismatchError
 from the_turkish_commons.release import ReleaseError, build_release
+from the_turkish_commons.review import DEFAULT_SIZE, ReviewError, build_review_sample
 from the_turkish_commons.runner import InputError, ModelError, OutputExistsError, run_source
 from the_turkish_commons.sources.mevzuat_fetch import fetch_list, fetch_pages, pack
 from the_turkish_commons.sources.registry import available_sources, get_source
@@ -77,6 +78,17 @@ def _parser() -> argparse.ArgumentParser:
     release.add_argument("processed", type=Path, help="processed version, data/processed/<version>")
     release.add_argument("output", type=Path, help="release directory to create")
     release.add_argument("--name", required=True, help="release name, e.g. v0.1")
+    review = commands.add_parser(
+        "review-sample", help="pick documents of each source to read by hand before a release"
+    )
+    review.add_argument(
+        "processed", type=Path, help="processed version or release directory (<dir>/<subset>/)"
+    )
+    review.add_argument("output", type=Path, help="directory to create for the samples")
+    review.add_argument(
+        "--size", type=int, default=DEFAULT_SIZE, help="documents per sample (default 30)"
+    )
+    review.add_argument("--seed", default="0", help="a different seed gives a different sample")
     return parser
 
 
@@ -89,6 +101,17 @@ def _release(args: argparse.Namespace) -> int:
         return 1
     summary = {"output": str(result.output_dir), "subsets": result.record["subsets"]}
     print(json.dumps(summary, indent=2))
+    return 0
+
+
+def _review_sample(args: argparse.Namespace) -> int:
+    try:
+        result = build_review_sample(args.processed, args.output, size=args.size, seed=args.seed)
+    except (ReviewError, OSError) as error:
+        print(f"ttc: error: {error}", file=sys.stderr)
+        return 1
+    files = [entry["file"] for entry in result.record["samples"]]
+    print(json.dumps({"output": str(result.output_dir), "files": files}, indent=2))
     return 0
 
 
@@ -146,6 +169,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         return _mevzuat(args)
     if args.command == "release":
         return _release(args)
+    if args.command == "review-sample":
+        return _review_sample(args)
     if args.workers is not None and args.workers < 1:
         parser.error("--workers must be at least 1")
     configure_logging()
