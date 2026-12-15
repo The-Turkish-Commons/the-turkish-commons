@@ -5,7 +5,8 @@ its split and process stages (see ``docs/pipeline.md``). ``ttc sources`` lists
 the sources that can be run. ``ttc wikidata-humans OUTPUT`` saves the Wikidata
 list that the Wikipedia source needs (see ``docs/wikipedia.md``), and
 ``ttc tatoeba-licenses OUTPUT`` the license exceptions that the Tatoeba source
-needs (see ``docs/tatoeba.md``).
+needs (see ``docs/tatoeba.md``). ``ttc release PROCESSED OUTPUT --name NAME`` builds a
+release from a processed version (see ``docs/release.md``).
 
 Exit codes: 0 success, 1 run error, 2 invalid configuration or usage.
 """
@@ -23,7 +24,8 @@ from the_turkish_commons.config import ConfigError, load_config
 from the_turkish_commons.download import DownloadError
 from the_turkish_commons.log import configure_logging
 from the_turkish_commons.provenance import ManifestMismatchError
-from the_turkish_commons.runner import InputError, OutputExistsError, run_source
+from the_turkish_commons.release import ReleaseError, build_release
+from the_turkish_commons.runner import InputError, ModelError, OutputExistsError, run_source
 from the_turkish_commons.sources.mevzuat_fetch import fetch_list, fetch_pages, pack
 from the_turkish_commons.sources.registry import available_sources, get_source
 from the_turkish_commons.sources.tatoeba import fetch_license_exceptions
@@ -69,7 +71,25 @@ def _parser() -> argparse.ArgumentParser:
     mevzuat_pack.add_argument("list", type=Path)
     mevzuat_pack.add_argument("pages", type=Path)
     mevzuat_pack.add_argument("output", type=Path, help=".jsonl.gz file to write (with .json)")
+    release = commands.add_parser(
+        "release", help="title and deduplicate a processed version into a release directory"
+    )
+    release.add_argument("processed", type=Path, help="processed version, data/processed/<version>")
+    release.add_argument("output", type=Path, help="release directory to create")
+    release.add_argument("--name", required=True, help="release name, e.g. v0.1")
     return parser
+
+
+def _release(args: argparse.Namespace) -> int:
+    configure_logging()
+    try:
+        result = build_release(args.processed, args.output, name=args.name)
+    except (ReleaseError, OSError) as error:
+        print(f"ttc: error: {error}", file=sys.stderr)
+        return 1
+    summary = {"output": str(result.output_dir), "subsets": result.record["subsets"]}
+    print(json.dumps(summary, indent=2))
+    return 0
 
 
 def _mevzuat(args: argparse.Namespace) -> int:
@@ -124,6 +144,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         return _tatoeba_licenses(args.output)
     if args.command in ("mevzuat-list", "mevzuat-fetch", "mevzuat-pack"):
         return _mevzuat(args)
+    if args.command == "release":
+        return _release(args)
     if args.workers is not None and args.workers < 1:
         parser.error("--workers must be at least 1")
     configure_logging()
@@ -133,7 +155,13 @@ def main(argv: Sequence[str] | None = None) -> int:
     except ConfigError as error:
         print(f"ttc: error: {error}", file=sys.stderr)
         return 2
-    except (OutputExistsError, InputError, DownloadError, ManifestMismatchError) as error:
+    except (
+        OutputExistsError,
+        InputError,
+        ModelError,
+        DownloadError,
+        ManifestMismatchError,
+    ) as error:
         print(f"ttc: error: {error}", file=sys.stderr)
         return 1
     summary = {

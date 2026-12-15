@@ -25,11 +25,13 @@ from the_turkish_commons.download import ChecksumMismatchError, Downloader, file
 from the_turkish_commons.dt.stages import (
     PROCESS_STAGE,
     SPLIT_STAGE,
+    LanguageSettings,
     RunLayout,
     build_process_stage,
     build_split_stage,
     run_stage,
 )
+from the_turkish_commons.lid import FastTextIdentifier
 from the_turkish_commons.provenance import get_pipeline_version, write_json_atomic
 from the_turkish_commons.sources.registry import SourceInputs, get_source
 
@@ -44,6 +46,30 @@ class OutputExistsError(RuntimeError):
 
 class InputError(RuntimeError):
     """A local input is missing or conflicts with the raw data already in place."""
+
+
+class ModelError(RuntimeError):
+    """The language model is missing or is not the file the configuration names."""
+
+
+def language_settings(config: RunConfig) -> LanguageSettings | None:
+    """The language step of a run, after checking the model file against its SHA-256."""
+    language = config.language
+    if language is None:
+        return None
+    if not language.model.is_file():
+        raise ModelError(f"language model not found: {language.model}")
+    digest = file_digest(language.model, "sha256")
+    if digest != language.sha256:
+        raise ModelError(
+            f"{language.model}: SHA-256 is {digest}, the configuration names {language.sha256}"
+        )
+    return LanguageSettings(
+        FastTextIdentifier(str(language.model), language.sha256),
+        language.languages,
+        language.min_score,
+        language.mode,
+    )
 
 
 @dataclass(frozen=True)
@@ -151,6 +177,7 @@ def run_source(
     spec.check_options(config.source_options)
     source_id = spec.source_id(config.source_options)
     check_outputs(config, source_id, resume=resume)
+    language = language_settings(config)
     raw_files = prepare_inputs(config, downloader)
 
     layout = RunLayout(config.interim_dir)
@@ -192,6 +219,7 @@ def run_source(
         flag_steps=spec.flag_steps,
         tasks=config.tasks,
         workers=worker_count,
+        language=language,
     )
     run_stage(process, layout)
     result = RunResult(

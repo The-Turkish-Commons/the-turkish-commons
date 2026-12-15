@@ -1,8 +1,8 @@
-"""Language identification interface.
+"""Language identification interface and the text the models read.
 
-The model is chosen in Phase 2 (candidates: GlotLID, OpenLID). Both label
-languages as ISO 639-3 code plus ISO 15924 script, e.g. ``tur_Latn``, and so
-does the ``lang`` field of the TTC schema.
+The model is GlotLID (``the_turkish_commons.lid``, ``docs/language.md``). It labels
+languages as ISO 639-3 code plus ISO 15924 script, e.g. ``tur_Latn``, and so does
+the ``lang`` field of the TTC schema.
 """
 
 from __future__ import annotations
@@ -14,6 +14,8 @@ from typing import Protocol
 TURKISH = "tur_Latn"
 
 _LANG_CODE = re.compile(r"[a-z]{3}_[A-Z][a-z]{3}")
+_TABLE_ROW = re.compile(r"^\s*\|")
+_LINE_MARKUP = re.compile(r"^\s*(?:#{1,6}\s+|\d+\.\s+|[-*+]\s+)+")
 
 
 def is_valid_lang_code(code: str) -> bool:
@@ -48,3 +50,17 @@ class LanguageIdentifier(Protocol):
     """Predicts the most likely language of a text."""
 
     def predict(self, text: str) -> LanguagePrediction: ...
+
+
+def lid_text(text: str) -> str:
+    """The text a language identification model reads: the prose, on one line.
+
+    Markdown table rows (lines starting with ``|``) are left out, and heading and list
+    markers are removed. Models trained on running text misread them: on a sample of
+    21,000 Turkish Wikipedia articles, the share that GlotLID scored below 0.5 for
+    Turkish fell from 5.8% to 1.1% without them (``docs/language.md``). If nothing is
+    left, the whole text is used.
+    """
+    lines = (_LINE_MARKUP.sub("", line) for line in text.splitlines() if not _TABLE_ROW.match(line))
+    prose = " ".join(" ".join(lines).split())
+    return prose or " ".join(text.split())

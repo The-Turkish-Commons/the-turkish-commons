@@ -81,7 +81,8 @@ Legislation is collected with `ttc mevzuat-list`, `mevzuat-fetch` and `mevzuat-p
 [docs/wiktionary.md](docs/wiktionary.md) and `configs/wiktionary_tr.toml`. Turkish Wikibooks needs
 its dump and the list of excluded books; see [docs/wikibooks.md](docs/wikibooks.md) and
 `configs/wikibooks_tr.toml`. Turkish Wikisource needs only its dump and keeps a reviewed list of
-works; see [docs/wikisource.md](docs/wikisource.md) and `configs/wikisource_tr.toml`.
+works; see [docs/wikisource.md](docs/wikisource.md) and `configs/wikisource_tr.toml`. Language
+identification uses the GlotLID model, downloaded separately; see [docs/language.md](docs/language.md).
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) for conventions.
 
@@ -89,7 +90,8 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) for conventions.
 
 - **Code:** [Apache License 2.0](LICENSE). Redistributions must keep the [NOTICE](NOTICE) file.
 - **Datasets:** each subset carries the license of its sources (for example CC BY-SA 4.0 for the
-  `cc_by_sa` subset). Dataset licenses are documented on each dataset card.
+  `cc_by_sa` subset). Dataset licenses are documented on each dataset card, which `ttc release`
+  writes with the release (see [docs/release.md](docs/release.md)).
 
 ## Takedown requests
 
