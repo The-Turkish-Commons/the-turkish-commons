@@ -119,8 +119,9 @@ spaced-out symbols before it are removed (`latex_math`).
 
 **Other leftovers.** Edit markers (`[edit]`, `[değiştir]`, `[düzenle]`, `[kaynağı değiştir]`),
 navigation-box lines with edit addresses, the text of wiki links left in brackets by source typos
-(`[[...]]`), links to a Wikibooks shelf (`Kitaplık:`), and empty parentheses left where an image or a
-template stood (`Divehi ()`) are removed.
+(`[[...]]`), links to a Wikibooks shelf (`Kitaplık:`), Wikibooks navigation lines ("Yemek listesine
+dön", "Önceki ders -- Sonraki ders", "Önceki 1 2 3 Sonraki"), and empty parentheses left where an
+image or a template stood (`Divehi ()`) are removed.
 
 **Broken templates.** A template whose wikitext is wrong (an unclosed infobox, a parameter
 without a value, a stray `}}`) is shown by Wikipedia as text and reaches the search text. Outside

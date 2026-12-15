@@ -77,6 +77,13 @@ _STRIPPED_MARKUP = re.compile(
     r"( ?)"
 )
 _EDIT_URL = re.compile(r"[?&]action=edit\b")
+# A Wikibooks navigation line: "Yemek listesine dön", "Önceki ders -- Sonraki ders",
+# "Önceki 1 2 3 Sonraki".
+_NAV_LINE = re.compile(
+    r"\s*(?:\w+(?: \w+){0,2} listesine dön"
+    r"|(?:Dolaşım\s+)?Önceki (?:ders|sayfa)[\s\-\u2013\u2014|]*Sonraki (?:ders|sayfa)"
+    r"|Önceki(?:\s+\d+)+\s+Sonraki)\s*"
+)
 # A line of table markup with nothing but attributes, left when a table was not closed
 # (an outer layout table around other tables): ``{| table width=100% | width=50% |``.
 _TABLE_MARKUP_LINE = re.compile(
@@ -260,8 +267,12 @@ def strip_leftover_markup(text: str, *, table: bool = False) -> str:
     text = _drop_templates(text, cut_unclosed=not table)
     lines = []
     for line in text.split("\n"):
-        if _EDIT_URL.search(line) or _TABLE_MARKUP_LINE.fullmatch(line):
-            continue  # a navigation box with its "edit this box" link, or table markup
+        if (
+            _EDIT_URL.search(line)
+            or _TABLE_MARKUP_LINE.fullmatch(line)
+            or _NAV_LINE.fullmatch(line)
+        ):
+            continue  # a navigation box or line, or table markup
         cleaned = _LINK_LEFTOVER.sub(_link_text, line)
         cleaned = _STRAY_LINK.sub("", cleaned)
         cleaned = _STRIPPED_MARKUP.sub(_one_space, cleaned)
