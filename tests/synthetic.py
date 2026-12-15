@@ -157,10 +157,14 @@ def mixed_records(count: int) -> list[dict[str, Any]]:
 
 
 def write_jsonl_gz(path: Path, records: Iterable[dict[str, Any]]) -> Path:
+    """Write ``records`` as gzipped JSON lines with byte-identical output for identical records.
+
+    The gzip header is written with ``mtime=0`` and no file name, so rewriting the same records
+    gives the same checksum even when the clock ticks over a second in between.
+    """
     path.parent.mkdir(parents=True, exist_ok=True)
-    with gzip.open(path, "wt", encoding="utf-8") as handle:
-        for record in records:
-            handle.write(json.dumps(record, ensure_ascii=False) + "\n")
+    text = "".join(json.dumps(record, ensure_ascii=False) + "\n" for record in records)
+    path.write_bytes(gzip.compress(text.encode("utf-8"), mtime=0))
     return path
 
 
