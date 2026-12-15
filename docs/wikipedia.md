@@ -12,7 +12,8 @@ a page has, among other fields:
 
 The code is in `the_turkish_commons.core`: `wikitext` (structure), `wiki_extract` (extraction),
 `wikitable` (tables) and `wikipedia` (exclusion rules). The `wikipedia` source (`the_turkish_commons.sources.wikipedia`)
-runs them on a dump with `ttc run`.
+runs them on a dump with `ttc run`; reading the dump files is shared with other wikis
+(`the_turkish_commons.sources.cirrus`).
 
 ## Extraction ("A+")
 

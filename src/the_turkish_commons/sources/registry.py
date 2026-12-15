@@ -23,6 +23,7 @@ BUILTIN_SOURCES: dict[str, str] = {
     "mevzuat": "the_turkish_commons.sources.mevzuat",
     "tatoeba": "the_turkish_commons.sources.tatoeba",
     "wikipedia": "the_turkish_commons.sources.wikipedia",
+    "wiktionary": "the_turkish_commons.sources.wiktionary",
 }
 """Source name -> module defining ``SOURCE``."""
 
