@@ -69,12 +69,15 @@ are reserved.
 
 ### Language identification
 
-With `LanguageSettings` (identifier, accepted languages, minimum score), the `language` step stores
-the prediction in `lang` / `lang_score` and rejects other languages (`wrong_language`) and low scores
-(`low_language_score`). Labels are ISO 639-3 plus script, e.g. `tur_Latn`. It also stores the
-probability of Turkish in `lid_score`, whatever the predicted language is; if the identifier reports
-only the most likely language, `lid_score` is known only when that language is Turkish. The model is
-chosen in Phase 2; until then `lang`, `lang_score` and `lid_score` stay null.
+With `LanguageSettings` (identifier, accepted languages, minimum score, mode), the `language` step
+stores the prediction in `lang` / `lang_score`. Documents in other languages get the reason
+`wrong_language`, and documents with low scores get `low_language_score`. In `drop` mode these
+documents are rejected; in `flag` mode they are kept with the reason in `quality_flags`. Labels are
+ISO 639-3 plus script, e.g. `tur_Latn`. The step also stores the probability of Turkish in
+`lid_score`, whatever the predicted language is; if the identifier reports only the most likely
+language, `lid_score` is known only when that language is Turkish. `ttc run` uses GlotLID when the
+configuration has a `[language]` table (see `language.md`); without one, `lang`, `lang_score` and
+`lid_score` stay null.
 
 ## Running a source: `ttc run`
 
@@ -108,6 +111,13 @@ filename = "more.jsonl.gz"   # optional; defaults to the URL's or path's last se
 
 [source_options]
 source_id = "example_docs"
+
+[language]                   # optional: language identification (see language.md)
+model = "models/glotlid/model_v4.bin"   # relative to this file
+sha256 = "<hex digest>"      # checked before the run starts
+languages = ["tur_Latn"]     # default
+min_score = 0.5              # default 0.0
+mode = "flag"                # "flag" (default) keeps documents and adds a quality flag; "drop"
 ```
 
 Unknown keys are errors, so a typo cannot silently fall back to a default.

@@ -137,6 +137,9 @@ class LanguageSettings:
     identifier: LanguageIdentifier
     languages: frozenset[str]
     min_score: float
+    mode: str = DROP
+    """``drop`` rejects documents in other languages or below ``min_score``; ``flag`` only
+    adds the reason to ``quality_flags``."""
 
 
 def _qualname(obj: object) -> str:
@@ -254,6 +257,7 @@ def build_process_stage(
                 language.languages,
                 language.min_score,
                 rejections=rejection_writer(layout.rejections_dir, LANGUAGE_STEP),
+                mode=language.mode,
             )
         )
     pipeline.append(
@@ -280,6 +284,7 @@ def build_process_stage(
             "identifier": _describe(language.identifier),
             "languages": sorted(language.languages),
             "min_score": language.min_score,
+            "mode": language.mode,
         },
         "tasks": tasks,
         "output_dir": str(output_dir),

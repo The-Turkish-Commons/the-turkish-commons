@@ -246,6 +246,7 @@ def test_language_identification(tmp_path: Path) -> None:
         "identifier": {"type": "synthetic.FakeLanguageIdentifier", "params": {"score": 0.9}},
         "languages": ["tur_Latn"],
         "min_score": 0.5,
+        "mode": "drop",
     }
 
 
