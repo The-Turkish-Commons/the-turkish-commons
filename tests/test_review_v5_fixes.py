@@ -142,3 +142,24 @@ def test_formula_line_with_text_after_it() -> None:
     assert result.count("k^{m}") == 1
     assert "f(z+n)$ olarak verilir." in result
     assert result.count("(-1)^m") + result.count("(-1)^{m}") == 1
+
+
+def test_html_items_in_cells_and_attribute_cells() -> None:
+    row = "| Birleşik Krallık | <li>GSM <li>GPRS, | <li>UMTS <li>HSDPA | TBC |"
+    assert (
+        strip_leftover_markup(row, table=True)
+        == "| Birleşik Krallık | GSM; GPRS | UMTS; HSDPA | TBC |"
+    )
+    # A list made from a layout table is not a table row.
+    assert strip_leftover_markup("- X\n\n<li>Din Daeng <li>Bueng Kum", table=True) == (
+        "- X\n\n- Din Daeng\n- Bueng Kum"
+    )
+    layout = 'Önce\n|valign="top"| |width="45%" valign="top"|\n- 12 sezon: Sultangazispor'
+    assert strip_leftover_markup(layout) == "Önce\n- 12 sezon: Sultangazispor"
+    cells = '|style="background-color: " | | MEMLEKET |Memleket Partisi |8.870'
+    assert strip_leftover_markup(cells) == "| | MEMLEKET |Memleket Partisi |8.870"
+    header = "| No | Tarih | width=35px\\|Maçlar | Sonuçlar |"
+    assert strip_leftover_markup(header, table=True) == "| No | Tarih |Maçlar | Sonuçlar |"
+    # Text about attributes stays.
+    prose = 'Sütunları birleştirmek için colspan="" ya da rowspan="" kullanılır.'
+    assert strip_leftover_markup(prose) == prose

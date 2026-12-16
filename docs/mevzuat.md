@@ -76,10 +76,10 @@ They become `out_of_scope` rejections.
   ("Metni görmek için tıklayınız"), and a circular's letterhead, subject line, date and signature
   and the gazette's page headers. The shortest real bodies, such as a one-sentence communiqué of
   the central bank's discount rates, have about 170 characters.
-  On 2026-12-15, 148 documents were rejected this way: 62 of the 73 circulars that had a text
-  layer (only their letterhead and signature, or page headers), 15 circulars with a garbled
-  text layer, 2 with other documents' text, and about 70 pages with only an index header, a
-  link to a PDF or an annulment note. One circular with a text layer has its text.
+  On the 2026-12-15 pack, 148 documents were rejected this way. Of the 73 circulars that had a
+  text layer, 55 held only their letterhead and signature or page headers, 15 had a garbled
+  text layer and 2 had other documents' text; one has its text and is kept. The other 76 were
+  pages with only an index header, a link to a PDF or an annulment note.
 - Signature blocks (§9-15 of the license policy): paragraphs at the end of a text that are only a
   name such as "Recep Tayyip ERDOĞAN" or a title such as "CUMHURBAŞKANI" or "Adalet Bakanı" are
   removed. Names in the body are left to the PII step. The reader counts the removed blocks

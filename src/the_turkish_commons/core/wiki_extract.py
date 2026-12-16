@@ -122,6 +122,15 @@ _BANNER = re.compile(
 # An HTML list left in the text (``<ol start="17">`` and ``<li>`` items on one line).
 _HTML_LIST = re.compile(r"</?(?:ol|ul)\b[^<>]*>|</li>", re.IGNORECASE)
 _HTML_ITEM = re.compile(r"<li\b[^<>]*>", re.IGNORECASE)
+# Cell attributes between table pipes, of a table that did not parse:
+# ``|valign="top"| |width="45%"|`` or ``Tür! style="background:#efefef;" \| S.A``.
+_ATTRIBUTE_RUN = re.compile(
+    r"(?<=[|!])[ \t]*(?:(?:colspan|rowspan|style|class|align|valign|bgcolor|width|scope)"
+    r"[ \t]*=[ \t]*(?:\"[^\"\n]*\"|'[^'\n]*'|[^\s|\"']+)[ \t]*)+\\?\|",
+    re.IGNORECASE,
+)
+_PIPES_LINE = re.compile(r"[ \t]*\|[ \t|]*")
+_CELL_SPLIT = re.compile(r"(?<!\\)\|")
 # Bold and italic quotes that the search text shows because the wikitext had them
 # wrong: two or three apostrophes.
 _QUOTES_IN_WORD = re.compile(r"(?<=\w)'{2,3}(?=\w)")
@@ -372,9 +381,15 @@ def strip_leftover_markup(text: str, *, table: bool = False) -> str:
         if not _CODE_LINE.search(cleaned):
             cleaned = _LANGUAGE_TAG.sub("", _EMPTY_PARENS.sub("", cleaned))
             cleaned = _BANNER.sub("", _fix_quotes(cleaned))
-            if not table and _HTML_ITEM.search(cleaned):
-                lines.extend(_html_items(cleaned))
-                continue
+            cleaned = _ATTRIBUTE_RUN.sub("", cleaned)
+            if _PIPES_LINE.fullmatch(cleaned):
+                continue  # only the pipes of attribute cells were left
+            # A table row keeps its cells; a list made from a layout table does not.
+            if _HTML_ITEM.search(cleaned):
+                if not (table and cleaned.startswith("|")):
+                    lines.extend(_html_items(cleaned))
+                    continue
+                cleaned = _cell_items(cleaned)
             cleaned = _HTML_LIST.sub("", cleaned)
         cleaned = cleaned.rstrip()
         if cleaned.strip() or not line.strip():
@@ -406,6 +421,18 @@ def _html_items(line: str) -> list[str]:
         if text:
             lines.append(f"- {text}")
     return lines
+
+
+def _cell_items(row: str) -> str:
+    """A table row whose cells hold HTML list items: ``| <li>GSM <li>GPRS |`` becomes
+    ``| GSM; GPRS |``, so the row keeps its cells."""
+    cells = _CELL_SPLIT.split(row)
+    for index in range(1, len(cells) - 1):
+        first, *items = _HTML_ITEM.split(cells[index])
+        texts = [_HTML_LIST.sub("", part).strip().rstrip(",;").rstrip() for part in (first, *items)]
+        head, rest = texts[0], "; ".join(text for text in texts[1:] if text)
+        cells[index] = f" {' '.join(text for text in (head, rest) if text)} "
+    return "|".join(cells)
 
 
 def _strip_links(line: str) -> str:
