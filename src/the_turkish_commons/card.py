@@ -38,6 +38,8 @@ SOURCES: Mapping[str, SourceInfo] = {
             "Reference lists, external links and similar closing sections are cut.",
             "Tables written in wikitext are converted to Markdown; tables that templates "
             "generate (such as population tables) are missing.",
+            "`wrong_language` is also set on Turkish pages that are mostly a list of foreign "
+            "names (districts of a German county, species of a genus); filter on it with care.",
         ),
     ),
     "wiktionary_tr": SourceInfo(
@@ -67,7 +69,8 @@ SOURCES: Mapping[str, SourceInfo] = {
         doc="wikibooks.md",
         notes=(
             "Books, the cookbook and the children's books; printable copies, redirects and "
-            "a few excluded books are left out, and navigation lines are removed.",
+            "a few excluded books are left out, and navigation lines are removed. Pages with "
+            "no prose (tables of contents, empty stubs) are left out too.",
             "Pages of language courses are tagged `language_lesson`; they mix Turkish with "
             "the language taught.",
         ),
@@ -95,6 +98,9 @@ SOURCES: Mapping[str, SourceInfo] = {
             "Documents whose text is only an image, or whose PDF text layer cannot be read "
             "(most presidential circulars), are missing, as are pages that hold only a title "
             "and index lines.",
+            "Some older texts keep letter-spaced words (`T O P L A M`) as the source spaces "
+            "them, and laws keep their identity block (number, dates, Official Gazette) as "
+            "lines at the start.",
         ),
     ),
 }
