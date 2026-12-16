@@ -163,3 +163,20 @@ def test_html_items_in_cells_and_attribute_cells() -> None:
     # Text about attributes stays.
     prose = 'Sütunları birleştirmek için colspan="" ya da rowspan="" kullanılır.'
     assert strip_leftover_markup(prose) == prose
+
+
+def test_collapsible_list_in_a_cell() -> None:
+    cell = mwparserfromhell.parse("{{Daraltılabilir liste|title=Adaylar|1. Ali|2. Veli}}")
+    assert render_cell(cell) == "1. Ali; 2. Veli"
+    assert render_cell(mwparserfromhell.parse("{{collapsible list|1. Ali}}")) == "1. Ali"
+
+
+def test_template_opened_rows_survive_a_blank_line_in_a_cell_template() -> None:
+    source = (
+        "Seçim yapıldı.\n\n{{Seçim tablosu|başlık=Sonuç}}\n! Parti !! Adaylar\n|-\n"
+        "| ANAP || {{Daraltılabilir liste|title=Adaylar\n|1. Ali\n|2. Veli\n\n}}\n|-\n"
+        "| DYP || {{Daraltılabilir liste|1. Can}}\n|}\n\nSonuç böyle oldu."
+    )
+    text = markdown("Seçim yapıldı. Sonuç böyle oldu.", source)
+    assert "| ANAP | 1. Ali; 2. Veli |" in text
+    assert "| DYP | 1. Can |" in text

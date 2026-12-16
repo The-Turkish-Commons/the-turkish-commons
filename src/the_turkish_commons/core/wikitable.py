@@ -220,6 +220,11 @@ def _joined(args: Args) -> str:
     return ", ".join(value.strip() for value in args.positional if value.strip())
 
 
+def _items(args: Args) -> str:
+    """``daraltılabilir liste``/``collapsible list``: the items, without the title."""
+    return "; ".join(value.strip() for value in args.positional if value.strip())
+
+
 _TURKISH_NUMBER = re.compile(r"^\d{1,3}(?:\.\d{3})+(?:,\d+)?$|^\d+(?:,\d+)?$")
 
 
@@ -326,6 +331,8 @@ TEMPLATES: dict[str, Resolver] = {
     "diller arası bağlantı": _first,
     "ödül kategorisi": _second_or_first,
     "yatay liste": _joined,
+    "daraltılabilir liste": _items,
+    "collapsible list": _items,
     "yüzde": _percentage,
     "percentage": _percentage,
     "ya": lambda args: args.get("text", 1),

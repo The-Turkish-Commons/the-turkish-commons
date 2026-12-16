@@ -111,9 +111,14 @@ tables are converted from the wikitext (`the_turkish_commons.core.wikitable`):
   its indent; rows (`|-`, `|`, `!`) with no opening `{|` above them, as when a template such as
   `{{Seçim tablosu}}` opens the table, are wrapped in one; a stray `|}` is dropped; and a section
   heading inside a table does not split it. On the 2026-12-15 review these were the cause of the
-  raw table markup left in about 5,400 articles, most of them local election results.
+  raw table markup left in about 5,400 articles, most of them local election results. Such
+  wrapped rows end at a heading, a template line or a blank line, but not inside a template that
+  spans several lines in a cell (a blank line inside `{{Daraltılabilir liste}}` used to cut the
+  results table of the 2023 provincial election articles after its first row).
 - IPA templates (`IPA`, `IPA link`, `IPAslink`, `IPAblink`) show their symbols.
 - Percentage templates (`yüzde`, `percentage`) show the percentage in Turkish form (`%36,80`).
+- Collapsible lists (`Daraltılabilir liste`, `Collapsible list`) show their items joined with
+  semicolons, without the title.
 - A cell written with its attributes and no `|` before its text (`|colspan=2 align=center
   {{N/A|...}}`) takes the span and keeps only the text.
 - A column whose only text is in cells that span from it into the next columns (a colour column
