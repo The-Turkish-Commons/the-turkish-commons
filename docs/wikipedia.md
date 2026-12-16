@@ -126,7 +126,9 @@ tables are converted from the wikitext (`the_turkish_commons.core.wikitable`):
   spans that is kept; a header row is not counted when the table has three or more rows.
 - A table of one row whose cells are lists of two or more items is a layout table: its cells
   become lists, one after another, each after the text that comes before its list in the cell
-  (a label such as "Şehirler" or "Beldeler").
+  (a label such as "Şehirler" or "Beldeler"). That text is kept only when it reads as a label:
+  one line of at most 80 characters with no table or template markup left in it and no stub
+  notice; otherwise the list stands alone, as before.
 - A row start is `|-` or `|+` not followed by a digit, so a formula such as `|-6|=6` at the start
   of a line is not read as table markup.
 
