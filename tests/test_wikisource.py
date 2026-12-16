@@ -27,6 +27,8 @@ from the_turkish_commons.core.wikisource import (
     exclusion,
     expand_pages,
     header,
+    is_contents_page,
+    is_front_matter,
     page_body,
     public_domain_until,
     referenced_indexes,
@@ -375,3 +377,28 @@ def test_run(tmp_path: Path, raw_dir: Path) -> None:
         ]
     )
     assert all("text" not in record for record in rejections)
+
+
+def test_front_matter_and_contents_pages() -> None:
+    cover = "{{orta|'''KİTAP ADI'''}}\n{{orta|Yazar Adı}}\n\nİSTANBUL<br>BİR KİTABEVİ, 1943"
+    assert is_front_matter(cover) and is_front_matter("") and is_front_matter("[[Dosya:K.pdf]]")
+    assert not is_front_matter("Bir sabah erkenden yola çıktım.")
+    assert not is_front_matter(" ".join(["kelime"] * 41))
+    pages = {
+        "Kitap.pdf/1": cover,
+        "Kitap.pdf/2": "Birinci paragraf burada başlar.",
+        "Kitap.pdf/3": cover,
+    }
+    numbers = {"Kitap.pdf": [1, 2, 3]}
+    source = '<pages index="Kitap.pdf" from=1 to=3 />'
+    expanded = expand_pages(source, pages, numbers.__getitem__, skip_front_matter=True)
+    # Only the cover before the text is left out.
+    assert "Birinci paragraf burada başlar." in expanded and expanded.count("KİTAP ADI") == 1
+    assert expand_pages(source, pages, numbers.__getitem__).count("KİTAP ADI") == 2
+    contents = (
+        "{{tamamlanmamış}}{{Eser başlığı|yazar=X}}\n* [[Eser/Birinci|Birinci]]\n"
+        "* [[Eser/İkinci|İkinci]]\n\n[[Kategori:Kitaplar]]"
+    )
+    assert is_contents_page(contents, "Eser")
+    assert not is_contents_page(contents + "\nGiriş paragrafı.", "Eser")
+    assert not is_contents_page("{{Eser başlığı|yazar=X}}", "Eser")

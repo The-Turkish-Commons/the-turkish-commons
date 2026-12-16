@@ -74,6 +74,15 @@ joined as paragraphs. A tag that cannot be expanded rejects the whole work's pag
 and the page or section in the rejection detail: `missing_page`, `section_not_found`,
 `bad_page_list` or `no_index`. The stats count the expanded tags (`pages_expanded`).
 
+On a work's main page (no `/` in its title), which shows the book from its first page, the cover,
+title and imprint pages before the first page of text are left out (`is_front_matter`): pages of
+at most 40 words with no line of 10 words or more and no shorter sentence (four words or more
+ending with a full stop), such as "KÜRK MANTOLU MADONNA / Sabahattin Ali / GÜVEN BASIMEVİ —
+İSTANBUL, 1943" or an empty or image-only page. A main page that shows only such pages has no
+text left and is rejected as `empty_text`. A work's page that is only a list of links to its
+chapters, beside its header box, is a table of contents and is rejected as `contents_page`
+(`is_contents_page`); the chapters are documents of their own.
+
 ## Text
 
 The text is extracted with Wikipedia's A+ method (`wikipedia.md`), with two Wikisource options

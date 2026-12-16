@@ -166,6 +166,7 @@ def test_build_release(tmp_path: Path, processed: Path) -> None:
         "duplicates": 2,
         "documents": 1,
         "lid_scored": 0,
+        "words": 1,
         "characters": len("Merhaba."),
     }
     wiktionary_counts = next(s for s in record["sources"] if s["source_id"] == "wiktionary_tr")
@@ -198,6 +199,14 @@ def test_dataset_card(tmp_path: Path, processed: Path) -> None:
     assert "Language identification did not run" in dataset_card(no_scores)
     assert "3 copies were removed" in card
     assert "## Known limitations" in card
+    assert "| `cc_by` | 1 | 1 | 8 |" in card  # documents, words, characters
+    older = {
+        **record,
+        "sources": [{k: v for k, v in s.items() if k != "words"} for s in record["sources"]],
+    }
+    assert "| [Turkish Wikipedia](https://tr.wikipedia.org) | `cc_by_sa` | 1 | - |" in (
+        dataset_card(older)
+    )
     assert "/docs/takedown.md" in card
 
 

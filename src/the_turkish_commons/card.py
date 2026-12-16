@@ -60,6 +60,29 @@ SOURCES: Mapping[str, SourceInfo] = {
             "One document per sentence; sentences flagged with a license problem are left out.",
         ),
     ),
+    "wikibooks_tr": SourceInfo(
+        name="Turkish Wikibooks",
+        home="https://tr.wikibooks.org",
+        license="CC BY-SA 4.0",
+        doc="wikibooks.md",
+        notes=(
+            "Books, the cookbook and the children's books; printable copies, redirects and "
+            "a few excluded books are left out, and navigation lines are removed.",
+            "Pages of language courses are tagged `language_lesson`; they mix Turkish with "
+            "the language taught.",
+        ),
+    ),
+    "wikisource_tr": SourceInfo(
+        name="Turkish Wikisource",
+        home="https://tr.wikisource.org",
+        license="Public domain in Turkey: the author died 70 or more years before the "
+        "snapshot year (FSEK article 27)",
+        doc="wikisource.md",
+        notes=(
+            "Only works on a reviewed list are included; each work's copyright status was "
+            "checked by hand. Translations are left out.",
+        ),
+    ),
     "mevzuat": SourceInfo(
         name="Turkish legislation (mevzuat.gov.tr)",
         home="https://www.mevzuat.gov.tr",
@@ -69,8 +92,9 @@ SOURCES: Mapping[str, SourceInfo] = {
             "Laws, regulations, communiqués and presidential circulars as consolidated on "
             "mevzuat.gov.tr; the Constitution and the rules of procedure of parliament and "
             "the high courts are not included.",
-            "Documents whose text is only an image, including the presidential circulars "
-            "(scanned PDFs), are missing.",
+            "Documents whose text is only an image, or whose PDF text layer cannot be read "
+            "(most presidential circulars), are missing, as are pages that hold only a title "
+            "and index lines.",
         ),
     ),
 }
@@ -117,6 +141,7 @@ def dataset_card(record: Mapping[str, Any]) -> str:
     documents = sum(entry["documents"] for entry in subsets.values())
     characters = sum(entry["characters"] for entry in subsets.values())
     duplicates = sum(entry["duplicates"] for entry in subsets.values())
+    words = sum(entry.get("words", 0) for entry in subsets.values())
     scored = sum(entry.get("lid_scored", 0) for entry in sources)
     lines = [
         "---",
@@ -144,28 +169,30 @@ def dataset_card(record: Mapping[str, Any]) -> str:
         f"[{REPOSITORY.removeprefix('https://')}]({REPOSITORY}); this card was written by "
         "`ttc release` from the release record (`release.json`).",
         "",
-        f"This release has {documents:,} documents and {characters:,} characters of text.",
+        f"This release has {documents:,} documents and {characters:,} characters of text"
+        + (f" ({words:,} words, counted between spaces)." if words else "."),
         "",
         "## Subsets",
         "",
         "Each configuration holds the documents of one kind of license; use them separately or "
         "together according to their terms.",
         "",
-        "| Configuration | Documents | Characters | Terms |",
-        "|---|---|---|---|",
+        "| Configuration | Documents | Words | Characters | Terms |",
+        "|---|---|---|---|---|",
     ]
     for subset in sorted(subsets):
         counts = subsets[subset]
         terms = SUBSETS.get(subset, "")
         lines.append(
-            f"| `{subset}` | {counts['documents']:,} | {counts['characters']:,} | {terms} |"
+            f"| `{subset}` | {counts['documents']:,} | {_count(counts, 'words')} | "
+            f"{counts['characters']:,} | {terms} |"
         )
     lines += [
         "",
         "## Sources",
         "",
-        "| Source | Configuration | Documents | Characters | License |",
-        "|---|---|---|---|---|",
+        "| Source | Configuration | Documents | Words | Characters | License |",
+        "|---|---|---|---|---|---|",
     ]
     for entry in sources:
         info = SOURCES.get(entry["source_id"])
@@ -173,7 +200,7 @@ def dataset_card(record: Mapping[str, Any]) -> str:
         license_text = info.license if info else ""
         lines.append(
             f"| {name} | `{entry['subset']}` | {entry['documents']:,} | "
-            f"{entry['characters']:,} | {license_text} |"
+            f"{_count(entry, 'words')} | {entry['characters']:,} | {license_text} |"
         )
     lines += ["", "## Fields", "", "| Field | Content |", "|---|---|"]
     lines += [f"| `{name}` | {content} |" for name, content in FIELDS]
@@ -234,6 +261,11 @@ def dataset_card(record: Mapping[str, Any]) -> str:
         "",
     ]
     return "\n".join(lines)
+
+
+def _count(entry: Mapping[str, Any], name: str) -> str:
+    """A count of the record, or a dash in a record written before it was counted."""
+    return f"{entry[name]:,}" if name in entry else "-"
 
 
 def _size_category(documents: int) -> str:

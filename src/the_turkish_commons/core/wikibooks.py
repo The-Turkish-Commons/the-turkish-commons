@@ -33,6 +33,10 @@ _PAGER = re.compile(r"[ \t]*Önceki(?:[ \t]+\d+){3,}[ \t]+Sonraki\b")
 _NAVIGATION_LINE = re.compile(
     r"[ \t]*(?:\w+(?: \w+){0,2} geri dön|Yazdırılabilir(?: HTML)? [Ss]ürüm(?:ü)?)[ \t]*"
 )
+# A breadcrumb back to the book or a list: "< Yemek listesine dön", "< Yemek Tarifleri |
+# Dolmalar", "< Programlama"; one in front of other text: "< Kitaplık:Dil Konuyla ...".
+_BREADCRUMB_LINE = re.compile(r"[ \t]*<[ \t]+[^<>\n]{1,80}")
+_BREADCRUMB = re.compile(r"^[ \t]*<[ \t]+Kitaplık:\S+[ \t]+")
 
 
 class Exclusion(NamedTuple):
@@ -70,13 +74,20 @@ def exclusion(
 
 
 def strip_navigation(text: str) -> str:
-    """Remove the progress notes, page bars and back links that Wikibooks templates put
-    in a page's text, and drop the lines left empty by them."""
+    """Remove the progress notes, page bars, back links and breadcrumbs ("< Yemek
+    listesine dön") that Wikibooks templates put in a page's text, and drop the lines
+    left empty by them. Code blocks are left as they are."""
     lines = []
+    in_code = False
     for line in text.split("\n"):
-        if _NAVIGATION_LINE.fullmatch(line):
+        if line.startswith("```"):
+            in_code = not in_code
+        if in_code or line.startswith("```"):
+            lines.append(line)
             continue
-        cleaned = _PAGER.sub("", _PROGRESS.sub("", line))
+        if _NAVIGATION_LINE.fullmatch(line) or _BREADCRUMB_LINE.fullmatch(line):
+            continue
+        cleaned = _PAGER.sub("", _PROGRESS.sub("", _BREADCRUMB.sub("", line)))
         if cleaned.strip() or not line.strip():
             lines.append(cleaned.rstrip())
     return re.sub(r"\n{3,}", "\n\n", "\n".join(lines)).strip("\n")

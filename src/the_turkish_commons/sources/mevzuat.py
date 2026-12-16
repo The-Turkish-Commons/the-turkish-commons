@@ -6,8 +6,12 @@ listed document: its list fields and its page HTML or PDF text), after
 
 Each line becomes a document in ``pd_official`` (FSEK Article 31), or a reader
 rejection: ``out_of_scope`` (a type that Article 31 does not name),
-``no_text_layer`` (a scanned PDF without text) or ``empty_text``. Signature
-blocks at the end of texts are removed.
+``no_text_layer`` (a scanned PDF without text), ``garbled_text_layer`` (a PDF
+whose font maps letters to symbols), ``mixed_gazette_page`` (a PDF of a gazette
+page that also holds other documents), ``empty_text`` or ``no_body`` (a page
+with only its title, header, a link to a PDF or a circular's letterhead).
+Signature blocks at the end of texts, the site's index lines and the title
+lines at their start (the release writes the title as a heading) are removed.
 """
 
 from __future__ import annotations
@@ -26,10 +30,15 @@ from the_turkish_commons.core.ids import document_id
 from the_turkish_commons.core.licenses import FSEK_31
 from the_turkish_commons.core.mevzuat import (
     DOC_TYPES,
+    MIXED_GAZETTE,
+    body_length,
     html_to_text,
+    letter_share,
     pdf_body,
     pdf_to_text,
     remove_signature_block,
+    split_title,
+    strip_index_header,
 )
 from the_turkish_commons.dt.steps import READER_STEP, mark_rejected
 from the_turkish_commons.sources.registry import SourceInputs, SourceSpec
@@ -41,6 +50,10 @@ LICENSE_EVIDENCE = BASE + "/mevzuat?MevzuatNo=5846&MevzuatTur=1&MevzuatTertip=3"
 ATTRIBUTION = "T.C. Cumhurbaşkanlığı Mevzuat Bilgi Sistemi (mevzuat.gov.tr)"
 MIN_PDF_TEXT = 200
 """A PDF with less text than this (after the gazette header) is taken to be a scan."""
+MIN_LETTER_SHARE = 0.5
+"""A PDF text layer with fewer letters among its characters is a font without a text map."""
+MIN_BODY = 120
+"""Characters of body (``body_length``) a document needs; the shortest real ones have ~170."""
 
 _PACK_FILE = re.compile(r"^mevzuat-[0-9A-Za-z._-]+\.jsonl\.gz$")
 
@@ -89,7 +102,7 @@ class MevzuatReader(JsonlReader):
             "source_id": SOURCE_ID,
             "source_doc_id": key,
             "url": document_url(record),
-            "title": str(record.get("title") or "").strip() or None,
+            "title": " ".join(str(record.get("title") or "").split()) or None,  # one line
             "snapshot": self.snapshot,
             "fetch_date": record.get("fetch_date"),
             "rights_basis": "official_text",
@@ -113,19 +126,30 @@ class MevzuatReader(JsonlReader):
             text = html_to_text(str(record["html"]))
         else:
             text = pdf_body(pdf_to_text(str(record.get("pdf_text") or "")))
+            reason = None
             if len(text) < MIN_PDF_TEXT:
-                self.stat_update("no_text_layer")
-                mark_rejected(document, READER_STEP, "no_text_layer", None)
+                reason = "no_text_layer"
+            elif letter_share(text) < MIN_LETTER_SHARE:
+                reason = "garbled_text_layer"
+            elif MIXED_GAZETTE in text:
+                reason = "mixed_gazette_page"
+            if reason is not None:
+                self.stat_update(reason)
+                mark_rejected(document, READER_STEP, reason, None)
                 return document
         signature = remove_signature_block(text)
         if signature.removed:
             self.stat_update("signature_blocks")
             self.stat_update("signature_lines", value=len(signature.removed))
             metadata["signature_lines_removed"] = len(signature.removed)
-        document.text = signature.text
+        title, document.text = split_title(metadata["title"], strip_index_header(signature.text))
+        metadata["title"] = title
         self.stat_update(f"doc_type_{doc_type}")
         if not document.text.strip():
             mark_rejected(document, READER_STEP, "empty_text", None)
+        elif (length := body_length(title, document.text)) < MIN_BODY:
+            self.stat_update("no_body")
+            mark_rejected(document, READER_STEP, "no_body", f"{length} characters of body")
         return document
 
 

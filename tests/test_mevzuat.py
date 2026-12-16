@@ -21,14 +21,20 @@ from pypdf import PdfWriter
 from synthetic import read_jsonl_gz
 from the_turkish_commons.config import parse_config
 from the_turkish_commons.core.mevzuat import (
+    body_length,
     html_to_text,
+    letter_share,
     pdf_body,
     pdf_to_text,
     remove_signature_block,
+    split_title,
+    strip_index_header,
 )
 from the_turkish_commons.download import Downloader
+from the_turkish_commons.dt.steps import REJECTION_KEY
 from the_turkish_commons.runner import run_source
 from the_turkish_commons.sources import mevzuat_fetch
+from the_turkish_commons.sources.mevzuat import MevzuatReader
 from the_turkish_commons.sources.mevzuat_fetch import (
     document_key,
     fetch_list,
@@ -42,26 +48,77 @@ from the_turkish_commons.sources.mevzuat_fetch import (
 LAW_HTML = """<html><head><style>p {margin: 0}</style><script>var x = 1;</script></head><body>
 <table class=MsoNormalTable><tr><td><p>Kanun Numarası</p></td><td><p>: 9999</p></td></tr></table>
 <p class=MsoNormal>ÖRNEK KANUNU</p>
-<p class=MsoNormal>MADDE 1 \u2013 (1) Bu Kanunun amacı,
-örnek bir metin&nbsp;  vermektir.<br>İkinci cümle.</p>
+<p class=MsoNormal>MADDE 1 \u2013 (1) Bu Kanunun<sup>1</sup> amacı,
+örnek bir metin&nbsp;  vermektir.<br>İkinci cümle
+5 m<sup>2</sup> alanı ve 10<sup>6</sup> adedi anlatır.</p>
+<p class=MsoNormal>MADDE 2 \u2013 (1) Bu Kanun yayımı tarihinde yürürlüğe girer.</p>
 <p class=MsoNormal>&nbsp;</p>
 <table><tr><td>Sayı</td><td>Madde</td><td>Tarih</td></tr><tr><td>7000</td><td>2</td><td>1/1/2020</td></tr></table>
 <p>[1] 1/1/2020 tarihli ve 7000 sayılı Kanunla değiştirilmiştir.</p>
 </body></html>"""
 REGULATION_HTML = (
-    "<p>ÖRNEK YÖNETMELİĞİ</p>"
-    "<p>MADDE 1 \u2013 (1) Bu Yönetmelik yayımı tarihinde yürürlüğe girer.</p>"
+    "<p>ÖRNEK</p><p>YÖNETMELİĞİ[1]</p>"
+    "<p>MADDE 1 \u2013 (1) Bu Yönetmeliğin amacı örnek kurumun çalışma usullerini "
+    "belirlemektir.</p>"
+    "<p>MADDE 2 \u2013 (1) Bu Yönetmelik yayımı tarihinde yürürlüğe girer.</p>"
     "<p>Örnek Bakanı</p><p>Ayşe ÖRNEKOĞLU</p>"
 )
 
 
 def test_html_to_text() -> None:
     assert html_to_text(LAW_HTML) == (
-        "Kanun Numarası : 9999\n\nÖRNEK KANUNU\n\n"
-        "MADDE 1 \u2013 (1) Bu Kanunun amacı, örnek bir metin vermektir. İkinci cümle.\n\n"
-        "Sayı | Madde | Tarih\n\n7000 | 2 | 1/1/2020\n\n"
+        "Kanun Numarası: 9999\n\nÖRNEK KANUNU\n\n"
+        "MADDE 1 \u2013 (1) Bu Kanunun[1] amacı, örnek bir metin vermektir. "
+        "İkinci cümle 5 m\u00b2 alanı ve 10^6 adedi anlatır.\n\n"
+        "MADDE 2 \u2013 (1) Bu Kanun yayımı tarihinde yürürlüğe girer.\n\n"
+        "| Sayı | Madde | Tarih |\n|---|---|---|\n| 7000 | 2 | 1/1/2020 |\n\n"
         "[1] 1/1/2020 tarihli ve 7000 sayılı Kanunla değiştirilmiştir."
     )
+
+
+def test_header_rows_and_tables() -> None:
+    html = (
+        "<table><tr><td>Bakanlık Adı</td><td>:</td><td>Örnek Bakanlığı</td></tr>"
+        "<tr><td>Tebliğ No</td><td>: 2004/1</td></tr></table>"
+        "<table><tr><td>A</td><td></td><td>B|C</td><td>D</td></tr>"
+        "<tr><td>1</td><td></td><td>2</td></tr><tr><td>Not</td></tr></table>"
+        "<p>20 <sup>o</sup>C ve (<sup>*</sup>) işareti, Madde<sup>(3)</sup></p>"
+    )
+    assert html_to_text(html).split("\n\n") == [
+        "Bakanlık Adı: Örnek Bakanlığı",
+        "Tebliğ No: 2004/1",
+        "| A | B\\|C | D |\n|---|---|---|\n| 1 | 2 |  |",
+        "Not",
+        "20 \u00b0C ve ([*]) işareti, Madde[3]",
+    ]
+
+
+def test_titles_and_bodies() -> None:
+    title = "ÖRNEK KURUM YÖNETMELİĞİ"
+    text = "ÖRNEK KURUM\n\nYÖNETMELİĞİ[1]\n\nMADDE 1 \u2013 Amaç."
+    assert split_title(title, text) == (title, "MADDE 1 \u2013 Amaç.")
+    longer = "ÖRNEK KURUM UYGULAMA VE ARAŞTIRMA MERKEZİ\n\nYÖNETMELİĞİ[1]\n\nMADDE 1 \u2013 Amaç."
+    assert split_title("Örnek Kurum Uygulama ve Araştırma Merkezi", longer) == (
+        "ÖRNEK KURUM UYGULAMA VE ARAŞTIRMA MERKEZİ YÖNETMELİĞİ",
+        "MADDE 1 \u2013 Amaç.",
+    )
+    assert split_title("Başka Bir Başlık", text) == ("Başka Bir Başlık", text)
+    indexed = "Bakanlık Adı: X\n\nTebliğin Adı: Y\n\nR. Gazete Sayısı: 1\n\nMetin."
+    assert strip_index_header(indexed) == "Metin."
+    assert strip_index_header("Kurum: X\n\nMetin.") == "Kurum: X\n\nMetin."
+    stub = (
+        "Kanun Numarası: 1\n\nKabul Tarihi: 1/1/2000\n\n"
+        "Metni görmek için tıklayınız\n\n[1] Bir dipnot.\n\n—— • ——"
+    )
+    assert body_length(None, stub) == 0
+    circular = (
+        "GENELGE Cumhurbaşkanlığından: Konu: Örnek Gün GENELGE 2025/9 9 Mayıs 2025 CUMA "
+        "Resmî Gazete Sayı : 33000\n\n8 Mayıs 2025 Recep Tayyip ERDOĞAN CUMHURBAŞKANI"
+    )
+    assert body_length(None, circular) == 0
+    assert body_length(None, "MADDE 1 \u2013 Amaç.") == len("MADDE 1 \u2013 Amaç.")
+    assert letter_share("abc %&") == 0.6
+    assert letter_share("") == 0.0
 
 
 def test_layout_tables() -> None:
@@ -78,8 +135,7 @@ def test_layout_tables() -> None:
         "ÖRNEK YÖNETMELİĞİ",
         "BİRİNCİ BÖLÜM",
         "MADDE 1 \u2013 (1) Amaç.",
-        "Sayı | Madde | Tarih",
-        "7000 | 2 | 1/1/2020",
+        "| Sayı | Madde | Tarih |\n|---|---|---|\n| 7000 | 2 | 1/1/2020 |",
         "MADDE 2 \u2013 Yürürlük.",
         "Son paragraf.",
         "Tablosuz hücre",
@@ -329,6 +385,8 @@ def test_list_fetch_pack_and_run(
     gazette = {row["metadata"]["source_doc_id"]: row["metadata"] for row in shards}["1.5.9999"]
     assert (gazette["rg_date"], gazette["rg_number"]) == ("01.01.2020", "30000")
     assert regulation["doc_type"] == "yönetmelik"
+    assert regulation["title"] == "ÖRNEK YÖNETMELİĞİ"
+    assert regulation["text"].startswith("MADDE 1")  # the title lines are removed
     assert regulation["text"].endswith("yürürlüğe girer.")  # signature block removed
     assert "ÖRNEKOĞLU" not in regulation["text"]
     rejections = read_jsonl_gz(sorted((result.interim_dir / "rejections").rglob("*.jsonl.gz")))
@@ -361,3 +419,38 @@ def test_expired_token_is_renewed(tmp_path: Path, site: Site) -> None:
     finally:
         expiring.stop()
     assert (record["documents"], Expiring.failures) == (5, 0)
+
+
+@pytest.mark.parametrize(
+    ("record", "reason"),
+    [
+        ({"pdf_text": "'( '&#!)%\"))  $)$%&(( " * 12}, "garbled_text_layer"),
+        (
+            {"pdf_text": "Genelgenin metni sürüyor. " * 10 + "\n\n—— • ——\n\nBaşka belge."},
+            "mixed_gazette_page",
+        ),
+        ({"html": "<p>ÖRNEK TEBLİĞ</p><p>Metni görmek için tıklayınız</p>"}, "no_body"),
+        ({"html": "<p>ÖRNEK TEBLİĞ</p><p>" + "Bu Tebliğ bir örnektir. " * 6 + "</p>"}, None),
+    ],
+)
+def test_reader_rejections(tmp_path: Path, record: dict[str, Any], reason: str | None) -> None:
+    paths = tmp_path / "paths.txt"
+    paths.write_text("x\n")
+    reader = MevzuatReader(tmp_path, paths, "2026-12-15")
+    base = {"key": "9.5.1", "mevzuat_tur": "9", "mevzuat_no": "1", "mevzuat_tertip": "5"}
+    document = reader._document({**base, "title": "ÖRNEK TEBLİĞ", **record})
+    rejection = document.metadata.get(REJECTION_KEY) or {}
+    assert rejection.get("reason") == reason
+    if reason is None:
+        assert document.text.startswith("Bu Tebliğ")
+
+
+def test_reader_title_on_one_line(tmp_path: Path) -> None:
+    paths = tmp_path / "paths.txt"
+    paths.write_text("x\n")
+    reader = MevzuatReader(tmp_path, paths, "2026-12-15")
+    base = {"key": "9.5.1", "mevzuat_tur": "9", "mevzuat_no": "1", "mevzuat_tertip": "5"}
+    body = "<p>ÖRNEK</p><p>TEBLİĞ</p><p>" + "Bu Tebliğ bir örnektir. " * 6 + "</p>"
+    document = reader._document({**base, "title": "ÖRNEK\r\nTEBLİĞ", "html": body})
+    assert document.metadata["title"] == "ÖRNEK TEBLİĞ"
+    assert document.text.startswith("Bu Tebliğ")
