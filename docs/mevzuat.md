@@ -45,15 +45,41 @@ They become `out_of_scope` rejections.
 ## Text
 
 - HTML pages are exported from Word: one `<p>` per paragraph with its lines wrapped anywhere. Each
-  paragraph becomes one line of text, and blank lines separate paragraphs. A table row becomes one
-  line, with its cells joined by spaces (one or two cells) or ` | `. Some pages wrap their whole
-  text in a layout table: a row with a cell of several paragraphs keeps those paragraphs as they
-  are, and tables nested in it are converted in place. Scripts and styles are removed. The header (number, dates, Official Gazette) and the amendment footnotes at the end
-  are kept.
+  paragraph becomes one line of text, and blank lines separate paragraphs. Table rows whose cells
+  hold one paragraph each are data: two or more consecutive rows of two or more filled cells, one
+  of them with three or more, become a markdown table (`| a | b |`, a `|---|` line under the
+  first row, empty columns dropped, `|` in cells escaped); other rows become one line, their cells
+  joined by spaces (one or two cells) or ` | `. A header row with a `:` cell ("Kanun Numarası |
+  : | 3294") reads "Kanun Numarası: 3294". Some pages wrap their whole text in a layout table: a
+  row with a cell of several paragraphs keeps those paragraphs as they are, and tables nested in
+  it are converted in place. Scripts and styles are removed. `<sup>` footnote marks become `[n]`
+  (`[*]` for an asterisk), m2 and cm3 become m² and cm³, a power after a number is written `10^6`,
+  and a superscript "o" after a number is a degree sign. The header (number, dates, Official
+  Gazette) and the amendment footnotes at the end are kept.
+- The title lines at the start of a text are removed, because the release writes the title once as
+  a `# title` heading. Pages write the title over several lines, with footnote marks, other case
+  or a typo, so opening paragraphs (up to 12) are removed when their letters together match the
+  title's closely. When the page's title is the listed one with a few more words ("... MERKEZİ"
+  listed, "... MERKEZİ YÖNETMELİĞİ" on the page), the page's becomes the document's title. Older
+  communiqués open with index lines that the site added ("Bakanlık Adı:", "Tebliğin Adı:",
+  "R. Gazete Sayısı:" and the like); two or more of them at the start are removed, so that a
+  communiqué listed twice, with and without them, has the same text and the release keeps one.
 - PDF-only documents are reduced to their text layer. A PDF whose text, without the Official
   Gazette page header, is shorter than 200 characters is a scan and is rejected as
-  `no_text_layer`. On 2026-12-15 this was the case for the presidential circulars that were
-  checked. OCR is not part of v0.1.
+  `no_text_layer`. A PDF whose text has fewer than half letters among its visible characters
+  (a font without a text map yields symbols) is rejected as `garbled_text_layer`, and one that
+  holds the gazette's "—— • ——" separator, which means the page also carries other documents'
+  text, as `mixed_gazette_page`. OCR is not part of v0.1.
+- A text with less than 120 characters of body (`body_length`) is rejected as `no_body`. The body
+  leaves out the title, header lines ("Label: value"), footnotes ("[1] ..."), rules, notes that
+  the document was annulled by the Council of State, paragraphs that only link to the text
+  ("Metni görmek için tıklayınız"), and a circular's letterhead, subject line, date and signature
+  and the gazette's page headers. The shortest real bodies, such as a one-sentence communiqué of
+  the central bank's discount rates, have about 170 characters.
+  On the 2026-12-15 pack, 148 documents were rejected this way. Of the 73 circulars that had a
+  text layer, 55 held only their letterhead and signature or page headers, 15 had a garbled
+  text layer and 2 had other documents' text; one has its text and is kept. The other 76 were
+  pages with only an index header, a link to a PDF or an annulment note.
 - Signature blocks (§9-15 of the license policy): paragraphs at the end of a text that are only a
   name such as "Recep Tayyip ERDOĞAN" or a title such as "CUMHURBAŞKANI" or "Adalet Bakanı" are
   removed. Names in the body are left to the PII step. The reader counts the removed blocks

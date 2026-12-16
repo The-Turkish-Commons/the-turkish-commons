@@ -128,6 +128,54 @@ removing `#include` lines shown as a numbered list (MediaWiki shows them the sam
 prose filter for Wikibooks (short pages are legitimate), and `</td>` in Wikibooks HTML lessons,
 which are about tags.
 
+## Fifth review (2026-12-16)
+
+The reviewer read the v5 review files (both seeds, 9 tracked files) and the first Mevzuat sample,
+and listed eight priorities. Each was checked against the data. Counts are documents in the whole
+release with the pattern, before (the fourth-review build) and after (rebuilt v0.1-dev3), outside
+code blocks and `$...$` TeX.
+
+| Pattern | Wikipedia | Wikibooks |
+|---|---|---|
+| Unbalanced `''` quote markup | 1,872 → 30 | 8 → 2 |
+| Cell attributes as text (`colspan=2 align=center`) | 1,552 → 123 | 11 → 5 |
+| HTML list items (`<li>`, `<ol start=...>`) | 100 → 1 | 2 → 0 |
+| Raw table markup in a paragraph | 51 → 51 | 4 → 4 |
+| Breadcrumb lines (`< ... listesine dön`) | 3 → 3 | 95 → 0 |
+| Lines that are only `()` | | 57 → 0 |
+
+- **Regressions:** the "< Yemek listesine dön" lines and the "()" line are gone. Language tags
+  are removed only after a Latin-script word, so the `[d]` and `[ja]` sounds in the Indonesian and
+  Abkhaz alphabet tables stay, and the Korean letter names (Giyôg, Niın, ...) are back.
+- **Election pages:** colour columns are dropped and their header moved to the next column,
+  `yüzde`/`percentage` show the share, attributes written before a cell's text are read as
+  attributes, and collapsible lists show their items. Rows opened by a template now survive a
+  blank line inside a cell's template: the 81 "...'da 2023 Türkiye cumhurbaşkanlığı ve genel
+  seçimleri" articles all have their results tables (46 before; the others stopped after the first
+  row, in every earlier build).
+- **Formulas:** the flattened copy left between and after formula lines is cut (Matematiksel
+  seriler listesi, Poligama fonksiyonu once).
+- **Leftovers:** unbalanced quotes are read as MediaWiki reads them in body text too, HTML list
+  items become list lines (in a table cell they are joined with `; `), maintenance banners and
+  cell-attribute lines are removed, `|-6|` is no longer read as a table row, and layout tables
+  that hold lists become lists.
+- **Mevzuat:** see `mevzuat.md`. Tables are markdown tables, footnote marks are `[n]`, the title is
+  written once as a heading, index lines of older communiqués are removed, and PDFs with a garbled
+  text layer (15), with other documents' text (2) or with no body (no_body, 89) are rejected. The
+  release has 14,458 Mevzuat documents (14,602 before); titles are on one line.
+- **Wikisource (plan item 5):** cover, title and imprint pages before the text are left out, and
+  pages that only list their chapters are rejected as `contents_page` (19 → 17 documents).
+- **Dataset card (plan item 8):** rows for Wikibooks and Wikisource, and word counts per subset
+  and source. Token counts wait for the tokenizer.
+
+Not done: the Hittite and Ottoman paradigm tables, Thaana script in the Maldivian book, empty
+cells in Esperanto lessons, the "Dinle" column in English/Alphabet, the Behemoth list cell, the
+Origami pager, the Korean Hangul list and Kanlıkça. Declined: keeping match boxes without scores
+as "Home – Away" lines (2008 Avrupa Futbol Şampiyonası elemeleri A Grubu), which say nothing the
+standings table does not. The 51 raw tables are opened in the middle of
+a paragraph (`... metin {| class=...`), which MediaWiki also shows as text. The 30 unbalanced
+quotes are in the source.
+
 ## Plan, in order
 
 1. Convert or drop raw `{|` tables, and remove `colspan`/`rowspan`/`style` attributes left in
@@ -146,5 +194,6 @@ which are about tags.
    this source (54 entries are still flagged, mostly Turkish).
 10. Rebuild the release after these fixes and the Mevzuat run, and redo the review samples.
 
-Status after the fourth review: items 1, 2, 3, 4, 6 and 9 are done; 7 is done in the review files
-sent to the reviewer but not in `ttc review-sample`; 5 and 8 are open; 10 waits for the Mevzuat run.
+Status after the fifth review: items 1 to 6, 9 and 10 are done; 7 is done in the review files
+sent to the reviewer but not in `ttc review-sample`; 8 is done except token counts, which wait for
+the tokenizer. The release has 1,900,372 documents and about 212 million words.

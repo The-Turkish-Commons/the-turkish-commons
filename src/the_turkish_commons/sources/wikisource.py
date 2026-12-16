@@ -40,6 +40,7 @@ from the_turkish_commons.core.wikisource import (
     exclusion,
     expand_pages,
     header,
+    is_contents_page,
     referenced_indexes,
     selected_work,
     work_root,
@@ -242,8 +243,17 @@ class CirrusWikisourceReader(CirrusDumpReader):
             mark_rejected(document, READER_STEP, excluded.reason, excluded.detail)
             return document
         source_text = str(record.get("source_text") or "")
+        if is_contents_page(source_text, title):
+            self.stat_update("contents_page")
+            mark_rejected(document, READER_STEP, "contents_page", None)
+            return document
         try:
-            expanded = expand_pages(source_text, pages, lambda index: numbers.get(index, []))
+            expanded = expand_pages(
+                source_text,
+                pages,
+                lambda index: numbers.get(index, []),
+                skip_front_matter="/" not in title,
+            )
         except TransclusionError as error:
             self.stat_update(error.reason)
             mark_rejected(document, READER_STEP, error.reason, error.detail)

@@ -107,6 +107,7 @@ def build_release(processed_dir: Path, output_dir: Path, *, name: str) -> Releas
                         counts[(subset, source, "documents")] += 1
                         counts[(subset, source, "lid_scored")] += row["lid_score"] is not None
                         characters[(subset, source)] += len(text)
+                        counts[(subset, source, "words")] += len(text.split())
                     if kept:
                         writer.write_table(pa.Table.from_pylist(kept, schema=schema))
                     kept_rows += len(kept)
@@ -170,6 +171,7 @@ def _source_counts(
             "documents": counts[(subset, source, "documents")],
             "lid_scored": counts[(subset, source, "lid_scored")],
             "characters": characters[(subset, source)],
+            "words": counts[(subset, source, "words")],
         }
         for subset, source in pairs
     ]
@@ -182,7 +184,14 @@ def _subset_counts(
     for (subset, _source, name), value in sorted(counts.items()):
         entry = subsets.setdefault(
             subset,
-            {"documents_in": 0, "duplicates": 0, "documents": 0, "lid_scored": 0, "characters": 0},
+            {
+                "documents_in": 0,
+                "duplicates": 0,
+                "documents": 0,
+                "lid_scored": 0,
+                "words": 0,
+                "characters": 0,
+            },
         )
         entry[name] += value
     for (subset, _source), value in characters.items():

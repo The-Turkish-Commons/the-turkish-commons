@@ -3,9 +3,13 @@
 The site shows each document's consolidated text as HTML exported from Word:
 one ``<p>`` per paragraph, its lines wrapped anywhere, the header (number and
 dates) and some content in tables, and amendment footnotes at the end.
-``html_to_text`` turns it into paragraphs separated by blank lines; table rows
-become one line each. Documents the site has as PDF only (presidential
-circulars) come as the PDF's text layer and are only tidied (``pdf_to_text``).
+``html_to_text`` turns it into paragraphs separated by blank lines: header rows
+become "Label: value" lines, data tables markdown tables, and footnote marks
+``[n]``. ``split_title`` removes the title lines at the start, which the release
+writes once as a heading, and ``body_length`` measures what is left of a text
+without its header and boilerplate (pages that only link to a PDF, say). Documents
+the site has as PDF only (presidential circulars) come as the PDF's text layer and
+are only tidied (``pdf_to_text``).
 
 ``remove_signature_block`` removes the signature block at the end of a text
 (the names and titles of the signatories), as the license policy requires.
@@ -15,6 +19,7 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass, field
+from difflib import SequenceMatcher
 from html.parser import HTMLParser
 
 DOC_TYPES = {
@@ -44,7 +49,7 @@ _SPACES = re.compile(r"[ \t\r\n\f\v\xa0\u2000-\u200a\u202f\u205f\u3000]+")
 
 
 def _clean(text: str) -> str:
-    return _SPACES.sub(" ", text).strip()
+    return _SPACES.sub(" ", text.replace("\xad", "")).strip()
 
 
 @dataclass
@@ -67,6 +72,29 @@ class _Table:
     cell: _Context | None = None
     implicit: bool = False
     """Opened by a row or cell outside any table; closed with that row or cell."""
+    rows: list[list[str]] = field(default_factory=list)
+    """Rows of one-paragraph cells not yet written (empty cells kept, as "")."""
+
+
+_UNITS = frozenset({"m", "cm", "mm", "km", "dm", "m.", "cm.", "mm.", "km."})
+_SUPERSCRIPTS = {"2": "\u00b2", "3": "\u00b3"}
+_MARK = re.compile(r"^[(\[]?(\d{1,3}|\*)[)\]]?$")
+
+
+def _superscript(content: str, before: str) -> str:
+    """Text for a ``<sup>``: a footnote mark becomes ``[n]``, m2 becomes m², 10^6 stays one."""
+    mark = _MARK.match(content.strip())
+    if mark is None:
+        if content.strip() in ("o", "0") and before.rstrip()[-1:].isdigit():
+            return "\u00b0"  # 20 <sup>o</sup>C
+        return content
+    value = mark.group(1)
+    word = before.split()[-1] if before.split() else ""
+    if value in _SUPERSCRIPTS and word.lower() in _UNITS and before[-1:] != " ":
+        return _SUPERSCRIPTS[value]
+    if value != "*" and before[-1:].isdigit() and not content.strip().startswith(("(", "[")):
+        return "^" + value
+    return f"[{value}]"
 
 
 class _Collector(HTMLParser):
@@ -77,6 +105,7 @@ class _Collector(HTMLParser):
         self.document = _Context()
         self._tables: list[_Table] = []
         self._skip = 0
+        self._sups: list[tuple[_Context, int]] = []
 
     @property
     def blocks(self) -> list[str]:
@@ -106,6 +135,9 @@ class _Collector(HTMLParser):
             table.cell = _Context()
         elif tag == "br":
             self._context().text.append(" ")
+        elif tag == "sup":
+            context = self._context()
+            self._sups.append((context, len(context.text)))
         elif tag in _BLOCK_TAGS:
             self._context().flush()
 
@@ -113,14 +145,19 @@ class _Collector(HTMLParser):
         if tag in _SKIP_TAGS:
             self._skip = max(0, self._skip - 1)
         elif tag == "table" and self._tables:
-            table = self._tables.pop()
-            self._end_row(table)
+            self._close_table()
         elif tag == "tr" and self._tables:
             self._end_row(self._tables[-1])
             self._close_implicit()
         elif tag in ("td", "th") and self._tables:
             self._end_cell(self._tables[-1])
             self._close_implicit()
+        elif tag == "sup" and self._sups:
+            context, start = self._sups.pop()
+            if context is self._context() and start <= len(context.text):
+                content = "".join(context.text[start:])
+                before = "".join(context.text[:start])
+                context.text[start:] = [_superscript(content, before)]
         elif tag in _BLOCK_TAGS:
             self._context().flush()
 
@@ -136,7 +173,7 @@ class _Collector(HTMLParser):
 
     def _close_implicit(self) -> None:
         if self._tables and self._tables[-1].implicit:
-            self._end_row(self._tables.pop())
+            self._close_table()
 
     def _end_cell(self, table: _Table) -> None:
         if table.cell is not None and table.row is not None:
@@ -149,31 +186,89 @@ class _Collector(HTMLParser):
         row, table.row = table.row, None
         if not row:
             return
-        target = self._context()  # the enclosing cell or the document
-        target.flush()
-        cells = [cell.paragraphs for cell in row if cell.paragraphs]
-        if all(len(paragraphs) == 1 for paragraphs in cells):
-            line = (" " if len(cells) <= 2 else " | ").join(p[0] for p in cells)
-            if line:
-                target.paragraphs.append(line)
+        cells = [cell.paragraphs for cell in row]
+        filled = [paragraphs for paragraphs in cells if paragraphs]
+        if all(len(paragraphs) == 1 and "\n" not in paragraphs[0] for paragraphs in filled):
+            if filled:
+                table.rows.append([paragraphs[0] if paragraphs else "" for paragraphs in cells])
         else:  # a layout table: its cells hold the document's paragraphs
-            for paragraphs in cells:
+            target = self._write_rows(table)
+            for paragraphs in filled:
                 target.paragraphs.extend(paragraphs)
+
+    def _write_rows(self, table: _Table) -> _Context:
+        """Write the table's pending rows to the enclosing cell or the document."""
+        target = self._context()
+        target.flush()
+        rows = [_header_row(row) for row in table.rows]
+        table.rows = []
+        start = 0
+        while start < len(rows):  # runs of rows with two or more cells, and the others
+            several = _width(rows[start]) >= 2
+            end = start
+            while end < len(rows) and (_width(rows[end]) >= 2) == several:
+                end += 1
+            run = rows[start:end]
+            if several and len(run) >= 2 and max(map(_width, run)) >= 3:
+                target.paragraphs.append(_markdown_table(run))
+            else:
+                for row in run:
+                    filled = [cell for cell in row if cell]
+                    target.paragraphs.append((" " if len(filled) <= 2 else " | ").join(filled))
+            start = end
+        return target
+
+    def _close_table(self) -> None:
+        table = self._tables.pop()
+        self._end_row(table)
+        self._write_rows(table)
 
     def close(self) -> None:
         super().close()
         while self._tables:
-            self._end_row(self._tables.pop())
+            self._close_table()
         self.document.flush()
+
+
+def _width(row: list[str]) -> int:
+    return sum(1 for cell in row if cell)
+
+
+def _header_row(row: list[str]) -> list[str]:
+    """A header row such as "Kanun Numarası | : | 3294" as one cell, "Kanun Numarası: 3294"."""
+    filled = [cell for cell in row if cell]
+    if ":" in filled[1:]:
+        colon = filled.index(":", 1)
+        return [" ".join(filled[:colon]) + ": " + " ".join(filled[colon + 1 :])]
+    if len(filled) == 2 and filled[1].startswith(":"):
+        return [filled[0].rstrip() + ": " + filled[1][1:].strip()]
+    return row
+
+
+def _markdown_table(rows: list[list[str]]) -> str:
+    columns = [
+        index
+        for index in range(max(len(row) for row in rows))
+        if any(index < len(row) and row[index] for row in rows)
+    ]
+    lines = []
+    for number, row in enumerate(rows):
+        cells = [row[index].replace("|", "\\|") if index < len(row) else "" for index in columns]
+        lines.append("| " + " | ".join(cells) + " |")
+        if number == 0:
+            lines.append("|" + "---|" * len(columns))
+    return "\n".join(lines)
 
 
 def html_to_text(html: str) -> str:
     """Paragraphs of a document page's HTML, separated by blank lines.
 
-    A table row whose cells hold one paragraph each becomes one line, its cells
-    joined by a space (one or two cells) or `` | ``. A row with a cell of several
-    paragraphs is a layout table, which some pages wrap around their whole text:
-    its paragraphs are kept as they are.
+    Rows whose cells hold one paragraph each are data: two or more consecutive
+    rows of two or more filled cells, one with three or more, make a markdown table,
+    other rows a line each, their cells joined by a space (one or two cells) or
+    `` | ``, and a header row with a ":" cell reads "Label: value". A row with a
+    cell of several paragraphs is a layout table, which some pages wrap around their
+    whole text: its paragraphs are kept as they are.
     """
     collector = _Collector()
     collector.feed(html)
@@ -246,3 +341,156 @@ def pdf_body(text: str) -> str:
     return "\n\n".join(
         paragraph for paragraph in text.split("\n\n") if not _RG_HEADER.match(paragraph)
     )
+
+
+_MARKS = re.compile(r"\[\d{1,3}\]|\(\d{1,3}\)|\[\*\]")
+
+
+def _letters(text: str) -> str:
+    """Letters and digits of a text, Turkish-lowercased, without footnote marks."""
+    lowered = _MARKS.sub("", text).replace("I", "ı").replace("İ", "i").lower()
+    return "".join(char for char in lowered if char.isalnum())
+
+
+def _similar(first: str, second: str) -> bool:
+    if first == second:
+        return True
+    if not first or abs(len(first) - len(second)) > max(3, len(second) // 10):
+        return False
+    return SequenceMatcher(None, first, second, autojunk=False).ratio() >= 0.93
+
+
+_INDEX_LINE = re.compile(
+    r"^(?:Bakanlık Adı|Kurum|Birim|Tebliğin Adı|Tebliğ No|R\. ?Gazete (?:Tarihi|Sayısı)|"
+    r"Resm[îi] Gazete (?:Tarihi|Sayısı))(?::| |$)"
+)
+
+
+def strip_index_header(text: str) -> str:
+    """The text without the site's index lines at its start ("Bakanlık Adı: ...").
+
+    Older communiqués open with lines the site added (ministry, name, number,
+    gazette date and issue) before the official text, which repeats them. A page
+    with and without them is the same document (two keys hold some of them).
+    """
+    paragraphs = text.split("\n\n")
+    count = 0
+    while count < min(len(paragraphs), 10) and _INDEX_LINE.match(paragraphs[count]):
+        count += 1
+    if count < 2:
+        return text
+    return "\n\n".join(paragraphs[count:])
+
+
+_LINK_ONLY = re.compile(r"tıklayınız|tıklayın", re.IGNORECASE)
+_TYPE_LINE = re.compile(
+    r"^(?:[A-ZÇĞİÖŞÜ]+ ){0,2}(?:YÖNETMELİĞİ|YÖNETMELİK|KANUNU|KANUN|TEBLİĞİ|TEBLİĞ|TÜZÜĞÜ|TÜZÜK)"
+    r"(?: ?(?:\[\d{1,3}\]|\(\d{1,3}\)|\*))*$"
+)
+"""A line that ends a title: "YÖNETMELİĞİ", "VE SINAV YÖNETMELİĞİ[1]"."""
+
+
+def split_title(title: str | None, text: str, most: int = 12) -> tuple[str | None, str]:
+    """The document's title and its text without the opening paragraphs that are the title.
+
+    Pages write the title over several lines, with footnote marks, other case or
+    a typo ("HAKKlNDA"); the paragraphs are removed when their letters together
+    match the title's closely. Where the page's title is the listed one with a
+    few more words ("... MERKEZİ" on the list, "... MERKEZİ YÖNETMELİĞİ" on the
+    page), the page's is returned. The release writes the title once, as ``# title``.
+    """
+    target = _letters(title or "")
+    if not target:
+        return title, text
+    slack = max(3, len(target) // 10)
+    paragraphs = text.split("\n\n")
+    letters = ""
+    for count, paragraph in enumerate(paragraphs[:most], start=1):
+        letters += _letters(paragraph)
+        if _similar(letters, target):
+            while count < len(paragraphs):  # the closest match, if a further line still fits
+                longer = letters + _letters(paragraphs[count])
+                if not (
+                    _similar(longer, target)
+                    and abs(len(longer) - len(target)) < abs(len(letters) - len(target))
+                ):
+                    break
+                letters, count = longer, count + 1
+            if count < len(paragraphs) and _TYPE_LINE.match(paragraphs[count]):
+                opening = " ".join(paragraphs[: count + 1])  # "... MERKEZİ" / "YÖNETMELİĞİ"
+                return _clean(_MARKS.sub("", opening)), "\n\n".join(paragraphs[count + 1 :])
+            return title, "\n\n".join(paragraphs[count:])
+        if len(letters) > len(target) + slack:
+            head = paragraphs[:count]
+            if (
+                len(letters) - len(target) <= 60
+                and _similar(letters[: len(target)], target)
+                and all(part == part.upper() for part in head)
+                and not _LINK_ONLY.search(head[-1])
+            ):
+                return _clean(_MARKS.sub("", " ".join(head))), "\n\n".join(paragraphs[count:])
+            break
+    return title, text
+
+
+def strip_title(title: str | None, text: str) -> str:
+    """The text without the opening paragraphs that are the title (``split_title``)."""
+    return split_title(title, text)[1]
+
+
+_MONTHS = "Ocak|Şubat|Mart|Nisan|Mayıs|Haziran|Temmuz|Ağustos|Eylül|Ekim|Kasım|Aralık"
+_DAYS = "PAZARTESİ|SALI|ÇARŞAMBA|PERŞEMBE|CUMA|CUMARTESİ|PAZAR"
+_LETTERHEAD = re.compile(
+    rf"\d{{1,2}} (?:{_MONTHS}) \d{{4}}(?: (?:{_DAYS}))?(?: ?[\u2013-] ?Sayı ?: ?\d+)?|"
+    r"\(\d?\.? ?Mükerrer\)|"
+    r"RESM[ÎI] GAZETE|Resm[îi] Gazete Sayı ?: ?\d+(?: \(\d?\.? ?Mükerrer\))?|"
+    r"Sayfa ?: ?\d+|Sayı ?: ?\d+|GENELGE(?: \d{4}/\d+)?|Cumhurbaşkanlığından ?:|"
+    r"Konu ?:.*?(?=GENELGE \d{4}/\d+|$)|"
+    r"(?:[A-ZÇĞİÖŞÜ][a-zçğıöşü]+ ){1,2}[A-ZÇĞİÖŞÜ]{2,} (?=CUMHURBAŞKANI)|CUMHURBAŞKANI|"
+    r"\bEK(?:LER)? ?: ?.{0,160}$|\bEk ?: ?.{0,160}$|Yönetmelik Adı ?[\u2013-] ?\d+|Tebliğ olunur\.?"
+)
+"""The parts of a circular's letterhead and signature, and of gazette page headers."""
+_NOT_BODY = re.compile(
+    r"^(?:[-_*•—\s]+|\[\d{1,3}\] .*|\(\*\) .*|\* .*|Duyurulur\.?)$|"
+    r"^\(?Bu [Yy]önetmelik.{0,200}iptal edil|Danıştay.{0,200}iptal edil"
+)
+"""Rules, footnotes ("[1] ..."), and notes that the document was annulled."""
+
+
+def _is_header_line(paragraph: str) -> bool:
+    if ":" not in paragraph or len(paragraph) > 160 or paragraph.startswith("|"):
+        return False
+    label = paragraph.split(":", 1)[0]
+    return len(label.split()) <= 6 and not any(char.isdigit() for char in label)
+
+
+def body_length(title: str | None, text: str) -> int:
+    """Characters of the text after its title, header lines and boilerplate.
+
+    A page that holds only its title and header ("Kanun Numarası: ..."), a link
+    to its PDF ("Metni görmek için tıklayınız"), a note that it was annulled,
+    or a circular's letterhead and signature has a body length near zero.
+    """
+    length = 0
+    for paragraph in strip_title(title, text).split("\n\n"):
+        paragraph = _clean(_LETTERHEAD.sub(" ", paragraph))
+        if (
+            not paragraph
+            or _NOT_BODY.search(paragraph)
+            or _is_header_line(paragraph)
+            or _is_signature_line(paragraph)
+            or (len(paragraph) < 300 and _LINK_ONLY.search(paragraph))
+        ):
+            continue
+        length += len(paragraph)
+    return length
+
+
+def letter_share(text: str) -> float:
+    """Share of letters among the non-space characters (a broken PDF font yields symbols)."""
+    visible = [char for char in text if not char.isspace()]
+    return sum(char.isalpha() for char in visible) / len(visible) if visible else 0.0
+
+
+MIXED_GAZETTE = "—— • ——"
+"""The separator between documents on an Official Gazette page; a PDF with it holds others' text."""
