@@ -184,7 +184,7 @@ against the data. Mevzuat counts are documents among the 14,539 downloaded, befo
 
 | Pattern (Mevzuat) | Before | After |
 |---|---|---|
-| Unit superscript read as a footnote (`m[2]`, `cm[3]`) | 160 | 10 (real footnotes) |
+| Unit superscript read as a footnote (`m[2]`, `cm[3]`, `cm[4]`, `E[2]PROM`) | 160 | 7 (real footnotes) |
 | Link-only lines ("... tıklayınız") | 2,578 | 6 (with text after the link) |
 | Lines of underscores | 1,240 | 0 |
 | Footnote mark glued to the next word (`[2]Madde`) | 620 | 0 |

@@ -82,9 +82,12 @@ class _Table:
     """Grid columns still covered by a cell of an earlier row (``rowspan``): rows left."""
 
 
-_UNIT = re.compile(r"(?:^|[^a-zA-ZçğıöşüÇĞİÖŞÜâîû])(?:m|cm|mm|km|dm|Nm|nm|M|CM|MM|KM)\.?$")
-"""A unit just before a ``<sup>``: "5 m", "kg/cm", "(m", "250.000m", "Nm" (normal m³)."""
-_SUPERSCRIPTS = {"2": "\u00b2", "3": "\u00b3"}
+_UNIT = re.compile(r"(?:^|[^a-zA-ZçğıöşüÇĞİÖŞÜâîû])(?:m|cm|mm|km|dm|Nm|nm|M|CM|MM|KM|E)\.?$")
+"""A unit just before a ``<sup>``: "5 m", "kg/cm", "(m", "250.000m", "Nm" (normal m³).
+
+A lone "E" is there for E²PROM, the only way the pages use a superscript after it.
+"""
+_SUPERSCRIPTS = {"2": "\u00b2", "3": "\u00b3", "4": "\u2074"}
 _MARK = re.compile(r"^[(\[]?(\d{1,3}|\*)[)\]]?$")
 
 

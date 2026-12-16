@@ -53,7 +53,7 @@ They become `out_of_scope` rejections.
   : | 3294") reads "Kanun Numarası: 3294". Some pages wrap their whole text in a layout table: a
   row with a cell of several paragraphs keeps those paragraphs as they are, and tables nested in
   it are converted in place. Scripts and styles are removed. `<sup>` footnote marks become `[n]`
-  (`[*]` for an asterisk), m2 and cm3 become m² and cm³, a power after a number is written `10^6`,
+  (`[*]` for an asterisk), m2, cm3 and cm4 become m², cm³ and cm⁴ (and E2PROM E²PROM), a power after a number is written `10^6`,
   and a superscript "o" or "0" after a number is a degree sign. A unit superscript is read as
   one after a unit in either case (`M²`, `CM³`), never as a footnote mark.
 - Tables, further: cells that span rows (`rowspan`) keep their columns; heading rows with spans

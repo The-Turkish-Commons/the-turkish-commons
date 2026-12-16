@@ -31,6 +31,8 @@ from the_turkish_commons.sources.mevzuat import MevzuatReader
         ("<p>1300 cm<sup>3 </sup>e kadar</p>", "1300 cm³ e kadar"),
         ("<p>Kapasite: M<sup>2</sup></p>", "Kapasite: M²"),
         ("<p>Sıcaklık 300 <sup>0</sup>C olur</p>", "Sıcaklık 300 °C olur"),
+        ("<p>atalet momenti (cm<sup>4</sup>),</p>", "atalet momenti (cm⁴),"),
+        ("<p>hafıza (FLASH E<sup>2</sup>PROM), entegre</p>", "hafıza (FLASH E²PROM), entegre"),
         ("<p>Kapsam<sup>2</sup></p>", "Kapsam[2]"),
         ("<p>Madde 3 – Tanımlar<sup>(3)</sup></p>", "Madde 3 – Tanımlar[3]"),
     ],
