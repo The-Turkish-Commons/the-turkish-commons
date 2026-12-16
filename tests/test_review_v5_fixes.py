@@ -64,6 +64,17 @@ def test_layout_table_of_lists_becomes_lists() -> None:
     assert convert(labelled) == ("Şehirler\n\n- Calw\n- Nagold\n\nBeldeler\n\n- Dobel\n- Ebhausen")
 
 
+def test_layout_table_drops_a_lead_that_is_not_a_label() -> None:
+    nested = "{|\n|\n{| class=wikitable\n|-\n! Seri başı\n|-\n|\n* Ali\n* Veli\n|}\n|}"
+    assert "{|" not in convert(nested) and "Seri başı" not in convert(nested).split("- Ali")[0]
+    arguments = "{|\n|\nlist1 =\n* Ali\n* Veli\n|}"
+    assert convert(arguments) == "- Ali\n- Veli"
+    stub = "{|\n|\nBu madde bir taslaktır.\n* Ali\n* Veli\n|}"
+    assert convert(stub) == "- Ali\n- Veli"
+    long = "{|\n|\n" + "Uzun bir açıklama cümlesi. " * 5 + "\n* Ali\n* Veli\n|}"
+    assert convert(long) == "- Ali\n- Veli"
+
+
 def test_absolute_value_is_not_a_table_row() -> None:
     wikitext = "Örnek 1 aşağıdadır.\n\n== Örnek 1 ==\nMutlak değer <math>|-6|=6</math> olur.\n"
     search_text = "Örnek 1 aşağıdadır. Örnek 1 Mutlak değer |-6|=6 olur."

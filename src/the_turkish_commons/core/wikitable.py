@@ -443,6 +443,21 @@ class _Cell:
 
 
 _LIST_ITEM_LINE = re.compile(r"^[ \t]*[*#]+[ \t]*(.*\S)", re.MULTILINE)
+MAX_LEAD = 80
+"""A cell's text before its list is kept as a label only up to this many characters."""
+_NOT_A_LABEL = re.compile(
+    r"[|{}<>=]"  # markup the cell renderer left: a nested table, template arguments
+    r"|taslaktır|is a stub|hakkında bir maddedir|Vikipedi'yi geliştirerek",  # stub notices
+    re.IGNORECASE,
+)
+
+
+def _label(raw: str) -> str:
+    """The text before a cell's list, when it reads as a short label ("Şehirler")."""
+    text = render_cell(mwparserfromhell.parse(raw)).strip()
+    if len(text) > MAX_LEAD or "\n" in text or _NOT_A_LABEL.search(text):
+        return ""
+    return text
 
 
 def _span(tag: Tag, name: str) -> int:
@@ -460,7 +475,7 @@ def _cell(tag: Tag) -> _Cell:
         item for item in (render_cell(mwparserfromhell.parse(line)) for line in found) if item
     )
     first = _LIST_ITEM_LINE.search(raw)
-    lead = render_cell(mwparserfromhell.parse(raw[: first.start()])) if first else ""
+    lead = _label(raw[: first.start()]) if first else ""
     if len(items) < 2:
         items, lead = (), ""
     text = render_cell(tag.contents) if tag.contents is not None else ""
