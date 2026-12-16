@@ -45,6 +45,9 @@ _ITEM_MARK = re.compile(r"^\s*(?:[-*#>]+|\d+[.)])\s*")
 
 NO_PROSE_LENGTH = 600
 """A page shorter than this with no sentence in it is a list of names (``no_prose``)."""
+GLOSSARY_LINES = 5
+_PAIR = re.compile(r"[^:=]{1,40}?\s*[:=]\s+\S")
+"""A glossary line: a word or phrase, ``:`` or ``=``, and its meaning."""
 
 
 class Exclusion(NamedTuple):
@@ -111,14 +114,17 @@ def has_prose(text: str) -> bool:
 
     A page of :data:`NO_PROSE_LENGTH` characters or more, or with code or a table, has
     text; so has one with a line of more than six words, or a sentence of three words
-    or more. A book's contents ("İçindekiler - Giriş - Action türleri"), a list of
-    commands or the words of a lesson are not text.
+    or more, and a glossary with :data:`GLOSSARY_LINES` or more word pairs ("die Uhr:
+    saat", "a = a"). A book's contents ("İçindekiler - Giriş - Action türleri") or a list
+    of commands is not text.
     """
     if len(text) >= NO_PROSE_LENGTH or "```" in text:
         return True
+    pairs = 0
     for line in text.split("\n"):
         line = _ITEM_MARK.sub("", line).strip()
         words = len(line.split())
         if line.startswith("|") or words > 6 or (words >= 3 and _SENTENCE_END.search(line)):
             return True
-    return False
+        pairs += bool(_PAIR.match(line))
+    return pairs >= GLOSSARY_LINES
