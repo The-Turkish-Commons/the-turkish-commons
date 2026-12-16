@@ -170,7 +170,8 @@ flattened symbols in A between such lines, and after a formula line that goes on
 and column-list templates keep their text as a paragraph or list of its own. Quotes left in the
 text outside `$...$` math stand for an apostrophe inside a word (`Babil''e` → `Babil'e`), for
 quotation marks around words (`''The Experts''` → `"The Experts"`) and for nothing alone. HTML
-list items (`<ol start="17"><li>...`) become `- ` items, and items inside a table cell are
+list items become `- ` items, except in a list opened with `<ol start="17">` and never closed
+(the seed lists of tennis draws), whose items keep their numbers from 17 on, and items inside a table cell are
 joined with semicolons (`| <li>GSM <li>GPRS |` → `| GSM; GPRS |`). Cell attributes between
 pipes of a table that did not parse (`|valign="top"|`, `width=35px\|Maçlar`) are removed, a line
 left with only pipes or empty parentheses is dropped, and two maintenance

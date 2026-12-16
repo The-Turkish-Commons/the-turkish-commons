@@ -204,6 +204,9 @@ against the data. Mevzuat counts are documents among the 14,539 downloaded, befo
   "Sonuçlar" a line, the two heading rows one header row, and "Kaynak: YerelNET", "Seçilen
   Başkan: ..." lines after it. On 6,000 articles with tables, 991 changed, nearly all in their
   header rows or in title rows that became lines.
+- **Wikipedia numbered lists:** an `<ol start=N>` list that is never closed keeps its numbers
+  (2006 Wimbledon seeds 17 to 32). On 461 pages with HTML lists, 37 changed, all such lists, with
+  no word lost.
 
 Not done: letter-spaced words in older Mevzuat texts (52 documents; see `mevzuat.md`); Python
 examples written as preformatted lines rather than a code block (Python değişkenleri), whose
