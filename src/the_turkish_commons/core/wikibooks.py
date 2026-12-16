@@ -42,6 +42,9 @@ _BREADCRUMB = re.compile(r"^[ \t]*<[ \t]+Kitaplık:\S+[ \t]+")
 _ARROW_LINE = re.compile(r"[ \t]*(?:<<|←)[^\n]{0,400}|[ \t]*(?:→|←)[ \t]*")
 _SENTENCE_END = re.compile(r"\w[.!?…][\"\u201d\u2019)]*(?:\s|$)")
 _ITEM_MARK = re.compile(r"^\s*(?:[-*#>]+|\d+[.)])\s*")
+_TABLE_RULE = re.compile(r"\|(?:\s*:?-+:?\s*\|)+")
+CONTENTS_TITLES = frozenset({"İçerik", "İçindekiler"})
+"""Last title parts of a book's contents page (``C++/Temeller/İçerik``)."""
 
 NO_PROSE_LENGTH = 600
 """A page shorter than this with no sentence in it is a list of names (``no_prose``)."""
@@ -109,22 +112,31 @@ def strip_navigation(text: str) -> str:
     return re.sub(r"\n{3,}", "\n\n", "\n".join(lines)).strip("\n")
 
 
-def has_prose(text: str) -> bool:
+def has_prose(text: str, page_title: str = "") -> bool:
     """Whether a page holds text, not only a list of names.
 
-    A page of :data:`NO_PROSE_LENGTH` characters or more, or with code or a table, has
-    text; so has one with a line of more than six words, or a sentence of three words
-    or more, and a glossary with :data:`GLOSSARY_LINES` or more word pairs ("die Uhr:
-    saat", "a = a"). A book's contents ("İçindekiler - Giriş - Action türleri") or a list
-    of commands is not text.
+    A page of :data:`NO_PROSE_LENGTH` characters or more, or with code or a table with a
+    data row, has text; so has one with a line of more than six words, or a sentence of
+    three words or more, and a glossary with :data:`GLOSSARY_LINES` or more word pairs
+    ("die Uhr: saat", "a = a"). A book's contents ("İçindekiler - Giriş - Action türleri"),
+    a list of commands, or a book's front page with only its info box (a table with a
+    heading row and no data rows) is not text. On a contents page (``…/İçerik``,
+    ``…/İçindekiler``) list items are chapter names, so only lines outside the list count.
     """
     if len(text) >= NO_PROSE_LENGTH or "```" in text:
         return True
+    contents = page_title.rsplit("/", 1)[-1].strip() in CONTENTS_TITLES
+    table_rows = 0
     pairs = 0
-    for line in text.split("\n"):
-        line = _ITEM_MARK.sub("", line).strip()
+    for raw in text.split("\n"):
+        if raw.startswith("|"):
+            table_rows += not _TABLE_RULE.fullmatch(raw.strip())
+            continue
+        if contents and _ITEM_MARK.match(raw):
+            continue
+        line = _ITEM_MARK.sub("", raw).strip()
         words = len(line.split())
-        if line.startswith("|") or words > 6 or (words >= 3 and _SENTENCE_END.search(line)):
+        if words > 6 or (words >= 3 and _SENTENCE_END.search(line)):
             return True
         pairs += bool(_PAIR.match(line))
-    return pairs >= GLOSSARY_LINES
+    return table_rows >= 2 or pairs >= GLOSSARY_LINES

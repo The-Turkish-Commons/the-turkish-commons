@@ -197,7 +197,9 @@ against the data. Mevzuat counts are documents among the 14,539 downloaded, befo
   become tables (Tohumculuk). Identity blocks (Kurum | value) stay lines.
 - **Wikibooks:** arrow page bars are removed, and 214 pages with no prose (contents pages such as
   ASP.NET Core 5, SQL/Tüm Komutlar/B, Kanlıkça/Giriş) are rejected as `no_prose`. Ingredient-only
-  recipes go with them.
+  recipes go with them. Short glossaries with five or more word pairs stay. Book front pages
+  whose only table is an info box (Sırpça, Çağdaş Yunanca) and short contents pages named
+  `…/İçerik` or `…/İçindekiler` (the C++ chapter lists) are rejected too, 13 more pages.
 - **Wikipedia election tables:** the voter and ballot box counts are one line before the table,
   "Sonuçlar" a line, the two heading rows one header row, and "Kaynak: YerelNET", "Seçilen
   Başkan: ..." lines after it. On 6,000 articles with tables, 991 changed, nearly all in their
