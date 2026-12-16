@@ -81,6 +81,53 @@ source text. The remaining arrow lines are content (station lists, sound changes
 Not done: Wikisource cover and imprint lines (plan item 5), the dataset card (item 8), a minimum
 prose filter for Wikibooks, and OCR or NSFW checks.
 
+## Fourth review (2026-12-16)
+
+The reviewer read the v4 review files (both seeds and 23 tracked documents) and listed nine
+priorities. Each was checked against the data. Counts are documents in the whole release with the
+pattern, before (the third-review build) and after (rebuilt v0.1-dev3).
+
+| Pattern | Wikipedia | Wikibooks |
+|---|---|---|
+| A table column at least 90% empty | 18,373 → 2,695 | 28 → 4 |
+| HTML tags (`<font>`, `</tr>`, `<td>` ...) | 1,663 → 263 | 16 → 10 |
+| Box parameter lines (`\| ad = ...`) | 227 → 137 | 1 → 1 |
+| Language tags (`[en]`, `[ru]`, `[Wikidata]`) | 4,016 → 61 | 1 → 0 |
+| Three or more "X v Y" match lines | 1,019 → 74 | 0 → 0 |
+| `∑ ∫ √ ∞` outside `$...$` | 623 → 372 | 0 → 0 |
+| A quote inside a word in a table cell (`Na'ch't`) | 244 → 207 | 18 → 3 |
+| Raw table markup | 83 → 51 | 4 → 4 |
+| Progress and pager lines | 67 → 67 | 27 → 2 |
+| `[[` or `]]` | 0 → 1 | 0 → 2 |
+| `{\displaystyle` | 20 → 27 | 0 → 0 |
+
+- **Regressions:** bold and italic quotes are read as MediaWiki reads them, so a bold run inside a
+  cell is no longer cut to `Na'ch't`; a list of lists in code (`[[Object "Camera"], [Object
+  "Cube"]]`) keeps its brackets. The remaining Wikibooks `[[` are such lists (the Blender export
+  script, the `InputBox` syntax); the Wikipedia one is a broken link written as `[[a][b]]`. All
+  `{\displaystyle` but 4 are inside `$...$` TeX; those 4 pages have broken `<math>` in the source
+  and were the same before. Brackets inside `$...$` are no longer touched (`$[[x]]$`, `$D[x[n]]$`).
+- **Lost content:** a box whose template does not parse no longer takes the lead sentence on the
+  same line with it; quotation and column-list templates keep their text; lines made only of
+  `<math>` keep it as `$TeX$`.
+- **Wikipedia leftovers:** match boxes, HTML table tags, `<includeonly>` content, language tags and
+  the names of missing templates are removed, and empty columns are dropped also when they have a
+  header.
+- **Language flags:** Wikipedia uses `min_chars = 150`; flagged short pages were Turkish stubs.
+  Wikipedia `wrong_language` went from 1,513 to 1,188 in the review sample. The two short Tatoeba
+  sentences are explained in `language.md`.
+- **Wiktionary:** hand-written inflection definitions count as `inflected_form` (388,665
+  inflected forms, 132,666 entries), and 785 negated `-(y)Abil-` forms are rejected
+  (`negated_ability_form`).
+- **Wikibooks:** printable copies are excluded and progress lines, pagers and back links removed.
+
+Not done: the Hittite and Ottoman paradigm tables that are flattened, Thaana script in the Maldivian
+book, empty cells in Esperanto lessons, Wikisource cover lines (plan item 5) and the dataset card
+(item 8). Declined: a flag for Tatoeba sentences under 40 characters (they are judged by score),
+removing `#include` lines shown as a numbered list (MediaWiki shows them the same way), a minimum
+prose filter for Wikibooks (short pages are legitimate), and `</td>` in Wikibooks HTML lessons,
+which are about tags.
+
 ## Plan, in order
 
 1. Convert or drop raw `{|` tables, and remove `colspan`/`rowspan`/`style` attributes left in
@@ -99,5 +146,5 @@ prose filter for Wikibooks, and OCR or NSFW checks.
    this source (54 entries are still flagged, mostly Turkish).
 10. Rebuild the release after these fixes and the Mevzuat run, and redo the review samples.
 
-Status after the third review: items 1, 2, 3, 4, 6 and 9 are done; 7 is done in the review files
+Status after the fourth review: items 1, 2, 3, 4, 6 and 9 are done; 7 is done in the review files
 sent to the reviewer but not in `ttc review-sample`; 5 and 8 are open; 10 waits for the Mevzuat run.
