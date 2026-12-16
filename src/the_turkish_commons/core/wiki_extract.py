@@ -342,9 +342,7 @@ def strip_leftover_markup(text: str, *, table: bool = False) -> str:
             or _TAG_LINE.fullmatch(line)
         ):
             continue  # a navigation box or line, or table markup
-        cleaned = line
-        if not _is_nested_list(line):
-            cleaned = _STRAY_LINK.sub("", _LINK_LEFTOVER.sub(_link_text, cleaned))
+        cleaned = _strip_links(line)
         cleaned = _STRIPPED_MARKUP.sub(_one_space, cleaned)
         if not _CODE_LINE.search(cleaned):
             cleaned = _LANGUAGE_TAG.sub("", _EMPTY_PARENS.sub("", cleaned))
@@ -352,6 +350,18 @@ def strip_leftover_markup(text: str, *, table: bool = False) -> str:
         if cleaned.strip() or not line.strip():
             lines.append(cleaned)
     return "\n".join(lines).strip("\n")
+
+
+def _strip_links(line: str) -> str:
+    """Remove link markup from the line's text outside ``$...$`` math (TeX brackets
+    such as ``\\left[[`` stay), unless the text is a list of lists."""
+    parts = _INLINE_MATH.split(line)
+    text = "".join(parts[::2])
+    if _is_nested_list(text):
+        return line
+    for index in range(0, len(parts), 2):  # odd indexes are math
+        parts[index] = _STRAY_LINK.sub("", _LINK_LEFTOVER.sub(_link_text, parts[index]))
+    return "".join(parts)
 
 
 def _is_nested_list(line: str) -> bool:
@@ -381,12 +391,18 @@ def _is_nested_list(line: str) -> bool:
 
 
 def _is_list_group(line: str, group: list[re.Match[str]]) -> bool:
-    if not any(m.group() == "[" for m in group) or not any(m.group() == "]" for m in group):
-        return False
-    return all(
-        not line[closing.end() : opening.start()].strip(" \t,;")
+    """A group holds sibling lists: a single ``]`` then a single ``[`` somewhere, and
+    only separators between each closing and opening bracket (``[[[Arapça]]: ...]``
+    and ``[[[ipa]] [en:Help]]`` are links in brackets)."""
+    pairs = [
+        (closing, opening)
         for closing, opening in itertools.pairwise(group)
         if closing.group()[0] == "]" and opening.group()[0] == "["
+    ]
+    return any(
+        closing.group() == "]" and opening.group() == "[" for closing, opening in pairs
+    ) and all(
+        not line[closing.end() : opening.start()].strip(" \t,;") for closing, opening in pairs
     )
 
 
