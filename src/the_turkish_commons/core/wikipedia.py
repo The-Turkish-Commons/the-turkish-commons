@@ -21,6 +21,9 @@ from __future__ import annotations
 import re
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
+from types import MappingProxyType
+
+from the_turkish_commons.core.wikitext import WikitextOptions
 
 LIVING_PEOPLE_CATEGORY = "Yaşayan insanlar"
 DISAMBIGUATION_CATEGORY = "Anlam ayrımı sayfaları"
@@ -107,3 +110,55 @@ def exclusion(
     if max(years) >= BIRTH_YEAR_LIMIT:
         return Exclusion("living_person", "wikidata_born_1900_or_later")
     return None
+
+
+MATCH_BOX_TEMPLATES = frozenset(
+    {
+        "Futbol maçı kutusu",
+        "Kapanabilir futbol maçı kutusu",
+        "Futbolkutusu",
+        "Football box",
+        "Footballbox",
+        "Football box collapsible",
+        "Footballbox collapsible",
+        "#invoke:futbol maçı kutusu",
+        "#invoke:Futbol maçı kutusu",
+        "Basketbol maçı kutusu",
+        "Kapanabilir basketbol maçı kutusu",
+        "Buz hokeyi maçı kutusu",
+    }
+)
+"""Match boxes. The search text has only the team names of each (``Belçika v
+Kazakistan``): the date, score, goals and venue are in a table it leaves out. A page
+of results would read as a run of names, so their text is cut."""
+
+LIST_AND_QUOTE_TEMPLATES: Mapping[str, str | tuple[str, ...]] = MappingProxyType(
+    {
+        **dict.fromkeys(
+            (
+                "Sütunlu liste",
+                "Columns-list",
+                "Düz liste",
+                "Flat list",
+                "Flatlist",
+                "Plain list",
+                "Plainlist",
+            ),
+            ("2", "1"),
+        ),
+        **dict.fromkeys(
+            ("Alıntı", "Quote", "Blockquote", "Cquote"), ("text", "metin", "alıntı", "1")
+        ),
+        "SAlıntı": ("2", "1"),
+    }
+)
+"""Templates around a list in columns or a quotation: their list or quoted text is the
+article's own. The search text often leaves a quotation out, and the list templates'
+own markup kept a parse from seeing the items. ``{{Sütunlu liste|2|...}}`` gives its
+column count first; a quotation's second parameter is its author."""
+
+WIKIPEDIA_OPTIONS = WikitextOptions(
+    layout=LIST_AND_QUOTE_TEMPLATES,
+    cut=MATCH_BOX_TEMPLATES,
+    blocks=frozenset({"Alıntı", "Quote", "Blockquote", "Cquote", "SAlıntı"}),
+)

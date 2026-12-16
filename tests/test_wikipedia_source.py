@@ -207,7 +207,7 @@ def test_reader_stats(raw_dir: Path) -> None:
 
 
 def test_extraction_error_is_a_rejection(raw_dir: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    def fail(text: str, source_text: str) -> Any:
+    def fail(text: str, source_text: str, options: Any = None) -> Any:
         raise RecursionError("too deep")
 
     monkeypatch.setattr(wikipedia, "extract_article", fail)

@@ -169,6 +169,12 @@ _ANALYSIS = frozenset(
 )
 """Words of the analyses that inflection templates write after ``sözcüğünün``."""
 
+_INFLECTION_TEXT = re.compile(r"\S+ (?:fiilinin|sözcüğünün|kelimesinin) .*\bçekimi\.?")
+"""A definition written out by hand as an inflection: ``aktarılmak fiilinin bildirme
+kipi geniş zaman 1. çokluk şahıs olumlu çekimi``."""
+
+_NEGATED_ABILITY = re.compile(r"\wy?[ae]bilm(?:ez|iyor|edi|emiş|ese|eyece|eyiz|eyin)")
+
 _LABELS = frozenset({"t", "terim", "bağlam", "mecaz", "ağız", "a", "mânâ", "adıl"})
 """Templates that write a parenthesized label before a definition."""
 
@@ -195,6 +201,14 @@ _QUOTATIONS = frozenset(
 """Templates that cite a published work: a line with one of them is a quotation."""
 
 _AUTHOR_PARAMETERS = frozenset({"yazar", "eser", "başlık", "kaynak", "yıl", "yayıncı"})
+
+
+def is_negated_ability(title: str) -> bool:
+    """Whether a word is a finite verb form that negates ``-(y)Abil-`` after it
+    (``atabilmeyeceksin``, ``görebilmezlermiş``), which inflection tables generate but
+    Turkish writes as ``-(y)AmA-`` (``atamayacaksın``). The verbal noun
+    (``abanabilmelerimiz``) is not one."""
+    return bool(_NEGATED_ABILITY.search(title))
 
 
 def heading_key(heading: str) -> str:
@@ -552,9 +566,10 @@ class _Extractor:
                 return None
             text = located
             self.stats.labels_from_text += 1
+        inflection = line.inflection or bool(_INFLECTION_TEXT.fullmatch(text))
         self.stats.definitions += 1
-        self.stats.inflections += line.inflection
-        return Definition(text, inflection=line.inflection)
+        self.stats.inflections += inflection
+        return Definition(text, inflection=inflection)
 
     def _with_labels_from_text(self, body: str, labels: int, separator: str) -> str | None:
         """``body`` with the labels that precede it in the search text, as rendered there.

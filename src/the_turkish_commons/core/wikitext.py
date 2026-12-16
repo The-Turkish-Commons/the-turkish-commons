@@ -19,7 +19,7 @@ from __future__ import annotations
 
 import html
 import re
-from collections.abc import Iterator, Mapping
+from collections.abc import Iterator, Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import Literal, NamedTuple
 
@@ -36,6 +36,19 @@ _GALLERY = "\ue001"
 _CUT = "\ue004"  # a template whose rendered text is cut (``WikitextOptions.cut``)
 _ITEM = "\ue002"  # followed by one list markup character: *, #, ; or :
 _TABLE = "\ue003"  # followed by the index of the table or code block in the section
+# After TEMPLATE_MARK, a character from this private-use plane names a formula: its
+# index in the section's collected blocks is the character minus the base.
+_FORMULA_BASE = 0xF0000
+_FORMULA_LIMIT = 0xFFFFD - _FORMULA_BASE
+_FORMULA_REF = re.compile("[\U000f0000-\U000ffffd]")
+# Formulas and code, where quotes are text; hidden behind _KEPT while quotes go.
+_QUOTED_TEXT = re.compile(
+    r"<(math|chem|ce|syntaxhighlight|source|pre|nowiki|code|tt)\b[^>]*(?<!/)>.*?</\1\s*>",
+    re.DOTALL | re.IGNORECASE,
+)
+_KEPT = ""
+_KEPT_MARK = re.compile(_KEPT)
+_FORMULA_RESIDUE = re.compile(r"[\s,.;:()]+")  # what may stand between formulas on a line
 
 _REMOVED_TAGS = frozenset(
     {
@@ -75,11 +88,17 @@ _LIST_MARKUP = frozenset("*#;:")
 _VERBATIM = re.compile(
     r"<(syntaxhighlight|source|pre|nowiki)\b[^>]*(?<!/)>.*?</\1\s*>", re.DOTALL | re.IGNORECASE
 )
+_PARAMETER_LINE = re.compile(r"\|\s*\w[\w ]*?\s*=(?!\s*\")")
+_LINK_OR_TEMPLATE = re.compile(r"\[\[[^\[\]]*\]\]|\{\{[^{}]*\}\}")
 _COMMENT_OR_VERBATIM = re.compile(
     r"(?P<verbatim><(syntaxhighlight|source|pre|nowiki)\b[^>]*(?<!/)>.*?</\2\s*>)"
-    r"|<!--.*?(?:-->|\Z)",
+    r"|<!--.*?(?:-->|\Z)"
+    r"|<includeonly\s*>.*?(?:</includeonly\s*>|\Z)"
+    r"|</?(?:noinclude|onlyinclude)\s*>",
     re.DOTALL | re.IGNORECASE,
 )
+"""Code and ``<nowiki>`` (kept), or a comment, ``<includeonly>`` content (only shown
+where the page is transcluded) or a ``<noinclude>`` / ``<onlyinclude>`` tag (removed)."""
 _POEM_LINE = re.compile(r"\n(?=[^\n])")
 _TEMPLATE_PREFIX = re.compile(r"^(?:şablon|template)\s*:\s*", re.IGNORECASE)
 _HEADING_LINE = re.compile(r"^(={1,6})[ \t]*(.+?)[ \t]*\1[ \t]*$", re.MULTILINE)
@@ -179,6 +198,11 @@ class Line:
     pieces: tuple[Piece, ...] = ()
     """For a paragraph with preformatted lines (wikitext lines starting with a space,
     shown as such by MediaWiki), the parts that keep their own line; else empty."""
+    formula_text: str = ""
+    """The line with its formulas as ``$TeX$``, when every ``TEMPLATE_MARK`` of the
+    line is a ``<math>`` formula; else empty. The search text may have such formulas
+    only as flattened symbols (Wikibooks, some Wikipedia pages): then the line is
+    taken from here."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -217,7 +241,19 @@ class Code:
     """Word tokens of the code."""
 
 
-Element = SectionHeading | Line | Boundary | Table | Code
+@dataclass(frozen=True, slots=True)
+class Formula:
+    """A line of ``<math>`` formulas alone, as ``$TeX$`` (with the punctuation between).
+
+    The search text has such a line as flattened symbols, or as symbols followed by
+    the TeX: the A+ extraction cuts that text and keeps this block instead.
+    """
+
+    markdown: str
+
+
+Element = SectionHeading | Line | Boundary | Table | Code | Formula
+_Collected = Table | Code | Formula
 
 
 @dataclass(frozen=True, slots=True)
@@ -238,11 +274,15 @@ class WikitextOptions:
     namespace prefix (``Orta`` for ``{{orta|...}}`` and ``{{Şablon:Orta|...}}``).
     """
 
-    layout: Mapping[str, str] = field(default_factory=dict)
+    layout: Mapping[str, str | tuple[str, ...]] = field(default_factory=dict)
     """Layout templates -> the parameter holding the text they show (``"1"`` for the
-    first positional one). The template is replaced by that text."""
+    first positional one), or several to try in turn: the first one that is there and
+    holds more than a number. The template is replaced by that text."""
     cut: frozenset[str] = frozenset()
     """Boxes around the text (headers, footers, notices): their rendered text is cut."""
+    blocks: frozenset[str] = frozenset()
+    """Layout templates whose text is a paragraph of its own (a quotation), not part of
+    the line around it."""
 
 
 DEFAULT_OPTIONS = WikitextOptions()
@@ -275,7 +315,8 @@ def _sections(source_text: str) -> Iterator[tuple[str | None, int, str]]:
     """Split by heading lines before parsing, so that unbalanced inline markup
     (e.g. an unclosed ``''``) cannot swallow the headings after it.
 
-    Comments are removed, except inside code and ``<nowiki>``, where they are text;
+    Comments and ``<includeonly>`` content are removed, except inside code and
+    ``<nowiki>``, where they are text;
     heading lines there are not headings either.
     """
     text = _COMMENT_OR_VERBATIM.sub(lambda match: match.group("verbatim") or "", source_text)
@@ -317,8 +358,9 @@ def _prepare_tables(text: str, verbatim: list[tuple[int, int]]) -> str:
     - Bold and italic quotes are removed from the lines of tables, where they are not
       shown anyway (cells keep their text only). An unbalanced one, as in
       ``''Armada'''nın``, would otherwise make the parser take the rest of the table
-      into one cell. Three quotes between letters are read as MediaWiki reads them
-      there: the italic ends and one apostrophe stays.
+      into one cell. They are read as MediaWiki reads them (``strip_quotes``), so an
+      apostrophe among them stays.
+    - HTML row and cell tags inside a wikitext table become table markup.
     - An empty attribute value written without its closing quote (``width=" |``) is
       closed.
     """
@@ -388,14 +430,119 @@ def _prepare_tables(text: str, verbatim: list[tuple[int, int]]) -> str:
     return "\n".join(out)
 
 
-_SUFFIX_APOSTROPHE = re.compile(r"(?<=\w)'''(?=\w)")
-_QUOTES = re.compile(r"'{2,}")
+_QUOTE_RUN = re.compile(r"('{2,})")
+_CELL_SEPARATOR = re.compile(r"(\|\||!!)")
 _OPEN_EMPTY_VALUE = re.compile(r'(?<=[\w-])=" (?=\|)')
+_HTML_CELL_TAG = re.compile(r"<(/?)(tr|td|th)\b[^>]*>", re.IGNORECASE)
 
 
 def _table_row(line: str) -> str:
-    line = _QUOTES.sub("", _SUFFIX_APOSTROPHE.sub("'", line))
+    line = _html_cells(line)
+    line = "".join(
+        strip_quotes(part) if index % 2 == 0 else part
+        for index, part in enumerate(_CELL_SEPARATOR.split(line))
+    )
     return _OPEN_EMPTY_VALUE.sub('="" ', line)
+
+
+def strip_quotes(text: str) -> str:
+    """Remove bold and italic quotes as MediaWiki reads them, keeping apostrophes.
+
+    Four quotes are an apostrophe and bold; more than five are apostrophes and bold
+    italic. When both bold and italic are left open, one bold is read as an apostrophe
+    and an italic: one after a one-letter word first, then one after a longer word,
+    then one after a space (``''Armada'''nın`` shows *Armada'nın*). Balanced markers
+    inside a word are only removed (``Na'''ch'''t`` shows Na**ch**t).
+    """
+    parts = _QUOTE_RUN.split(text)
+    if len(parts) == 1:
+        return text
+    bold = italic = 0
+    for index in range(1, len(parts), 2):
+        run = parts[index]
+        if len(run) == 4:
+            parts[index - 1] += "'"
+            run = "'''"
+        elif len(run) > 5:
+            parts[index - 1] += "'" * (len(run) - 5)
+            run = "'''''"
+        parts[index] = run
+        italic += len(run) in (2, 5)
+        bold += len(run) in (3, 5)
+    if italic % 2 and bold % 2:
+        single = multi = space = None
+        for index in range(1, len(parts), 2):
+            if len(parts[index]) != 3:
+                continue
+            before = parts[index - 1]
+            if before[-1:] == " ":
+                space = index if space is None else space
+            elif before[-2:-1] == " " or len(before) == 1:
+                single = index
+                break
+            elif multi is None:
+                multi = index
+        chosen = next((i for i in (single, multi, space) if i is not None), None)
+        if chosen is not None:
+            parts[chosen - 1] += "'"
+    return "".join(parts[::2])
+
+
+def _strip_body_quotes(body: str) -> str:
+    """Bold and italic quotes removed line by line as MediaWiki reads them
+    (``strip_quotes``), outside formulas and code, where quotes are text (``f''(x)``).
+
+    The parser would read them otherwise: ``''A'''nın`` would lose its apostrophe.
+    """
+    if "''" not in body:
+        return body
+    kept: list[str] = []
+
+    def keep(match: re.Match[str]) -> str:
+        kept.append(match.group())
+        return _KEPT
+
+    hidden = _QUOTED_TEXT.sub(keep, body)
+    stripped = "\n".join(strip_quotes(line) for line in hidden.split("\n"))
+    pieces = iter(kept)
+    return _KEPT_MARK.sub(lambda _: next(pieces), stripped)
+
+
+def _html_cells(line: str) -> str:
+    """HTML row and cell tags in a wikitext table as table markup, a cell to a line
+    (``<tr>`` is ``|-``, ``<td>a</td>`` is ``|a``). MediaWiki shows the two alike, but
+    the parser loses a table that mixes them."""
+    if not _HTML_CELL_TAG.search(line):
+        return line
+    out: list[str] = []
+    position = 0
+    for match in _HTML_CELL_TAG.finditer(line):
+        _append_text(out, line[position : match.start()])
+        position = match.end()
+        if not match.group(1):
+            tag = match.group(2).lower()
+            out.append("|-" if tag == "tr" else "|" if tag == "td" else "!")
+    _append_text(out, line[position:])
+    return "\n".join(out)
+
+
+def _is_box_parameter(line: str) -> bool:
+    """``| altyazı = Turkovac``: a box parameter, not a table cell with attributes
+    (``| colspan="5" style="…"|text``, ``|align=left| Paris``), whose text follows
+    another ``|``."""
+    match = _PARAMETER_LINE.match(line)
+    if match is None:
+        return False
+    return "|" not in _LINK_OR_TEMPLATE.sub("", line[match.end() :])
+
+
+def _append_text(out: list[str], text: str) -> None:
+    if not text.strip():
+        return
+    if out:
+        out[-1] += text
+    else:
+        out.append(text)
 
 
 def _next_is_table_markup(lines: list[tuple[int, str]], index: int) -> bool:
@@ -430,6 +577,7 @@ def _plain_title(raw_title: str) -> str:
     code = mwparserfromhell.parse(raw_title)
     _scrub(code, None, DEFAULT_OPTIONS)
     plain = str(code.strip_code()).replace(TEMPLATE_MARK, "").replace(_CUT, "")
+    plain = _FORMULA_REF.sub("", plain)
     return _normalize_spaces(_ITEM_MARKUP.sub(" ", plain))
 
 
@@ -442,8 +590,8 @@ class _Builder:
         self.block = 0
 
     def add_body(self, raw_body: str) -> None:
-        code = mwparserfromhell.parse(raw_body)
-        tables: list[Table | Code] = []
+        code = mwparserfromhell.parse(_strip_body_quotes(raw_body))
+        tables: list[_Collected] = []
         _scrub(code, tables, self.options)
         for node in [node for node in code.nodes if isinstance(node, Heading)]:
             code.remove(node, recursive=False)
@@ -451,29 +599,35 @@ class _Builder:
         for paragraph in body.split("\n\n"):
             self._add_paragraph(paragraph, tables)
 
-    def _add_paragraph(self, paragraph: str, tables: list[Table | Code]) -> None:
+    def _add_paragraph(self, paragraph: str, tables: list[_Collected]) -> None:
         units: list[tuple[str, list[_Raw]]] = []  # (list marker, wrapped lines)
         for raw in paragraph.split("\n"):
             stripped = raw.strip(" \t\xa0")
             if stripped.startswith(_TABLE) and stripped[1:].isdigit():
-                self._flush(units)
+                self._flush(units, tables)
                 element = tables[int(stripped[1:])]
                 if element.markdown.strip():
                     self.elements.append(element)
                 continue
             if stripped == _GALLERY:
-                self._flush(units)
+                self._flush(units, tables)
                 self.elements.append(Boundary("gallery", "gallery"))
                 continue
             if stripped == _CUT:
-                self._flush(units)
+                self._flush(units, tables)
                 self.elements.append(Boundary("cut"))
                 continue
+            if _is_box_parameter(stripped):
+                continue  # a box's parameter left outside it by a box closed too early
             marker, rest = _split_marker(stripped)
             if not _WORD_CHAR.search(_ITEM_MARKUP.sub("", rest).replace(TEMPLATE_MARK, "")):
-                if TEMPLATE_MARK in rest:
+                formula = _formula_line(rest, tables)
+                if formula:
+                    self._flush(units, tables)
+                    self.elements.append(Formula(formula))
+                elif TEMPLATE_MARK in rest:
                     # A template on a line of its own is a box, not inline text.
-                    self._flush(units)
+                    self._flush(units, tables)
                     self.elements.append(Boundary("box"))
                 continue
             # A line starting with a space is shown preformatted (often code or a list of
@@ -484,17 +638,18 @@ class _Builder:
                 self.lines_joined += 1
             else:
                 units.append((marker, [_Raw(rest, indent)]))
-        self._flush(units)
+        self._flush(units, tables)
 
-    def _flush(self, units: list[tuple[str, list[_Raw]]]) -> None:
+    def _flush(self, units: list[tuple[str, list[_Raw]]], tables: Sequence[_Collected]) -> None:
         lines: list[Line] = []
         for marker, parts in units:
             raw_line = _ITEM_MARKUP.sub(" ", " ".join(part.text for part in parts))
             tokens = tuple(_TOKEN.findall(raw_line))
             if all(token == TEMPLATE_MARK for token in tokens):
                 continue
-            text = _clean_line(raw_line.replace(TEMPLATE_MARK, " "))
-            lines.append(Line(text, tokens, self.block + 1, marker, _pieces(parts)))
+            text = _plain_line(raw_line)
+            formula = _formula_text(raw_line, tables)
+            lines.append(Line(text, tokens, self.block + 1, marker, _pieces(parts), formula))
         units.clear()
         if lines:
             self.block += 1
@@ -522,10 +677,43 @@ def _pieces(parts: list[_Raw]) -> tuple[Piece, ...]:
         raw = _ITEM_MARKUP.sub(" ", " ".join(texts))
         tokens = tuple(_TOKEN.findall(raw))
         if any(token != TEMPLATE_MARK for token in tokens):
-            pieces.append(
-                Piece(_clean_line(raw.replace(TEMPLATE_MARK, " ")), tokens, max(indent, 0))
-            )
+            pieces.append(Piece(_plain_line(raw), tokens, max(indent, 0)))
     return tuple(pieces) if len(pieces) > 1 else ()
+
+
+def _plain_line(raw: str) -> str:
+    """A line's text without template output or formulas."""
+    return _clean_line(_FORMULA_REF.sub("", raw.replace(TEMPLATE_MARK, " ")))
+
+
+def _formula_text(raw: str, tables: Sequence[_Collected]) -> str:
+    """The line with its formulas as ``$TeX$``, if it has formulas and every mark in
+    it is one; else empty."""
+    references = _FORMULA_REF.findall(raw)
+    if not references or raw.count(TEMPLATE_MARK) != len(references):
+        return ""
+    # Cleaned before the TeX goes in, so that the TeX is kept as written.
+    cleaned = _clean_line(raw.replace(TEMPLATE_MARK, " "))
+    shown = _FORMULA_REF.sub(lambda match: _formula(match.group(), tables), cleaned)
+    return _normalize_spaces(shown)
+
+
+def _formula_line(rest: str, tables: Sequence[_Collected]) -> str:
+    """A line of formulas alone, as ``$TeX$`` with the punctuation between; else empty.
+
+    Anything else on the line (``|`` or ``=`` of a template whose markup is broken,
+    say) leaves it a box.
+    """
+    rest = _ITEM_MARKUP.sub(" ", rest)
+    if _FORMULA_RESIDUE.sub("", _FORMULA_REF.sub("", rest.replace(TEMPLATE_MARK, ""))):
+        return ""
+    return _formula_text(rest, tables)
+
+
+def _formula(reference: str, tables: Sequence[_Collected]) -> str:
+    index = ord(reference) - _FORMULA_BASE
+    element = tables[index] if index < len(tables) else None
+    return element.markdown if isinstance(element, Formula) else ""
 
 
 def _split_marker(line: str) -> tuple[str, str]:
@@ -537,7 +725,7 @@ def _split_marker(line: str) -> tuple[str, str]:
     return "".join(marker), line[position:].lstrip(" \t\xa0")
 
 
-def _scrub(code: Wikicode, tables: list[Table | Code] | None, options: WikitextOptions) -> None:
+def _scrub(code: Wikicode, tables: list[_Collected] | None, options: WikitextOptions) -> None:
     """Remove what the search text leaves out; mark what it renders differently.
 
     Tables and code blocks are converted and collected in ``tables`` (tables are
@@ -571,22 +759,34 @@ def template_key(name: object) -> str:
 
 
 def _scrub_template(
-    code: Wikicode, node: Template, tables: list[Table | Code] | None, options: WikitextOptions
+    code: Wikicode, node: Template, tables: list[_Collected] | None, options: WikitextOptions
 ) -> None:
     key = template_key(node.name) if options.layout or options.cut else ""
-    parameter = options.layout.get(key)
+    parameter = _shown_parameter(node, options.layout.get(key, ()))
     if key in options.cut:
         code.replace(node, Text(f"\n\n{_CUT}\n\n"), recursive=False)
-    elif parameter is not None and node.has(parameter):
+    elif parameter is not None:
         shown = node.get(parameter).value
         _scrub(shown, tables, options)
+        if key in options.blocks:
+            shown.insert(0, "\n\n")
+            shown.append("\n\n")
         code.replace(node, shown, recursive=False)
     else:
         code.replace(node, Text(TEMPLATE_MARK), recursive=False)
 
 
+def _shown_parameter(node: Template, names: str | tuple[str, ...]) -> str | None:
+    """The first of the layout parameters that the template has and that holds more
+    than a number (``{{Sütunlu liste|2|...}}`` gives its column count first)."""
+    for name in (names,) if isinstance(names, str) else names:
+        if node.has(name) and not str(node.get(name).value).strip().isdigit():
+            return name
+    return None
+
+
 def _scrub_tag(
-    code: Wikicode, node: Tag, tables: list[Table | Code] | None, options: WikitextOptions
+    code: Wikicode, node: Tag, tables: list[_Collected] | None, options: WikitextOptions
 ) -> None:
     tag = str(node.tag).strip().lower()
     markup = (node.wiki_markup or "").strip()
@@ -600,6 +800,11 @@ def _scrub_tag(
     elif tag in _CODE_TAGS and tables is not None:
         tables.append(_code_block(node, tag))
         code.replace(node, Text(f"\n\n{_TABLE}{len(tables) - 1}\n\n"), recursive=False)
+    elif tag == "math" and tables is not None and len(tables) < _FORMULA_LIMIT:
+        tex = _normalize_spaces(str(node.contents or ""))
+        tables.append(Formula(f"${tex}$" if tex else ""))
+        reference = chr(_FORMULA_BASE + len(tables) - 1)
+        code.replace(node, Text(TEMPLATE_MARK + reference), recursive=False)
     elif tag in _MARKED_TAGS:
         code.replace(node, Text(TEMPLATE_MARK), recursive=False)
     elif tag == "gallery":

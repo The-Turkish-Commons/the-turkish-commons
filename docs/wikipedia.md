@@ -102,7 +102,8 @@ tables are converted from the wikitext (`the_turkish_commons.core.wikitable`):
   `kazandı`, `·`, `!`), and icons or notes without text (`bayraksimge`, `efn`). Other templates
   are removed.
 - A table with a single cell is a layout box: its text becomes a paragraph.
-- Columns that are empty in every row are dropped, and a cell whose text is only attributes
+- Columns that are empty in every row are dropped, also when they have a header (with at least two
+  data rows), and a cell whose text is only attributes
   (`style=...`, often left by a template such as `{{oBoş}}`) is read as attributes with an empty
   cell.
 - Some tables are not written as plain `{| ... |}` blocks, and are repaired before parsing:
@@ -122,6 +123,17 @@ navigation-box lines with edit addresses, the text of wiki links left in bracket
 (`[[...]]`), links to a Wikibooks shelf (`Kitaplık:`), Wikibooks navigation lines ("Yemek listesine
 dön", "Önceki ders -- Sonraki ders", "Önceki 1 2 3 Sonraki"), and empty parentheses left where an
 image or a template stood (`Divehi ()`) are removed.
+
+**Quotes, HTML cells and boxes.** Bold and italic quotes are removed as MediaWiki reads them
+(`strip_quotes`), so an apostrophe among them stays (`''Armada'''nın` → `Armada'nın`), in table cells
+and in text, but not inside formulas and code. HTML `<tr>`, `<td>` and `<th>` tags inside a
+wikitext table become table rows and cells. `<includeonly>` content is removed before parsing.
+Language tags after a name (`[en]`, `[Wikidata]`), the name of a template that does not exist
+(left in A as a red link), and the text of match boxes ("X v Y" with no score) are removed. Lines
+of a box's parameters (`| altyazı = …`) that reach the text because the box does not parse are
+dropped; the text after them on the same line (often the lead sentence) is kept. Lines made only
+of `<math>` formulas are kept as `$TeX$` where A has them only as flattened symbols. Quotation
+and column-list templates keep their text as a paragraph or list of its own.
 
 **Broken templates.** A template whose wikitext is wrong (an unclosed infobox, a parameter
 without a value, a stray `}}`) is shown by Wikipedia as text and reaches the search text. Outside
