@@ -326,3 +326,16 @@ def test_table_cells_with_attributes_are_not_box_parameters() -> None:
     source = "Giriş.\n| şampiyon = [[Real Madrid CF|Real Madrid]]\nX bir kupadır."
     lines = [e.text for e in page_structure(source).elements if isinstance(e, Line)]
     assert lines == ["Giriş. X bir kupadır."]
+
+
+def test_link_beside_a_bracketed_tag_is_not_a_nested_list() -> None:
+    assert strip_leftover_markup("[[H2O]] [en]") == "H2O"
+    assert strip_leftover_markup("x = [[1, 2], [3, 4]]") == "x = [[1, 2], [3, 4]]"
+
+
+def test_line_start_does_not_take_a_formula_end() -> None:
+    text = "{\\displaystyle |q|<1} (için yakınsaktır."
+    position = text.index("için")
+    start = wiki_extract._back_over_lead(text, position, ["("])
+    assert text[start:] == "(için yakınsaktır."
+    assert wiki_extract._back_over_lead("a ; \\, b", 7, [";", "\\", ","]) == 2
