@@ -60,6 +60,8 @@ def test_colour_column_is_dropped() -> None:
 def test_layout_table_of_lists_becomes_lists() -> None:
     wikitext = "{|\n|\n* Ali\n* Veli\n|\n* Ayşe\n* Fatma\n|}"
     assert convert(wikitext) == "- Ali\n- Veli\n\n- Ayşe\n- Fatma"
+    labelled = "{|\n|\n'''Şehirler'''\n* Calw\n* Nagold\n|\nBeldeler\n* Dobel\n* Ebhausen\n|}"
+    assert convert(labelled) == ("Şehirler\n\n- Calw\n- Nagold\n\nBeldeler\n\n- Dobel\n- Ebhausen")
 
 
 def test_absolute_value_is_not_a_table_row() -> None:

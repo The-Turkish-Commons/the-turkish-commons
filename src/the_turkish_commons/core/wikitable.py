@@ -438,6 +438,8 @@ class _Cell:
     rowspan: int
     items: tuple[str, ...] = ()
     """The cell's list items, when it holds a list (``*`` or ``#`` lines)."""
+    lead: str = ""
+    """The cell's text before its list, such as a label ("Şehirler")."""
 
 
 _LIST_ITEM_LINE = re.compile(r"^[ \t]*[*#]+[ \t]*(.*\S)", re.MULTILINE)
@@ -457,6 +459,10 @@ def _cell(tag: Tag) -> _Cell:
     items = tuple(
         item for item in (render_cell(mwparserfromhell.parse(line)) for line in found) if item
     )
+    first = _LIST_ITEM_LINE.search(raw)
+    lead = render_cell(mwparserfromhell.parse(raw[: first.start()])) if first else ""
+    if len(items) < 2:
+        items, lead = (), ""
     text = render_cell(tag.contents) if tag.contents is not None else ""
     colspan, rowspan = _span(tag, "colspan"), _span(tag, "rowspan")
     if _ATTRIBUTES_ONLY.match(text):
@@ -470,7 +476,7 @@ def _cell(tag: Tag) -> _Cell:
         colspan = max(colspan, _attribute_span(attributes.group(1), "colspan"))
         rowspan = max(rowspan, _attribute_span(attributes.group(1), "rowspan"))
         text = text[attributes.end() :]
-    return _Cell(text.replace("|", "\\|"), colspan, rowspan, items if len(items) >= 2 else ())
+    return _Cell(text.replace("|", "\\|"), colspan, rowspan, items, lead)
 
 
 def _attribute_span(text: str, name: str) -> int:
@@ -531,7 +537,8 @@ def table_to_markdown(table: Tag) -> str:
         parts = [caption] if caption else []
         for cell in rows[0]:
             if cell.items:
-                parts.append("\n".join(f"- {item}" for item in cell.items))
+                items = "\n".join(f"- {item}" for item in cell.items)
+                parts.append(f"{cell.lead}\n\n{items}" if cell.lead else items)
             elif cell.text:
                 parts.append(cell.text)
         return "\n\n".join(parts)
