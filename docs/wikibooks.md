@@ -85,9 +85,13 @@ converted from the wikitext. Two parts of that method matter more for books than
   sentence; a line that explains the `<<` and `>>` operators stays.
 
 A page with no text left is rejected as `empty_text`; a page under 600 characters with no code
-block, no table, no line of prose (more than six words, or three or more with a sentence end) and
-fewer than five glossary lines ("die Uhr: saat", "a = a")
-is a contents page or a stub and is rejected as `no_prose` (`core.wikibooks.has_prose`); one
+block, no table with a data row, no line of prose (more than six words, or three or more with a
+sentence end) and fewer than five glossary lines ("die Uhr: saat", "a = a")
+is a contents page or a stub and is rejected as `no_prose` (`core.wikibooks.has_prose`). A table
+with only a heading row is a book's info box ("Sırpça", "Çağdaş Yunanca") and does not count. On a
+contents page (title ending in `/İçerik` or `/İçindekiler`) list items are chapter names, so only
+lines outside the list count ("C++/Kod Örnekleri/İçerik" is rejected, "Fince/İçindekiler", which
+opens with a paragraph, is kept). One
 that cannot be parsed, as
 `extraction_error`.
 

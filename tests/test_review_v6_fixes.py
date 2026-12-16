@@ -279,3 +279,35 @@ def test_wikibooks_page_bars() -> None:
 )
 def test_wikibooks_prose(text: str, prose: bool) -> None:
     assert has_prose(text) is prose
+
+
+@pytest.mark.parametrize(
+    ("text", "title", "prose"),
+    [
+        (
+            '- Bölüm 1 - İlk program - "Merhaba Dünya"\n- Armstrong sayı',
+            "C++/Kod Örnekleri/İçerik",
+            False,
+        ),
+        (
+            "- Bölüm 1 - Programlama dili nedir?\n- Bölüm 2 - Program nedir?",
+            "C++/Başlangıç/İçerik",
+            False,
+        ),
+        (
+            "Fince yaklaşık altı milyon kişi tarafından konuşulur.\n\n- Alfabe",
+            "Fince/İçindekiler",
+            True,
+        ),
+        ('- Bölüm 1 - İlk program - "Merhaba Dünya"\n- Armstrong sayı', "C++/Kod Örnekleri", True),
+        ("| Belgrad, Knez Mihailova Caddesi | SIRPÇA српски језик |\n|---|---|", "Sırpça", False),
+        (
+            "- Alfabe\n- Dersler\n\n| Ελληνική Δημοκρατία | Κυπριακή Δημοκρατία |\n|---|---|",
+            "Çağdaş Yunanca",
+            False,
+        ),
+        ("| Yıl | Maç |\n|---|---|\n| 2014 | 3 |", "Futbol", True),
+    ],
+)
+def test_wikibooks_contents_and_info_box(text: str, title: str, prose: bool) -> None:
+    assert has_prose(text, title) is prose
