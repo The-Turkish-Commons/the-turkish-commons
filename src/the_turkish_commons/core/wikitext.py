@@ -388,16 +388,19 @@ def _prepare_tables(text: str, verbatim: list[tuple[int, int]]) -> str:
             line = _table_row(line)
             stripped = line.strip()
         if in_rows:
-            ends_rows = templates == 0 and (  # not inside a template in a cell
+            ends_rows = (
                 _HEADING_LINE.match(stripped) is not None
                 or _TEMPLATE_LINE.match(stripped) is not None
-                or (not stripped and not _next_is_table_markup(lines, index))
+                # a blank line inside a template in a cell does not end them
+                or (not stripped and templates == 0 and not _next_is_table_markup(lines, index))
             )
             if ends_rows:
                 out.append("|}")
                 in_rows = False
-            elif templates == 0 and stripped.startswith("|}"):
+                templates = 0
+            elif stripped.startswith("|}"):
                 in_rows = False
+                templates = 0
                 out.append(line)
                 previous = stripped
                 continue

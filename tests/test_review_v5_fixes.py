@@ -16,6 +16,7 @@ from the_turkish_commons.core.wiki_extract import (
 )
 from the_turkish_commons.core.wikibooks import strip_navigation
 from the_turkish_commons.core.wikitable import render_cell, table_to_markdown
+from the_turkish_commons.core.wikitext import _prepare_tables
 
 
 def convert(wikitext: str) -> str:
@@ -180,3 +181,18 @@ def test_template_opened_rows_survive_a_blank_line_in_a_cell_template() -> None:
     text = markdown("Seçim yapıldı. Sonuç böyle oldu.", source)
     assert "| ANAP | 1. Ali; 2. Veli |" in text
     assert "| DYP | 1. Can |" in text
+
+
+def test_template_opened_rows_end_at_their_close_with_an_open_template() -> None:
+    # An unclosed template in the rows must not keep them open past their |}.
+    source = (
+        "Takımlar şunlardır.\n\n{{Sütun-başla}}\n|-\n| {{Harita|yer=\n|}\n\n"
+        '== İstatistikler ==\n\n{| class="wikitable"\n! Oyuncu !! Sayı\n|-\n| Ali || 22\n|}\n\n'
+        "Sezon böyle bitti."
+    )
+    prepared = _prepare_tables(source, [])
+    assert prepared.endswith("Sezon böyle bitti.")
+    assert prepared.count("|}") == 2
+    text = markdown("Takımlar şunlardır. Sezon böyle bitti.", source)
+    assert "## İstatistikler" in text
+    assert "| Ali | 22 |" in text
