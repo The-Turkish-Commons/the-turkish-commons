@@ -331,6 +331,15 @@ def test_table_cells_with_attributes_are_not_box_parameters() -> None:
 def test_link_beside_a_bracketed_tag_is_not_a_nested_list() -> None:
     assert strip_leftover_markup("[[H2O]] [en]") == "H2O"
     assert strip_leftover_markup("x = [[1, 2], [3, 4]]") == "x = [[1, 2], [3, 4]]"
+    assert (
+        strip_leftover_markup("Pilot [[[Türkçe]]: Günler Sonra]") == "Pilot [Türkçe: Günler Sonra]"
+    )
+
+
+def test_links_in_brackets_and_math_in_a_line() -> None:
+    ipa = "[[[benjamino]] [en:Help]](telaffuz)"
+    assert strip_leftover_markup(ipa) == "[benjamino en:Help(telaffuz)"
+    assert strip_leftover_markup("$[[3,4]]=3$ ve [[Burgtheater]]") == "$[[3,4]]=3$ ve Burgtheater"
 
 
 def test_line_start_does_not_take_a_formula_end() -> None:
