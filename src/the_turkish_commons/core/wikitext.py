@@ -36,6 +36,7 @@ _GALLERY = "\ue001"
 _CUT = "\ue004"  # a template whose rendered text is cut (``WikitextOptions.cut``)
 _ITEM = "\ue002"  # followed by one list markup character: *, #, ; or :
 _TABLE = "\ue003"  # followed by the index of the table or code block in the section
+_START = "\ue005"  # around the number of an item of an ``<ol start="17">`` list
 # After TEMPLATE_MARK, a character from this private-use plane names a formula: its
 # index in the section's collected blocks is the character minus the base.
 _FORMULA_BASE = 0xF0000
@@ -111,6 +112,9 @@ _INTERLANGUAGE = re.compile(r"^\s*[a-z]{2,3}(-[a-z]+)*\s*:")
 _SHELF = re.compile(r"^\s*:?\s*(kitaplık|shelf)\s*:", re.IGNORECASE)  # Wikibooks navigation
 _REMOVED_LINKS = (_MEDIA_OR_CATEGORY, _INTERLANGUAGE, _SHELF)
 _ITEM_MARKUP = re.compile(f"{_ITEM}[*#;:]")
+_OL_OPEN = re.compile(r"<ol\b([^<>]*)>(?![^\n]*</ol)", re.IGNORECASE)
+_OL_START = re.compile(r"\bstart\s*=\s*[\"']?(\d+)", re.IGNORECASE)
+_START_NUMBER = re.compile(f"{_START}(\\d+){_START}")
 _TOKEN = re.compile(rf"\w+|{TEMPLATE_MARK}")
 _WORD_TOKEN = re.compile(r"\w+")
 _WORD_CHAR = re.compile(r"\w")
@@ -203,6 +207,8 @@ class Line:
     line is a ``<math>`` formula; else empty. The search text may have such formulas
     only as flattened symbols (Wikibooks, some Wikipedia pages): then the line is
     taken from here."""
+    start: int = 0
+    """For an item of an HTML list opened with ``<ol start="17">``, its number; else 0."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -604,11 +610,12 @@ class _Builder:
         for node in [node for node in code.nodes if isinstance(node, Heading)]:
             code.remove(node, recursive=False)
         body = str(code.strip_code(normalize=True, collapse=True, keep_template_params=False))
+        body = _number_open_lists(body)
         for paragraph in body.split("\n\n"):
             self._add_paragraph(paragraph, tables)
 
     def _add_paragraph(self, paragraph: str, tables: list[_Collected]) -> None:
-        units: list[tuple[str, list[_Raw]]] = []  # (list marker, wrapped lines)
+        units: list[tuple[str, list[_Raw], int]] = []  # (list marker, wrapped lines, start)
         for raw in paragraph.split("\n"):
             stripped = raw.strip(" \t\xa0")
             if stripped.startswith(_TABLE) and stripped[1:].isdigit():
@@ -628,6 +635,10 @@ class _Builder:
             if _is_box_parameter(stripped):
                 continue  # a box's parameter left outside it by a box closed too early
             marker, rest = _split_marker(stripped)
+            start = 0
+            numbered = _START_NUMBER.match(rest)
+            if numbered:
+                start, rest = int(numbered.group(1)), rest[numbered.end() :].lstrip(" \t\xa0")
             if not _WORD_CHAR.search(_ITEM_MARKUP.sub("", rest).replace(TEMPLATE_MARK, "")):
                 formula = _formula_line(rest, tables)
                 if formula:
@@ -645,19 +656,21 @@ class _Builder:
                 units[-1][1].append(_Raw(rest, indent))  # a wrapped line of the same paragraph
                 self.lines_joined += 1
             else:
-                units.append((marker, [_Raw(rest, indent)]))
+                units.append((marker, [_Raw(rest, indent)], start))
         self._flush(units, tables)
 
-    def _flush(self, units: list[tuple[str, list[_Raw]]], tables: Sequence[_Collected]) -> None:
+    def _flush(
+        self, units: list[tuple[str, list[_Raw], int]], tables: Sequence[_Collected]
+    ) -> None:
         lines: list[Line] = []
-        for marker, parts in units:
+        for marker, parts, start in units:
             raw_line = _ITEM_MARKUP.sub(" ", " ".join(part.text for part in parts))
             tokens = tuple(_TOKEN.findall(raw_line))
             if all(token == TEMPLATE_MARK for token in tokens):
                 continue
             text = _plain_line(raw_line)
             formula = _formula_text(raw_line, tables)
-            lines.append(Line(text, tokens, self.block + 1, marker, _pieces(parts), formula))
+            lines.append(Line(text, tokens, self.block + 1, marker, _pieces(parts), formula, start))
         units.clear()
         if lines:
             self.block += 1
@@ -836,6 +849,31 @@ def _scrub_tag(
         code.replace(node, _poem_lines(node.contents), recursive=False)
     elif node.contents is not None:
         _scrub(node.contents, tables, options)
+
+
+def _number_open_lists(body: str) -> str:
+    """Number the items of an HTML list that starts past 1 (``<ol start="17">``, often
+    the second column of a seed list) and is never closed: its ``<li>`` items, already
+    list items, up to the first line that is not one, get their own numbers, so the list
+    goes on from 17 and an item dropped on the way does not shift the rest."""
+    if "<ol" not in body.lower():
+        return body
+    lines = body.split("\n")
+    number = 0  # the number of the next item; 0 outside such a list
+    for index, line in enumerate(lines):
+        opened = _OL_OPEN.search(line)
+        if opened:
+            start = _OL_START.search(opened.group(1))
+            number = int(start.group(1)) if start and int(start.group(1)) > 1 else 0
+            continue
+        if not number:
+            continue
+        if not line.lstrip(" \t").startswith(_ITEM + "*"):
+            number = 0
+            continue
+        lines[index] = line.replace(_ITEM + "*", f"{_ITEM}#{_START}{number}{_START}", 1)
+        number += 1
+    return "\n".join(lines)
 
 
 def _poem_lines(contents: Wikicode) -> Wikicode:
