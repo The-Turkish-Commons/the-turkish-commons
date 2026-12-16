@@ -443,3 +443,14 @@ def test_reader_rejections(tmp_path: Path, record: dict[str, Any], reason: str |
     assert rejection.get("reason") == reason
     if reason is None:
         assert document.text.startswith("Bu Tebliğ")
+
+
+def test_reader_title_on_one_line(tmp_path: Path) -> None:
+    paths = tmp_path / "paths.txt"
+    paths.write_text("x\n")
+    reader = MevzuatReader(tmp_path, paths, "2026-12-15")
+    base = {"key": "9.5.1", "mevzuat_tur": "9", "mevzuat_no": "1", "mevzuat_tertip": "5"}
+    body = "<p>ÖRNEK</p><p>TEBLİĞ</p><p>" + "Bu Tebliğ bir örnektir. " * 6 + "</p>"
+    document = reader._document({**base, "title": "ÖRNEK\r\nTEBLİĞ", "html": body})
+    assert document.metadata["title"] == "ÖRNEK TEBLİĞ"
+    assert document.text.startswith("Bu Tebliğ")

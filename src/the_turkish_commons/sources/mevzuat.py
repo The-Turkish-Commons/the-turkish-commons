@@ -102,7 +102,7 @@ class MevzuatReader(JsonlReader):
             "source_id": SOURCE_ID,
             "source_doc_id": key,
             "url": document_url(record),
-            "title": str(record.get("title") or "").strip() or None,
+            "title": " ".join(str(record.get("title") or "").split()) or None,  # one line
             "snapshot": self.snapshot,
             "fetch_date": record.get("fetch_date"),
             "rights_basis": "official_text",
