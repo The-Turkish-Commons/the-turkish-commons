@@ -125,7 +125,8 @@ tables are converted from the wikitext (`the_turkish_commons.core.wikitable`):
   beside the party name in election tables) is dropped, and the text moves to the first column it
   spans that is kept; a header row is not counted when the table has three or more rows.
 - A table of one row whose cells are lists of two or more items is a layout table: its cells
-  become lists, one after another.
+  become lists, one after another, each after the text that comes before its list in the cell
+  (a label such as "Şehirler" or "Beldeler").
 - A row start is `|-` or `|+` not followed by a digit, so a formula such as `|-6|=6` at the start
   of a line is not read as table markup.
 
