@@ -37,6 +37,7 @@ from the_turkish_commons.core.ids import document_id
 from the_turkish_commons.core.wiki_extract import extract_article, to_markdown
 from the_turkish_commons.core.wikipedia import (
     WIKIDATA_HUMANS_QUERY,
+    WIKIPEDIA_OPTIONS,
     exclusion,
     parse_wikidata_humans,
 )
@@ -183,7 +184,9 @@ class CirrusWikipediaReader(CirrusDumpReader):
             return document
         try:
             extraction = extract_article(
-                str(record.get("text") or ""), str(record.get("source_text") or "")
+                str(record.get("text") or ""),
+                str(record.get("source_text") or ""),
+                WIKIPEDIA_OPTIONS,
             )
         except Exception as error:  # one unparsable page must not stop a whole dump file
             mark_rejected(document, READER_STEP, "extraction_error", type(error).__name__)

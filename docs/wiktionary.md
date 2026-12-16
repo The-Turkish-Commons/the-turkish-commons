@@ -74,8 +74,13 @@ prefix is added at release, as for Wikipedia.
 
 `doc_type` is `inflected_form` when every kept definition of the page comes from an inflection
 template, `entry` otherwise (decision F2-3 of the phase 2 plan: inflected forms are included and
-marked). A page with a Türkçe section but no kept definition is rejected as `no_definitions`; one
-that cannot be parsed, as `extraction_error`.
+marked). A definition written out by hand in the same words ("aktarılmak fiilinin bildirme kipi
+geniş zaman 1. çokluk şahıs olumlu çekimi") counts as an inflection too. A page with a Türkçe
+section but no kept definition is rejected as `no_definitions`; one that cannot be parsed, as
+`extraction_error`. An inflected form that negates `-(y)Abil-` ("atabilmeyeceksin",
+"görebilmezlermiş") is rejected as `negated_ability_form`: inflection tables generate these, but
+Turkish writes `-(y)AmA-` ("atamayacaksın"). The verbal noun ("abanabilmelerimiz") is kept. The
+v0.1-dev3 release had 785 such pages.
 
 `source_id = "wiktionary_tr"`; `source_doc_id` is the page ID; `url` is the entry page; `snapshot`
 is the dump name (`trwiktionary_content-<YYYYMMDD>`); `fetch_date` is the date the dump file was
