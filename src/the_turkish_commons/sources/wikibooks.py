@@ -14,7 +14,9 @@ Options:
 Each primary page in a content namespace (books, the Yemek cookbook and Vikiçocuk)
 becomes a document whose text is extracted like a Wikipedia article's
 (``the_turkish_commons.core.wiki_extract``), or a reader rejection
-(``excluded_book``, ``translation_pending``, ``empty_text``, ``extraction_error``).
+(``excluded_book``, ``translation_pending``, ``print_version``, ``empty_text``,
+``extraction_error``). Progress notes, page bars and back links that Wikibooks
+templates put in the text are removed (``strip_navigation``).
 Redirects and other namespaces are not documents and are only counted. The
 snapshot is the dump name (``trwikibooks_content-<YYYYMMDD>``) and the fetch date
 the date the dump file was last written.
@@ -32,7 +34,13 @@ from datatrove.data import Document, DocumentsPipeline
 
 from the_turkish_commons.core.ids import document_id
 from the_turkish_commons.core.wiki_extract import extract_article, to_markdown
-from the_turkish_commons.core.wikibooks import DOC_TYPES, book_name, exclusion, full_title
+from the_turkish_commons.core.wikibooks import (
+    DOC_TYPES,
+    book_name,
+    exclusion,
+    full_title,
+    strip_navigation,
+)
 from the_turkish_commons.core.wikitext import heading_key
 from the_turkish_commons.dt.steps import READER_STEP, add_flag, mark_rejected
 from the_turkish_commons.sources import cirrus
@@ -135,7 +143,7 @@ class CirrusWikibooksReader(CirrusDumpReader):
         except Exception as error:  # one unparsable page must not stop the dump
             mark_rejected(document, READER_STEP, "extraction_error", type(error).__name__)
             return document
-        document.text = to_markdown(extraction.blocks)
+        document.text = strip_navigation(to_markdown(extraction.blocks))
         stats = dataclasses.asdict(extraction.stats)
         metadata["extraction"] = stats
         metadata["dropped_sections"] = list(extraction.dropped_sections)

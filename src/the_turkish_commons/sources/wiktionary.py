@@ -6,7 +6,9 @@ https://dumps.wikimedia.org/other/cirrus_search_index/<YYYYMMDD>/index_name=trwi
 Each article page with a Türkçe section becomes a document with its definitions and
 editor examples (``the_turkish_commons.core.wiktionary``) and a ``doc_type`` of ``entry``
 or ``inflected_form``. A page whose Türkçe section has no definition left is rejected
-(``no_definitions``); one that cannot be parsed, as ``extraction_error``. Pages without
+(``no_definitions``); one that cannot be parsed, as ``extraction_error``. An inflected
+form that negates ``-(y)Abil-`` (``atabilmeyeceksin``), which inflection tables generate
+but Turkish does not write, is rejected as ``negated_ability_form``. Pages without
 a Türkçe section (words of other languages only) are not documents and are only counted
 (``skipped_no_turkish``), like redirects and other namespaces. The snapshot is the dump
 name (``trwiktionary_content-<YYYYMMDD>``) and the fetch date the date the dump file was
@@ -22,7 +24,13 @@ from typing import Any
 from datatrove.data import Document
 
 from the_turkish_commons.core.ids import document_id
-from the_turkish_commons.core.wiktionary import entry_markdown, extract_entry, turkish_section
+from the_turkish_commons.core.wiktionary import (
+    INFLECTED_FORM,
+    entry_markdown,
+    extract_entry,
+    is_negated_ability,
+    turkish_section,
+)
 from the_turkish_commons.dt.steps import READER_STEP, mark_rejected
 from the_turkish_commons.sources import cirrus
 from the_turkish_commons.sources.cirrus import CirrusDumpReader
@@ -87,6 +95,10 @@ class CirrusWiktionaryReader(CirrusDumpReader):
             self.stat_update(f"unknown_template:{name}")
         if not entry.parts:
             mark_rejected(document, READER_STEP, "no_definitions", None)
+            return document
+        if entry.doc_type == INFLECTED_FORM and is_negated_ability(title):
+            self.stat_update("negated_ability_form")
+            mark_rejected(document, READER_STEP, "negated_ability_form", None)
             return document
         metadata["doc_type"] = entry.doc_type
         self.stat_update(f"doc_type_{entry.doc_type}")
