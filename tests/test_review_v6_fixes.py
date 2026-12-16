@@ -15,6 +15,7 @@ import mwparserfromhell
 import pytest
 
 from the_turkish_commons.core.mevzuat import html_to_text, tidy_text
+from the_turkish_commons.core.wiki_extract import extract_article, to_markdown
 from the_turkish_commons.core.wikibooks import has_prose, strip_navigation
 from the_turkish_commons.core.wikitable import table_to_markdown
 from the_turkish_commons.sources.mevzuat import MevzuatReader
@@ -311,3 +312,16 @@ def test_wikibooks_prose(text: str, prose: bool) -> None:
 )
 def test_wikibooks_contents_and_info_box(text: str, title: str, prose: bool) -> None:
     assert has_prose(text, title) is prose
+
+
+def test_html_list_from_17_keeps_its_numbers() -> None:
+    # The seed list of 2006 Wimbledon: 1-16 in wikitext, 17-32 in an <ol> never closed.
+    wikitext = (
+        "Liste:\n# Ayşe\n# Fatma\n{{Sütun-2}}\n"
+        '<ol start="17">\n<li>{{IRE}}\n<li>Ali\n<li>Veli\n\nSon.'
+    )
+    result = to_markdown(extract_article("Liste: Ayşe Fatma Ali Veli Son.", wikitext).blocks)
+    assert "1. Ayşe\n2. Fatma" in result
+    assert "18. Ali\n19. Veli" in result  # the flag-only item 17 is dropped, not renumbered
+    closed = 'Liste:\n<ol start="3">\n<li>Ali</li>\n<li>Veli</li>\n</ol>\n\nSon.'
+    assert "- Ali\n- Veli" in to_markdown(extract_article("Liste: Ali Veli Son.", closed).blocks)

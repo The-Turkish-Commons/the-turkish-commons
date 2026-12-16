@@ -223,6 +223,8 @@ class OutputLine:
     """List markup of the wikitext line (``*``, ``#*``, ...); empty for paragraph text."""
     origin: Literal["a", "b"] = "a"
     """``a``: text located in the search text; ``b``: the wikitext's own rendering."""
+    start: int = 0
+    """The item's own number, for an HTML list that starts past 1; else 0."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -1214,13 +1216,13 @@ def _build_blocks(
             close()
         elif isinstance(element, Line) and index in spans and element.pieces:
             text = _split_pieces(a_text, words, located[index], spans[index], element.pieces)
-            add(OutputLine(text, element.marker), element.block)
+            add(OutputLine(text, element.marker, start=element.start), element.block)
         elif isinstance(element, Line) and index in spans:
             start, end = spans[index]
             text = _normalize(a_text[start:end])
             if element.formula_text and not _MATH_TEX.search(text):
                 text = element.formula_text  # its formulas are only flattened symbols in A
-            add(OutputLine(text, element.marker), element.block)
+            add(OutputLine(text, element.marker, start=element.start), element.block)
         elif isinstance(element, Line):
             following = bisect_right(order, index)
             kept = counts.kept_gaps.get(order[following]) if following < len(order) else None
@@ -1241,7 +1243,7 @@ def _build_blocks(
                 or element.formula_text
                 or element.text
             )
-            add(OutputLine(text, element.marker, "b"), element.block)
+            add(OutputLine(text, element.marker, "b", element.start), element.block)
             counts.fallback_lines += 1
             counts.fallback_chars += len(element.text)
     close()
@@ -1285,7 +1287,7 @@ def _render_lines(lines: Sequence[OutputLine]) -> list[str]:
             continue
         indent = "  " * (depth - 1)
         if line.marker[-1] == "#":
-            numbers[depth] = numbers.get(depth, 0) + 1
+            numbers[depth] = line.start if line.start else numbers.get(depth, 0) + 1
             rendered.append(f"{indent}{numbers[depth]}. {line.text}")
         else:
             numbers.pop(depth, None)
