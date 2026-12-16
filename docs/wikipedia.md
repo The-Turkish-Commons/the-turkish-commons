@@ -113,6 +113,16 @@ tables are converted from the wikitext (`the_turkish_commons.core.wikitable`):
   heading inside a table does not split it. On the 2026-12-15 review these were the cause of the
   raw table markup left in about 5,400 articles, most of them local election results.
 - IPA templates (`IPA`, `IPA link`, `IPAslink`, `IPAblink`) show their symbols.
+- Percentage templates (`yüzde`, `percentage`) show the percentage in Turkish form (`%36,80`).
+- A cell written with its attributes and no `|` before its text (`|colspan=2 align=center
+  {{N/A|...}}`) takes the span and keeps only the text.
+- A column whose only text is in cells that span from it into the next columns (a colour column
+  beside the party name in election tables) is dropped, and the text moves to the first column it
+  spans that is kept; a header row is not counted when the table has three or more rows.
+- A table of one row whose cells are lists of two or more items is a layout table: its cells
+  become lists, one after another.
+- A row start is `|-` or `|+` not followed by a digit, so a formula such as `|-6|=6` at the start
+  of a line is not read as table markup.
 
 **Math.** A `<math>` formula is shown by Wikipedia as MathML symbols followed by its TeX source
 (`{\displaystyle ...}`), and both reach the search text. The TeX is kept as `$tex$` and the
@@ -134,8 +144,17 @@ Language tags after a name (`[en]`, `[Wikidata]`), the name of a template that d
 (left in A as a red link), and the text of match boxes ("X v Y" with no score) are removed. Lines
 of a box's parameters (`| altyazı = …`) that reach the text because the box does not parse are
 dropped; the text after them on the same line (often the lead sentence) is kept. Lines made only
-of `<math>` formulas are kept as `$TeX$` where A has them only as flattened symbols. Quotation
-and column-list templates keep their text as a paragraph or list of its own.
+of `<math>` formulas are kept as `$TeX$` where A has them only as flattened symbols; the
+flattened symbols in A between such lines, and after a formula line that goes on with words
+("... olarak verilir."), are cut, so the formula is written once. Quotation
+and column-list templates keep their text as a paragraph or list of its own. Quotes left in the
+text outside `$...$` math stand for an apostrophe inside a word (`Babil''e` → `Babil'e`), for
+quotation marks around words (`''The Experts''` → `"The Experts"`) and for nothing alone. HTML
+list items (`<ol start="17"><li>...`) become `- ` items, a line of cell attributes alone
+(`| width="33%" valign="top" |`) and a line of empty parentheses are dropped, and two maintenance
+banners that reach the text ("Bu sayfa Vikikitap'a taşınmaya adaydır. ...", "Bu sayfada devam eden
+bir çalışma vardır. ...") are removed. Language tags are removed only after a Latin-script word,
+so "Д д [d]" and a cell "| [d] |" (sounds) stay.
 
 **Broken templates.** A template whose wikitext is wrong (an unclosed infobox, a parameter
 without a value, a stray `}}`) is shown by Wikipedia as text and reaches the search text. Outside

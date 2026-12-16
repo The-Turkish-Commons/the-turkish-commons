@@ -345,14 +345,59 @@ def _section(text: str, name: str, *, begin: bool, end: bool, title: str) -> str
 _SECTION_TAG = re.compile(r"<section\s+(?:begin|end)\s*=[^>]*>", re.IGNORECASE)
 
 
+FRONT_MATTER_WORDS = 40
+"""A scanned page with at most this many words, none of its lines a sentence of
+``SENTENCE_WORDS`` words or more and none a shorter sentence (four words or more that end
+with a full stop), is front matter when it comes before the text."""
+SENTENCE_WORDS = 10
+_SENTENCE_END_WORDS = 4
+
+
+_CATEGORY_LINK = re.compile(r"\[\[\s*(?:Kategori|Category)\s*:[^\]]*\]\]", re.IGNORECASE)
+
+
+def is_contents_page(source_text: str, title: str) -> bool:
+    """A work's page that only lists links to its chapters (``* [[<title>/<chapter>|...]]``),
+    beside its header box: a table of contents, which has no text of its own."""
+    code = mwparserfromhell.parse(source_text)
+    for template in code.filter_templates(recursive=False):
+        code.remove(template)
+    lines = [line.strip() for line in _CATEGORY_LINK.sub("", str(code)).split("\n")]
+    lines = [line for line in lines if line]
+    chapter = re.compile(rf"\[\[\s*(?:{re.escape(title)})?/", re.IGNORECASE)
+    return bool(lines) and all(
+        line[0] in "*#:" and chapter.search(line) is not None for line in lines
+    )
+
+
+def is_front_matter(body: str) -> bool:
+    """A cover, title or imprint page: a few short lines (a title, the author, the
+    publisher and the year), or nothing."""
+    lines = mwparserfromhell.parse(re.sub(r"<br\s*/?>", "\n", body)).strip_code().split("\n")
+    words = [len(line.split()) for line in lines]
+    sentences = [
+        line
+        for line, count in zip(lines, words, strict=True)
+        if count >= SENTENCE_WORDS
+        or (count >= _SENTENCE_END_WORDS and line.rstrip().endswith((".", "!", "?", "…")))
+    ]
+    return sum(words) <= FRONT_MATTER_WORDS and not sentences
+
+
 def transcluded_text(
-    tag: Tag, pages: Mapping[str, str], available: Callable[[str], list[int]]
+    tag: Tag,
+    pages: Mapping[str, str],
+    available: Callable[[str], list[int]],
+    *,
+    skip_front_matter: bool = False,
 ) -> str:
     """The wikitext a ``<pages>`` tag shows: its pages' bodies, joined by blank lines.
 
     ``fromsection`` cuts the first page before the section's ``<section begin>``,
     ``tosection`` the last page after its ``<section end>``, ``onlysection`` every page to
-    the section. A missing page or section raises ``TransclusionError``.
+    the section. A missing page or section raises ``TransclusionError``. With
+    ``skip_front_matter``, the cover, title and imprint pages before the first page of
+    text are left out (``is_front_matter``).
     """
     titles = page_titles(tag, available)
     from_section = _attribute(tag, "fromsection")
@@ -369,7 +414,10 @@ def transcluded_text(
             body = _section(body, from_section, begin=True, end=False, title=title)
         if to_section and position == len(titles) - 1:
             body = _section(body, to_section, begin=False, end=True, title=title)
-        bodies.append(_SECTION_TAG.sub("", body).strip("\n"))
+        body = _SECTION_TAG.sub("", body).strip("\n")
+        if skip_front_matter and not any(part.strip() for part in bodies) and is_front_matter(body):
+            continue
+        bodies.append(body)
     return "\n\n".join(body for body in bodies if body.strip())
 
 
@@ -393,13 +441,23 @@ def referenced_indexes(source_text: str) -> set[str]:
 
 
 def expand_pages(
-    source_text: str, pages: Mapping[str, str], available: Callable[[str], list[int]]
+    source_text: str,
+    pages: Mapping[str, str],
+    available: Callable[[str], list[int]],
+    *,
+    skip_front_matter: bool = False,
 ) -> str:
-    """The page's wikitext with each ``<pages>`` tag replaced by the text it shows."""
+    """The page's wikitext with each ``<pages>`` tag replaced by the text it shows.
+
+    With ``skip_front_matter`` (a work's main page, which shows the book from its cover),
+    the first tag leaves out the cover, title and imprint pages."""
     if "<pages" not in source_text.lower():
         return source_text
     code = mwparserfromhell.parse(source_text)
-    for tag in [node for node in code.filter_tags() if str(node.tag).strip().lower() == "pages"]:
-        text = transcluded_text(tag, pages, available)
+    tags = [node for node in code.filter_tags() if str(node.tag).strip().lower() == "pages"]
+    for position, tag in enumerate(tags):
+        text = transcluded_text(
+            tag, pages, available, skip_front_matter=skip_front_matter and position == 0
+        )
         code.replace(tag, Text(f"\n\n{text}\n\n"))
     return str(code)

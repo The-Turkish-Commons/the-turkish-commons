@@ -101,6 +101,10 @@ _NAV_LINE = re.compile(
 )
 # A line of table markup with nothing but attributes, left when a table was not closed
 # (an outer layout table around other tables): ``{| table width=100% | width=50% |``.
+# ``| width="33%" valign="top" |``: a cell's attributes, of a table that did not parse.
+_CELL_ATTRIBUTES_LINE = re.compile(
+    r"\s*\|\s*(?:[\w-]+\s*=\s*(?:\"[^\"\n]*\"|'[^'\n]*'|[^\s|\"']+)\s*)+\|\s*"
+)
 _TABLE_MARKUP_LINE = re.compile(
     r"\s*(?:\{\||\|\}|\|-(?!-))"
     r"(?:\s*+(?:[\w-]++(?:\s*=\s*(?:\"[^\"\n]*+\"|'[^'\n]*+'|[^\s|\"']++))?+|\|))*+\s*"
@@ -108,6 +112,22 @@ _TABLE_MARKUP_LINE = re.compile(
 # Parentheses that only held an image or a template without text: ``Divehi ()``. Not
 # a call in code: ``int main ()`` at the end of a line, ``Yazdir ();``, ``Yazdir () const``.
 _EMPTY_PARENS = re.compile(r"(?:^|[ \t])\([ \t]*[,;:]?[ \t]*\)(?=[ \t]+(?!const\b|\{)|[,.:])")
+# Maintenance banners that the search text keeps (the others are left out of it).
+_BANNER = re.compile(
+    r"(?:Bu sayfa Vikikitap'a taşınmaya adaydır\..*?Vikikitap'a da taşınamazlar\."
+    r"(?: Bkz\. Vikipedi:Silinmeye aday sayfalar/\S[^\n]*)?"
+    r"|Bu sayfada devam eden bir çalışma vardır\..*?şablon sayfadan kaldırılacaktır\."
+    r")[ \t]*"
+)
+# An HTML list left in the text (``<ol start="17">`` and ``<li>`` items on one line).
+_HTML_LIST = re.compile(r"</?(?:ol|ul)\b[^<>]*>|</li>", re.IGNORECASE)
+_HTML_ITEM = re.compile(r"<li\b[^<>]*>", re.IGNORECASE)
+# Bold and italic quotes that the search text shows because the wikitext had them
+# wrong: two or three apostrophes.
+_QUOTES_IN_WORD = re.compile(r"(?<=\w)'{2,3}(?=\w)")
+_QUOTED = re.compile(r"'{2,3}([^'\n]{1,300}?)'{2,3}")
+_QUOTES = re.compile(r"(?<=\S)'{2,3}|'{2,3}(?=\S)")  # not "tek tırnak '' ile", about quotes
+_EMPTY_PARENS_LINE = re.compile(r"[ \t]*\([ \t]*\)[ \t]*")
 # A line of code: an empty ``()`` there is a call, not a leftover.
 _CODE_LINE = re.compile(r"[{}]|::|<<|->|;\s*$")
 # Link markup that the search text kept because the wikitext had it wrong: ``[[a|[b]]``,
@@ -116,7 +136,7 @@ _LINK_LEFTOVER = re.compile(
     r"\[\[?(?P<target>[^\[\]|\n]+)(?:\|\[?(?P<shown>[^\[\]|\n]+))?\]\]\]?"
     r"|\[\[(?P<target2>[^\[\]|\n]+)\|(?P<shown2>[^\[\]|\n]+)\](?!\])"
 )
-_RAW_TABLE_MARKUP = re.compile(r"\{\||\|\}|\|-(?!-)")
+_RAW_TABLE_MARKUP = re.compile(r"\{\||\|\}|\|-(?![-\d])")  # not ``|-6|``, an absolute value
 # Leftover template markup (``_drop_templates``).
 _UNSET_PARAMETER = re.compile(r"\{\{\{[^{}\n]*\}\}\}")
 _INLINE_MATH = re.compile(r"(\$[^$\n]+\$)")
@@ -317,9 +337,12 @@ _LANGUAGE_CODES = (
     "nb|az|ka|hy|ca|la|id|vi|th|eu|et|lv|lt|sk|sl|ms|ur|hi|bn|ta|kk|uz|ky|tk|tt|ba|ku|"
     "ckb|arz|sq|mk|bs|be|eo|is|ga|cy|gl|af|sw|tl|ps|ug|mn|ceb"
 )
-_LANGUAGE_TAG = re.compile(rf"(?<=\S) \[(?:{_LANGUAGE_CODES}|Wikidata|d)\](?!\()")
+_LANGUAGE_TAG = re.compile(
+    rf"(?<=[A-Za-z\u00c0-\u024f0-9)\"'\u2019]) \[(?:{_LANGUAGE_CODES}|Wikidata|d)\](?!\()"
+)
 """``Junge Adler [de]``: an interlanguage link template shows the language of the
-article that the Turkish one does not have yet."""
+article that the Turkish one does not have yet. It follows a Latin-script word, so
+"Д д [d]" or a table cell "| [d] |" (sounds in IPA) is kept."""
 
 
 def strip_leftover_markup(text: str, *, table: bool = False) -> str:
@@ -338,18 +361,51 @@ def strip_leftover_markup(text: str, *, table: bool = False) -> str:
         if (
             _EDIT_URL.search(line)
             or _TABLE_MARKUP_LINE.fullmatch(line)
+            or _CELL_ATTRIBUTES_LINE.fullmatch(line)
             or _NAV_LINE.fullmatch(line)
             or _TAG_LINE.fullmatch(line)
+            or _EMPTY_PARENS_LINE.fullmatch(line)
         ):
-            continue  # a navigation box or line, or table markup
+            continue  # a navigation box or line, table markup, or "()" left of a file link
         cleaned = _strip_links(line)
         cleaned = _STRIPPED_MARKUP.sub(_one_space, cleaned)
         if not _CODE_LINE.search(cleaned):
             cleaned = _LANGUAGE_TAG.sub("", _EMPTY_PARENS.sub("", cleaned))
+            cleaned = _BANNER.sub("", _fix_quotes(cleaned))
+            if not table and _HTML_ITEM.search(cleaned):
+                lines.extend(_html_items(cleaned))
+                continue
+            cleaned = _HTML_LIST.sub("", cleaned)
         cleaned = cleaned.rstrip()
         if cleaned.strip() or not line.strip():
             lines.append(cleaned)
     return "\n".join(lines).strip("\n")
+
+
+def _fix_quotes(line: str) -> str:
+    """Bold and italic quotes left in the text, outside ``$...$`` math: within a word
+    (``Babil''e``) they stand for an apostrophe, around words for quotation marks,
+    and alone next to a word (``Luchs''``) they are dropped; alone between spaces they are
+    text about quote characters and stay."""
+    if "''" not in line:
+        return line
+    parts = _INLINE_MATH.split(line)
+    for index in range(0, len(parts), 2):  # odd indexes are math
+        part = _QUOTES_IN_WORD.sub("'", parts[index])
+        part = _QUOTED.sub(lambda match: f'"{match.group(1).strip()}"', part)
+        parts[index] = _QUOTES.sub("", part)
+    return "".join(parts)
+
+
+def _html_items(line: str) -> list[str]:
+    """A line with an HTML list (``<ol start="17"> <li>A <li>B``) as Markdown items."""
+    first, *items = _HTML_ITEM.split(line)
+    lines = [_HTML_LIST.sub("", first).rstrip()] if _HTML_LIST.sub("", first).strip() else []
+    for item in items:
+        text = _HTML_LIST.sub("", item).strip()
+        if text:
+            lines.append(f"- {text}")
+    return lines
 
 
 def _strip_links(line: str) -> str:
@@ -977,6 +1033,11 @@ def _handle_gap(
         # The gap is the formulas' rendering: their TeX from the wikitext is kept.
         counts.cut_chars += len(gap.strip())
         return
+    if _is_formula_lines_rendering(gap, between, current, elements, located):
+        # The rendering of formula lines across a heading, or of the formula that
+        # starts the next line: their TeX from the wikitext is kept.
+        counts.cut_chars += len(gap.strip())
+        return
     # Other A text is there too, which the formulas cannot be told apart from: the
     # gap is handled as without them, and they are left out so as not to be shown twice.
     counts.hidden_formulas |= formulas
@@ -1018,6 +1079,44 @@ def _is_rendering(gap: str, formulas: set[int], elements: Sequence[object]) -> b
         if isinstance(element := elements[index], Formula)
     )
     allowed = len(_ALNUM.findall(_TEX_COMMAND.sub("", tex)))
+    return len(_ALNUM.findall(_without_tex(gap))) <= 1.5 * allowed + 6
+
+
+def _is_formula_lines_rendering(
+    gap: str,
+    between: range,
+    current: int,
+    elements: Sequence[object],
+    located: dict[int, _Span],
+) -> bool:
+    """Whether the gap is only the rendering of formulas that are kept as TeX: lines of
+        formulas alone between (list items too), lines with formulas between that were not
+        found in A (their ``formula_text`` is kept), and the formulas that start the next line
+        or follow its first word or two (a line whose words were found after them, which
+    then takes its ``formula_text``).
+
+        Headings and boxes between are allowed: the search text has no text for them.
+    """
+    tex: list[str] = []
+    for index in between:
+        element = elements[index]
+        if isinstance(element, Formula):
+            tex.append(element.markdown)
+        elif isinstance(element, Line) and element.formula_text:
+            tex.append(element.formula_text)  # not found in A: taken from the wikitext
+        elif not isinstance(element, SectionHeading | Boundary):
+            return False
+    following = elements[current]
+    if (
+        isinstance(following, Line)
+        and following.formula_text
+        and TEMPLATE_MARK in following.tokens[:3]
+        and located[current].start_evidence
+    ):
+        tex.append(following.formula_text)
+    if not tex:
+        return False
+    allowed = len(_ALNUM.findall(_TEX_COMMAND.sub("", "".join(tex))))
     return len(_ALNUM.findall(_without_tex(gap))) <= 1.5 * allowed + 6
 
 

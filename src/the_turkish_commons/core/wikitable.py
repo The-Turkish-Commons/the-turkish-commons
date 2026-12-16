@@ -220,6 +220,33 @@ def _joined(args: Args) -> str:
     return ", ".join(value.strip() for value in args.positional if value.strip())
 
 
+_TURKISH_NUMBER = re.compile(r"^\d{1,3}(?:\.\d{3})+(?:,\d+)?$|^\d+(?:,\d+)?$")
+
+
+def _number(text: str) -> float | None:
+    """A number written the Turkish way (``1.314``, ``29,4``) or the English way."""
+    text = text.strip().replace("\u00a0", "").replace(" ", "")
+    if _TURKISH_NUMBER.match(text):
+        text = text.replace(".", "").replace(",", ".")
+    else:
+        text = text.replace(",", "")
+    try:
+        return float(text)
+    except ValueError:
+        return None
+
+
+def _percentage(args: Args) -> str:
+    """``yüzde``/``percentage``: the first number as a share of the second, with the
+    given number of decimals, written the Turkish way (``%36,80``)."""
+    part, whole = _number(args.get(1)), _number(args.get(2))
+    if part is None or not whole:
+        return ""
+    decimals = args.get(3).strip()
+    places = int(decimals) if decimals.isdigit() and int(decimals) <= 6 else 0
+    return "%" + f"{100 * part / whole:.{places}f}".replace(".", ",")
+
+
 def _fixed(text: str) -> Resolver:
     return lambda args: text
 
@@ -299,6 +326,8 @@ TEMPLATES: dict[str, Resolver] = {
     "diller arası bağlantı": _first,
     "ödül kategorisi": _second_or_first,
     "yatay liste": _joined,
+    "yüzde": _percentage,
+    "percentage": _percentage,
     "ya": lambda args: args.get("text", 1),
     "evet2": lambda args: args.get(1, default="Evet"),
     "başlangıç tarihi": _sortable_date,
@@ -387,11 +416,12 @@ def _render(code: Wikicode, depth: int = 0) -> None:
             _render(node.title, depth)
 
 
-_ATTRIBUTES_ONLY = re.compile(
-    r"""^\s*(?:(?:colspan|rowspan|style|class|align|valign|bgcolor|width|scope)\s*=\s*"""
-    r"""(?:"[^"]*"|'[^']*'|[^\s"']+)\s*)+$""",
-    re.IGNORECASE,
+_ATTRIBUTE = (
+    r"""(?:colspan|rowspan|style|class|align|valign|bgcolor|width|scope)\s*=\s*"""
+    r"""(?:"[^"]*"|'[^']*'|[^\s"'|]+)"""
 )
+_ATTRIBUTES_ONLY = re.compile(rf"^\s*\|?\s*(?:{_ATTRIBUTE}\s*)+\|?\s*$", re.IGNORECASE)
+_ATTRIBUTES_FIRST = re.compile(rf"^\s*((?:{_ATTRIBUTE}\s+)+)(?=\S)", re.IGNORECASE)
 
 
 @dataclass(frozen=True, slots=True)
@@ -399,6 +429,11 @@ class _Cell:
     text: str
     colspan: int
     rowspan: int
+    items: tuple[str, ...] = ()
+    """The cell's list items, when it holds a list (``*`` or ``#`` lines)."""
+
+
+_LIST_ITEM_LINE = re.compile(r"^[ \t]*[*#]+[ \t]*(.*\S)", re.MULTILINE)
 
 
 def _span(tag: Tag, name: str) -> int:
@@ -410,6 +445,11 @@ def _span(tag: Tag, name: str) -> int:
 
 
 def _cell(tag: Tag) -> _Cell:
+    raw = str(tag.contents) if tag.contents is not None else ""
+    found = _LIST_ITEM_LINE.findall(raw)
+    items = tuple(
+        item for item in (render_cell(mwparserfromhell.parse(line)) for line in found) if item
+    )
     text = render_cell(tag.contents) if tag.contents is not None else ""
     colspan, rowspan = _span(tag, "colspan"), _span(tag, "rowspan")
     if _ATTRIBUTES_ONLY.match(text):
@@ -418,7 +458,12 @@ def _cell(tag: Tag) -> _Cell:
         colspan = max(colspan, _attribute_span(text, "colspan"))
         rowspan = max(rowspan, _attribute_span(text, "rowspan"))
         text = ""
-    return _Cell(text.replace("|", "\\|"), colspan, rowspan)
+    elif (attributes := _ATTRIBUTES_FIRST.match(text)) and not tag.attributes:
+        # ``|colspan=2 align=center {{N/A|Adaylıktan çekildi}}``: the same with a text.
+        colspan = max(colspan, _attribute_span(attributes.group(1), "colspan"))
+        rowspan = max(rowspan, _attribute_span(attributes.group(1), "rowspan"))
+        text = text[attributes.end() :]
+    return _Cell(text.replace("|", "\\|"), colspan, rowspan, items if len(items) >= 2 else ())
 
 
 def _attribute_span(text: str, name: str) -> int:
@@ -474,6 +519,15 @@ def table_to_markdown(table: Tag) -> str:
                 rows.append(cells)
     if implicit:
         rows.append(implicit)
+    if len(rows) == 1 and any(cell.items for cell in rows[0]):
+        # A row of columns that hold lists (a layout table): the lists, one after another.
+        parts = [caption] if caption else []
+        for cell in rows[0]:
+            if cell.items:
+                parts.append("\n".join(f"- {item}" for item in cell.items))
+            elif cell.text:
+                parts.append(cell.text)
+        return "\n\n".join(parts)
     grid = _grid(rows)
     if not grid:
         return caption
@@ -491,6 +545,7 @@ def table_to_markdown(table: Tag) -> str:
 
 def _grid(rows: list[list[_Cell]]) -> list[list[str]]:
     placed: dict[tuple[int, int], str] = {}
+    spanned: dict[tuple[int, int], int] = {}  # a cell covered by a colspan -> its first column
     for row_index, cells in enumerate(rows):
         column = 0
         for cell in cells:
@@ -499,15 +554,53 @@ def _grid(rows: list[list[_Cell]]) -> list[list[str]]:
             for down in range(cell.rowspan):
                 for across in range(cell.colspan):
                     placed[(row_index + down, column + across)] = cell.text if across == 0 else ""
+                    if across:
+                        spanned[(row_index + down, column + across)] = column
             column += cell.colspan
     if not placed:
         return []
     height = len(rows)  # spans past the last row are ignored
     width = 1 + max(column for _, column in placed)
-    grid = [[placed.get((row, column), "") for column in range(width)] for row in range(height)]
-    grid = [row for row in grid if any(cell for cell in row)]
+    indexes = [
+        row for row in range(height) if any(placed.get((row, column)) for column in range(width))
+    ]
+    grid = [[placed.get((row, column), "") for column in range(width)] for row in indexes]
     # A column with only its heading filled (its cells were icons or other templates
-    # with no text) says nothing once there are rows below the heading.
-    body = grid[1:] if len(grid) >= 3 else grid
-    kept = [column for column in range(width) if any(row[column] for row in body)]
+    # with no text) says nothing once there are rows below the heading. Nor does one
+    # whose only text is in cells that span into the next columns (a colour bar under
+    # "Kıs." in election tables): that text moves to the first of those columns that
+    # is kept and empty, or the column stays.
+    first = 1 if len(grid) >= 3 else 0
+
+    def counts(row: int, column: int) -> bool:
+        if not grid[row][column]:
+            return False
+        return not any(
+            spanned.get((indexes[row], other)) == column for other in range(column + 1, width)
+        )
+
+    kept = [c for c in range(width) if any(counts(r, c) for r in range(first, len(grid)))]
+    moves: list[tuple[int, int, int]] = []
+    for column in range(width):
+        if column in kept:
+            continue
+        for row in range(len(grid)):
+            if not grid[row][column]:
+                continue
+            over = [
+                c
+                for c in kept
+                if spanned.get((indexes[row], c)) == column
+                and not grid[row][c]
+                and (row, c) not in {(r, t) for r, _, t in moves}
+            ]
+            if over:
+                moves.append((row, column, over[0]))
+            elif row >= first:
+                kept.append(column)
+                break
+    kept.sort()
+    for row, column, target in moves:
+        if column not in kept:
+            grid[row][target] = grid[row][column]
     return [[row[column] for column in kept] for row in grid]

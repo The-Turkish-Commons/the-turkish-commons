@@ -343,6 +343,10 @@ def _inside(position: int, spans: list[tuple[int, int]]) -> bool:
     return any(start <= position < end for start, end in spans)
 
 
+_ROW_START = re.compile(r"\|[-+](?![\d.,])")
+"""``|-`` or ``|+`` starting a table row or caption; not ``|-6|=6`` (an absolute value)."""
+
+
 def _prepare_tables(text: str, verbatim: list[tuple[int, int]]) -> str:
     """Make tables that MediaWiki shows but the parser would not see into ordinary tables.
 
@@ -403,7 +407,7 @@ def _prepare_tables(text: str, verbatim: list[tuple[int, int]]) -> str:
                     previous = stripped
                 continue
         if at_top and (
-            stripped.startswith(("|-", "|+"))
+            _ROW_START.match(stripped) is not None
             or (
                 stripped.startswith(("!", "|"))
                 and not stripped.startswith("|}")
@@ -813,6 +817,16 @@ def _scrub_tag(
         code.replace(node, Text(" "), recursive=False)
     elif tag in _LIST_TAGS and markup and markup[-1] in _LIST_MARKUP:
         code.replace(node, Text(_ITEM + markup[-1]), recursive=False)
+    elif tag == "li" and node.wiki_markup is None:
+        # An HTML list item (``<ol start="17">`` and ``<li>`` lines): a list item of its
+        # own, also when the items share a line.
+        index = code.index(node)
+        start = index == 0 or str(code.nodes[index - 1]).endswith("\n")
+        item = Wikicode([Text(("" if start else "\n") + _ITEM + "*")])
+        if node.contents is not None:
+            _scrub(node.contents, tables, options)
+            item.append(node.contents)
+        code.replace(node, item, recursive=False)
     elif tag == "poem" and node.contents is not None:
         _scrub(node.contents, tables, options)
         code.replace(node, _poem_lines(node.contents), recursive=False)
