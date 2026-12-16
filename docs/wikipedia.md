@@ -122,7 +122,9 @@ spaced-out symbols before it are removed (`latex_math`).
 navigation-box lines with edit addresses, the text of wiki links left in brackets by source typos
 (`[[...]]`), links to a Wikibooks shelf (`Kitaplık:`), Wikibooks navigation lines ("Yemek listesine
 dön", "Önceki ders -- Sonraki ders", "Önceki 1 2 3 Sonraki"), and empty parentheses left where an
-image or a template stood (`Divehi ()`) are removed.
+image or a template stood (`Divehi ()`) are removed. Brackets inside `$...$` math are left alone,
+and so is a line whose brackets are a list of lists (`[[1, 2], [3, 4]]`, sibling lists with only
+separators between them); a link inside brackets (`[[[Arapça]]: ...]`) is not such a list.
 
 **Quotes, HTML cells and boxes.** Bold and italic quotes are removed as MediaWiki reads them
 (`strip_quotes`), so an apostrophe among them stays (`''Armada'''nın` → `Armada'nın`), in table cells
