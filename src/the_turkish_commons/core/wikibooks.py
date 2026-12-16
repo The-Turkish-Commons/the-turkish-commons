@@ -37,6 +37,14 @@ _NAVIGATION_LINE = re.compile(
 # Dolmalar", "< Programlama"; one in front of other text: "< Kitaplık:Dil Konuyla ...".
 _BREADCRUMB_LINE = re.compile(r"[ \t]*<[ \t]+[^<>\n]{1,80}")
 _BREADCRUMB = re.compile(r"^[ \t]*<[ \t]+Kitaplık:\S+[ \t]+")
+# A bar to the previous and next pages: "<< Biyokimya'ya giriş | Termodinamik | Kataliz",
+# "←Kurulum | Notasyon Kuralları→", "← Kullanılan Diyagramlar — Origami — ... →".
+_ARROW_LINE = re.compile(r"[ \t]*(?:<<|←)[^\n]{0,400}|[ \t]*(?:→|←)[ \t]*")
+_SENTENCE_END = re.compile(r"\w[.!?…][\"\u201d\u2019)]*(?:\s|$)")
+_ITEM_MARK = re.compile(r"^\s*(?:[-*#>]+|\d+[.)])\s*")
+
+NO_PROSE_LENGTH = 600
+"""A page shorter than this with no sentence in it is a list of names (``no_prose``)."""
 
 
 class Exclusion(NamedTuple):
@@ -74,8 +82,9 @@ def exclusion(
 
 
 def strip_navigation(text: str) -> str:
-    """Remove the progress notes, page bars, back links and breadcrumbs ("< Yemek
-    listesine dön") that Wikibooks templates put in a page's text, and drop the lines
+    """Remove the progress notes, page bars, back links, breadcrumbs ("< Yemek
+    listesine dön") and bars to the previous and next pages ("<< Giriş | Termodinamik |
+    Kataliz") that Wikibooks templates put in a page's text, and drop the lines
     left empty by them. Code blocks are left as they are."""
     lines = []
     in_code = False
@@ -85,9 +94,31 @@ def strip_navigation(text: str) -> str:
         if in_code or line.startswith("```"):
             lines.append(line)
             continue
-        if _NAVIGATION_LINE.fullmatch(line) or _BREADCRUMB_LINE.fullmatch(line):
+        if (
+            _NAVIGATION_LINE.fullmatch(line)
+            or _BREADCRUMB_LINE.fullmatch(line)
+            or (_ARROW_LINE.fullmatch(line) and not _SENTENCE_END.search(line))
+        ):
             continue
         cleaned = _PAGER.sub("", _PROGRESS.sub("", _BREADCRUMB.sub("", line)))
         if cleaned.strip() or not line.strip():
             lines.append(cleaned.rstrip())
     return re.sub(r"\n{3,}", "\n\n", "\n".join(lines)).strip("\n")
+
+
+def has_prose(text: str) -> bool:
+    """Whether a page holds text, not only a list of names.
+
+    A page of :data:`NO_PROSE_LENGTH` characters or more, or with code or a table, has
+    text; so has one with a line of more than six words, or a sentence of three words
+    or more. A book's contents ("İçindekiler - Giriş - Action türleri"), a list of
+    commands or the words of a lesson are not text.
+    """
+    if len(text) >= NO_PROSE_LENGTH or "```" in text:
+        return True
+    for line in text.split("\n"):
+        line = _ITEM_MARK.sub("", line).strip()
+        words = len(line.split())
+        if line.startswith("|") or words > 6 or (words >= 3 and _SENTENCE_END.search(line)):
+            return True
+    return False

@@ -39,6 +39,7 @@ from the_turkish_commons.core.wikibooks import (
     book_name,
     exclusion,
     full_title,
+    has_prose,
     strip_navigation,
 )
 from the_turkish_commons.core.wikitext import heading_key
@@ -153,6 +154,9 @@ class CirrusWikibooksReader(CirrusDumpReader):
             self.stat_update(f"dropped_section:{heading_key(title_dropped)}")
         if not document.text.strip():
             mark_rejected(document, READER_STEP, "empty_text", None)
+        elif not has_prose(document.text):
+            self.stat_update("no_prose")
+            mark_rejected(document, READER_STEP, "no_prose", f"{len(document.text)} characters")
         elif book in self.language_lesson_books:
             add_flag(document, LANGUAGE_LESSON)
             self.stat_update(LANGUAGE_LESSON)
