@@ -440,6 +440,8 @@ class _Cell:
     """The cell's list items, when it holds a list (``*`` or ``#`` lines)."""
     lead: str = ""
     """The cell's text before its list, such as a label ("Şehirler")."""
+    header: bool = False
+    """A heading cell (``!``)."""
 
 
 _LIST_ITEM_LINE = re.compile(r"^[ \t]*[*#]+[ \t]*(.*\S)", re.MULTILINE)
@@ -491,7 +493,8 @@ def _cell(tag: Tag) -> _Cell:
         colspan = max(colspan, _attribute_span(attributes.group(1), "colspan"))
         rowspan = max(rowspan, _attribute_span(attributes.group(1), "rowspan"))
         text = text[attributes.end() :]
-    return _Cell(text.replace("|", "\\|"), colspan, rowspan, items, lead)
+    header = str(tag.tag).lower() == "th"
+    return _Cell(text.replace("|", "\\|"), colspan, rowspan, items, lead, header)
 
 
 def _attribute_span(text: str, name: str) -> int:
@@ -557,19 +560,99 @@ def table_to_markdown(table: Tag) -> str:
             elif cell.text:
                 parts.append(cell.text)
         return "\n\n".join(parts)
+    # Rows of empty cells above the table (a coloured bar over the heading) are not rows.
+    while rows and not any(cell.text.strip() or cell.rowspan > 1 for cell in rows[0]):
+        rows = rows[1:]
+    before, rows, after = _outside_rows(rows)
+    if (
+        len(rows) > 2
+        and len(rows[0]) == 1
+        and rows[0][0].header
+        and rows[0][0].colspan > 1
+        and all(cell.header for cell in rows[1])
+    ):
+        # A title across the whole table ("Japonya" over "Yıl | Maç | Gol") is a line above it.
+        before = [*before, _plain(rows[0][0])]
+        rows = rows[1:]
     grid = _grid(rows)
     if not grid:
-        return caption
+        return "\n\n".join(part for part in (caption, *before, *after) if part)
     width = max(len(row) for row in grid)
     if len(grid) == 1 and width == 1:
-        return "\n\n".join(part for part in (caption, grid[0][0]) if part)
-    lines = [caption] if caption else []
+        return "\n\n".join(part for part in (caption, *before, grid[0][0], *after) if part)
+    headings = 0
+    while (
+        headings < min(len(rows), 3)
+        and len(rows[headings]) > 1
+        and all(cell.header for cell in rows[headings])
+    ):
+        headings += 1
+    spans = any(cell.colspan > 1 or cell.rowspan > 1 for cell in rows[0])
+    if 2 <= headings < len(grid) and spans:
+        # A heading over two or three rows ("Adaylık" over "Parti", "Aday") is one row.
+        # A cell that spans rows sits in each of them, so it is named once.
+        merged = []
+        for c in range(width):
+            pieces: list[str] = []
+            for row in grid[:headings]:
+                if c < len(row) and row[c] and (not pieces or pieces[-1] != row[c]):
+                    pieces.append(row[c])
+            merged.append(" ".join(pieces))
+        grid = [merged, *grid[headings:]]
+    lines = [caption] if caption and not before else []
     for index, row in enumerate(grid):
         padded = row + [""] * (width - len(row))
         lines.append("| " + " | ".join(padded) + " |")
         if index == 0:
             lines.append("|" + "---|" * width)
-    return "\n".join(lines)
+    above = [caption, *before] if before else []
+    return "\n\n".join(part for part in (*above, "\n".join(lines), *after) if part)
+
+
+def _plain(cell: _Cell) -> str:
+    return cell.text.replace("\\|", "|").strip()
+
+
+_NOTE_ROW = re.compile(r"[^:|\n]{2,40}:\s*\S")
+"""A row across the table that labels a note: "Kaynak: YerelNET", "Seçilen Başkan: ..."."""
+
+
+def _outside_rows(rows: list[list[_Cell]]) -> tuple[list[str], list[list[_Cell]], list[str]]:
+    """Rows that are not part of the table's grid: lines before it and after it.
+
+    Before: rows of cells above the table's heading row ("Toplam seçmen sayısı",
+    "Toplam sandık sayısı" over their figures, above "Parti | Aday | Oy"). Two such
+    rows become one line of labels and values. After: rows at the end with one cell
+    across the table that is a labelled note ("Kaynak: YerelNET", "Seçilen Başkan: ...").
+    """
+    before: list[str] = []
+    heading = next(
+        (i for i, row in enumerate(rows[:4]) if len(row) >= 2 and all(c.header for c in row)),
+        None,
+    )
+    # A one-cell heading row right above the heading row ("Sonuçlar") titles the table.
+    titles = [row for row in rows[:heading] if len(row) == 1 and row[0].header] if heading else []
+    top = [row for row in rows[:heading] if row not in titles] if heading else []
+    if heading and top and not any(cell.header for row in top for cell in row):
+        labels, values = [*top, []][:2]
+        if len(top) == 2 and len(labels) == len(values) and all(map(_plain, labels)):
+            before.append(
+                "; ".join(f"{_plain(a)}: {_plain(b)}" for a, b in zip(labels, values, strict=True))
+            )
+        else:
+            before.extend(" ".join(_plain(c) for c in row if _plain(c)) for row in top)
+        before.extend(_plain(row[0]) for row in titles)
+        rows = rows[heading:]
+    after: list[str] = []
+    while (
+        len(rows) > 2
+        and len(rows[-1]) == 1
+        and rows[-1][0].colspan >= 2
+        and _NOTE_ROW.match(_plain(rows[-1][0]))
+    ):
+        after.insert(0, _plain(rows[-1][0]))
+        rows = rows[:-1]
+    return [line for line in before if line], rows, [line for line in after if line]
 
 
 def _grid(rows: list[list[_Cell]]) -> list[list[str]]:

@@ -39,6 +39,7 @@ from the_turkish_commons.core.mevzuat import (
     remove_signature_block,
     split_title,
     strip_index_header,
+    tidy_text,
 )
 from the_turkish_commons.dt.steps import READER_STEP, mark_rejected
 from the_turkish_commons.sources.registry import SourceInputs, SourceSpec
@@ -150,6 +151,8 @@ class MevzuatReader(JsonlReader):
         elif (length := body_length(title, document.text)) < MIN_BODY:
             self.stat_update("no_body")
             mark_rejected(document, READER_STEP, "no_body", f"{length} characters of body")
+        else:
+            document.text = tidy_text(document.text)
         return document
 
 

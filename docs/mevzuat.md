@@ -54,7 +54,19 @@ They become `out_of_scope` rejections.
   row with a cell of several paragraphs keeps those paragraphs as they are, and tables nested in
   it are converted in place. Scripts and styles are removed. `<sup>` footnote marks become `[n]`
   (`[*]` for an asterisk), m2 and cm3 become m² and cm³, a power after a number is written `10^6`,
-  and a superscript "o" after a number is a degree sign. The header (number, dates, Official
+  and a superscript "o" or "0" after a number is a degree sign. A unit superscript is read as
+  one after a unit in either case (`M²`, `CM³`), never as a footnote mark.
+- Tables, further: cells that span rows (`rowspan`) keep their columns; heading rows with spans
+  are merged into one header row; empty rows of a numbered form are dropped; a row of cells that
+  each list several items (seed varieties) is a table when it has three or more filled cells of at
+  most 500 characters. Two-column rows stay "Label value" lines unless the first row is two short
+  labels and every row under it holds only figures, so that a document's identity block (Kurum,
+  Sayı, Tarih) is not a table.
+- After the checks above, paragraphs that only point to a link ("... için tıklayınız"), lines of
+  underscores (signature or form rules) and footnote marks glued to the next word (`[2]Madde` →
+  `[2] Madde`) are removed or fixed (`core.mevzuat.tidy_text`). Letter-spaced words in older
+  texts ("T O P L A M") are left as they are: the spaces between words are lost there too, and
+  formulas such as "k x p x 60" look the same. The header (number, dates, Official
   Gazette) and the amendment footnotes at the end are kept.
 - The title lines at the start of a text are removed, because the release writes the title once as
   a `# title` heading. Pages write the title over several lines, with footnote marks, other case
