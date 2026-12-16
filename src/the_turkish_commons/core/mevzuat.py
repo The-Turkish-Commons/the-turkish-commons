@@ -58,6 +58,8 @@ class _Context:
 
     paragraphs: list[str] = field(default_factory=list)
     text: list[str] = field(default_factory=list)
+    rowspan: int = 1
+    colspan: int = 1
 
     def flush(self) -> None:
         paragraph = _clean("".join(self.text))
@@ -73,24 +75,36 @@ class _Table:
     implicit: bool = False
     """Opened by a row or cell outside any table; closed with that row or cell."""
     rows: list[list[str]] = field(default_factory=list)
-    """Rows of one-paragraph cells not yet written (empty cells kept, as "")."""
+    """Rows of one-paragraph cells not yet written, one string per grid column ("" if empty)."""
+    spans: list[list[tuple[int, int, int]]] = field(default_factory=list)
+    """For each row in ``rows``, its cells' (column, colspan, rowspan)."""
+    carry: dict[int, int] = field(default_factory=dict)
+    """Grid columns still covered by a cell of an earlier row (``rowspan``): rows left."""
 
 
-_UNITS = frozenset({"m", "cm", "mm", "km", "dm", "m.", "cm.", "mm.", "km."})
+_UNIT = re.compile(r"(?:^|[^a-zA-ZçğıöşüÇĞİÖŞÜâîû])(?:m|cm|mm|km|dm|Nm|nm|M|CM|MM|KM)\.?$")
+"""A unit just before a ``<sup>``: "5 m", "kg/cm", "(m", "250.000m", "Nm" (normal m³)."""
 _SUPERSCRIPTS = {"2": "\u00b2", "3": "\u00b3"}
 _MARK = re.compile(r"^[(\[]?(\d{1,3}|\*)[)\]]?$")
 
 
 def _superscript(content: str, before: str) -> str:
-    """Text for a ``<sup>``: a footnote mark becomes ``[n]``, m2 becomes m², 10^6 stays one."""
+    """Text for a ``<sup>``: a footnote mark becomes ``[n]``, m2 becomes m², 10^6 stays one.
+
+    A space at the end of the ``<sup>`` ("cm<sup>3 </sup>ve") is kept after it.
+    """
+    text = _mark(content, before)
+    return text + " " if content[-1:].isspace() and text != content else text
+
+
+def _mark(content: str, before: str) -> str:
+    if content.strip() in ("o", "0") and before.rstrip()[-1:].isdigit():
+        return "\u00b0"  # 20 <sup>o</sup>C, 300 <sup>0</sup>C
     mark = _MARK.match(content.strip())
     if mark is None:
-        if content.strip() in ("o", "0") and before.rstrip()[-1:].isdigit():
-            return "\u00b0"  # 20 <sup>o</sup>C
         return content
     value = mark.group(1)
-    word = before.split()[-1] if before.split() else ""
-    if value in _SUPERSCRIPTS and word.lower() in _UNITS and before[-1:] != " ":
+    if value in _SUPERSCRIPTS and _UNIT.search(before[-12:]) and before[-1:] != " ":
         return _SUPERSCRIPTS[value]
     if value != "*" and before[-1:].isdigit() and not content.strip().startswith(("(", "[")):
         return "^" + value
@@ -132,7 +146,10 @@ class _Collector(HTMLParser):
             if table.row is None:
                 table.row = []
             self._end_cell(table)
-            table.cell = _Context()
+            spans = dict(attrs)
+            table.cell = _Context(
+                rowspan=_span(spans.get("rowspan")), colspan=_span(spans.get("colspan"))
+            )
         elif tag == "br":
             self._context().text.append(" ")
         elif tag == "sup":
@@ -186,36 +203,36 @@ class _Collector(HTMLParser):
         row, table.row = table.row, None
         if not row:
             return
-        cells = [cell.paragraphs for cell in row]
+        cells, spans = _place(table, row)
         filled = [paragraphs for paragraphs in cells if paragraphs]
         if all(len(paragraphs) == 1 and "\n" not in paragraphs[0] for paragraphs in filled):
             if filled:
                 table.rows.append([paragraphs[0] if paragraphs else "" for paragraphs in cells])
+                table.spans.append(spans)
+        elif _list_cells(table, filled):  # a data row whose cells list several items
+            table.rows.append(["; ".join(paragraphs) for paragraphs in cells])
+            table.spans.append(spans)
         else:  # a layout table: its cells hold the document's paragraphs
             target = self._write_rows(table)
             for paragraphs in filled:
                 target.paragraphs.extend(paragraphs)
 
     def _write_rows(self, table: _Table) -> _Context:
-        """Write the table's pending rows to the enclosing cell or the document."""
+        """Write the table's pending rows to the enclosing cell or the document.
+
+        Runs of rows with two or more cells become markdown tables (``_runs``),
+        other rows a line each; a header over several rows is one row (``_merge_header``).
+        """
         target = self._context()
         target.flush()
-        rows = [_header_row(row) for row in table.rows]
-        table.rows = []
-        start = 0
-        while start < len(rows):  # runs of rows with two or more cells, and the others
-            several = _width(rows[start]) >= 2
-            end = start
-            while end < len(rows) and (_width(rows[end]) >= 2) == several:
-                end += 1
-            run = rows[start:end]
-            if several and len(run) >= 2 and max(map(_width, run)) >= 3:
-                target.paragraphs.append(_markdown_table(run))
+        rows = _merge_header(table.rows, table.spans)
+        rows = [_header_row(row) for row in rows if not _empty_numbered(row)]
+        table.rows, table.spans = [], []
+        for block in _runs(rows):
+            if isinstance(block, str):
+                target.paragraphs.append(block)
             else:
-                for row in run:
-                    filled = [cell for cell in row if cell]
-                    target.paragraphs.append((" " if len(filled) <= 2 else " | ").join(filled))
-            start = end
+                target.paragraphs.append(_markdown_table(block))
         return target
 
     def _close_table(self) -> None:
@@ -232,6 +249,174 @@ class _Collector(HTMLParser):
 
 def _width(row: list[str]) -> int:
     return sum(1 for cell in row if cell)
+
+
+def _span(value: str | None) -> int:
+    try:
+        return min(max(int(str(value).strip()), 1), 100)
+    except ValueError:
+        return 1
+
+
+def _place(
+    table: _Table, row: list[_Context]
+) -> tuple[list[list[str]], list[tuple[int, int, int]]]:
+    """The row's cells on the table's grid: each cell at its column, then empty columns
+    for its colspan, and empty cells where a cell of an earlier row spans down (rowspan)."""
+    covered = {column: rows for column, rows in table.carry.items() if rows > 0}
+    grid: dict[int, list[str]] = {}
+    spans: list[tuple[int, int, int]] = []
+    carry: dict[int, int] = {column: rows - 1 for column, rows in covered.items() if rows > 1}
+    column = 0
+    for cell in row:
+        while column in covered:
+            column += 1
+        grid[column] = cell.paragraphs
+        if cell.paragraphs:
+            spans.append((column, cell.colspan, cell.rowspan))
+        if cell.rowspan > 1:
+            for offset in range(cell.colspan):
+                carry[column + offset] = cell.rowspan - 1
+        column += cell.colspan
+    table.carry = carry
+    width = max([column, *(index + 1 for index in covered)])
+    return [grid.get(index, []) for index in range(width)], spans
+
+
+_ITEM = 100
+_CELL = 500
+"""Longest paragraph of a data cell that lists items ("Dogridge", "Ramsey", ...)."""
+
+
+def _list_cells(table: _Table, filled: list[list[str]]) -> bool:
+    """Whether a row with cells of several paragraphs continues a data table: the table has
+    data rows already, and the row has three or more cells or cells that list short items
+    (the varieties of a plant). A layout table has one or two cells of whole paragraphs."""
+    if (
+        len(table.rows) >= 1
+        and len(filled) >= 3
+        and all(len(" ".join(cell)) <= _CELL for cell in filled)
+    ):
+        return True
+    return (
+        len(table.rows) >= 2
+        and len(filled) >= 2
+        and all(len(paragraph) <= _ITEM for cell in filled for paragraph in cell)
+    )
+
+
+_NUMBER = re.compile(r"^\d{1,3}\.?$")
+_FIGURE = re.compile(r"^[\d\s.,/:%()\u2013-]+$")
+"""A cell that is a number, a date or an amount: data, not a header."""
+
+
+def _empty_numbered(row: list[str]) -> bool:
+    """A row with only its sequence number ("2.") filled: a blank line of a form."""
+    filled = [cell for cell in row if cell]
+    return len(row) >= 2 and len(filled) == 1 and bool(_NUMBER.match(row[0]))
+
+
+def _merge_header(
+    rows: list[list[str]], spans: list[list[tuple[int, int, int]]]
+) -> list[list[str]]:
+    """Rows with a header over two or three lines, the first row taking the others' cells.
+
+    The first row is a header over several lines when its cells span rows ("Motor Silindir
+    Hacmi" over "1-3 yaş", "4-6 yaş") or a cell spans columns that the next row names
+    ("TÜR ADI" over "LATİNCE", "TÜRKÇE"). A row with a figure in it is data, and a first
+    row of one cell is a caption ("Yönetmeliğin Yayımlandığı Resmî Gazete'nin").
+    """
+    if len(rows) < 2 or _width(rows[0]) < 2:
+        return rows
+    depth = max(rowspan for _, _, rowspan in spans[0])
+    if depth > 1:
+        extra = min(depth, 3) - 1
+    else:
+        named = {column for column, _, _ in spans[1]}
+        wide = [(column, colspan) for column, colspan, _ in spans[0] if colspan > 1]
+        extra = int(any(sum(start <= c < start + n for c in named) >= 2 for start, n in wide))
+    header = list(rows[0])
+    merged = 0
+    for row in rows[1 : 1 + extra]:
+        if any(_FIGURE.match(cell) for cell in row if cell):
+            break
+        header += [""] * (len(row) - len(header))
+        for index, cell in enumerate(row):
+            if cell:
+                header[index] = f"{header[index]} {cell}".strip()
+        merged += 1
+    return [header, *rows[1 + merged :]] if merged else rows
+
+
+_JOINED = 150
+"""Longest line of a table that is kept in it (a sub-heading such as "2-Motosikletler")."""
+
+
+def _cells(row: list[str]) -> list[str]:
+    return [cell for cell in row if cell]
+
+
+def _two_columns(run: list[list[str]]) -> bool:
+    """Two columns of a header ("Tarihi", "Sayısı") and figures under it ("22/3/2012", "28241").
+
+    Two columns of labels and values ("Kurum", "Tarım Bakanlığı") stay lines.
+    """
+    first = _cells(run[0])
+    return (
+        len(first) == 2
+        and not any(char.isdigit() for cell in first for char in cell)
+        and all(len(cell) <= 40 for cell in first)
+        and all(len(cell) <= 80 for row in run for cell in row)
+        and all(_FIGURE.match(cell) for row in run[1:] for cell in _cells(row))
+    )
+
+
+def _runs(rows: list[list[str]]) -> list[str | list[list[str]]]:
+    """Markdown tables (lists of rows) and lines: two or more consecutive rows of two or
+    more cells, one with three or more (or a two-column header and data), make a table;
+    up to three short lines between parts of a table with no new header stay in it."""
+    groups: list[tuple[bool, list[list[str]]]] = []
+    for row in rows:
+        several = _width(row) >= 2
+        if groups and groups[-1][0] == several:
+            groups[-1][1].append(row)
+        else:
+            groups.append((several, [row]))
+    blocks: list[str | list[list[str]]] = []
+    current: list[list[str]] | None = None
+
+    def joins(index: int, header: list[str]) -> bool:
+        """Whether lines at ``index`` sit between parts of the table under ``header``."""
+        several, run = groups[index]
+        following = groups[index + 1] if index + 1 < len(groups) else None
+        return (
+            not several
+            and following is not None
+            and _cells(following[1][0]) != _cells(header)
+            and len(run) <= 3
+            and all(len(_cells(row)[0]) <= _JOINED for row in run)
+        )
+
+    for index, (several, run) in enumerate(groups):
+        if current is not None:
+            if several and _cells(run[0]) != _cells(current[0]):
+                current.extend(run)
+                continue
+            if joins(index, current[0]):
+                current.extend(run)
+                continue
+            current = None
+        wide = several and max(map(_width, run)) >= 3
+        if (several and len(run) >= 2 and (wide or _two_columns(run))) or (
+            wide and index + 1 < len(groups) and joins(index + 1, run[0])
+        ):
+            current = list(run)
+            blocks.append(current)
+            continue
+        for row in run:
+            filled = _cells(row)
+            blocks.append((" " if len(filled) <= 2 else " | ").join(filled))
+    return blocks
 
 
 def _header_row(row: list[str]) -> list[str]:
@@ -484,6 +669,33 @@ def body_length(title: str | None, text: str) -> int:
             continue
         length += len(paragraph)
     return length
+
+
+_LINK_LINE = re.compile(r"\btıklayın(?:ız)?\b[\s.:!)]*$")
+_RULE_LINE = re.compile(r"^[\s.\-=]*_{3,}[\s._\-=]*$")
+_GLUED_MARK = re.compile(r"(\[\d{1,3}\])(?=[A-Za-zÇĞİÖŞÜçğıöşüâîû\d(])")
+
+
+def _lower(text: str) -> str:
+    """Lowercase with the Turkish dotted and dotless i."""
+    return text.replace("I", "ı").replace("İ", "i").lower()
+
+
+def tidy_text(text: str) -> str:
+    """Drop the lines of a page that are not text, and space glued footnote marks.
+
+    Dropped: a short line that only links to an annex or a page ("Ekleri için
+    tıklayınız", "Devamı İçin Tıklayınız"), whose link is not kept, and a line of
+    underscores that separates the footnotes. A footnote mark glued to the next
+    word gets a space: "[5]23/7/2006 tarihli" becomes "[5] 23/7/2006 tarihli".
+    """
+    paragraphs = [
+        paragraph
+        for paragraph in text.split("\n\n")
+        if not _RULE_LINE.match(paragraph)
+        and not (len(paragraph) <= _JOINED and _LINK_LINE.search(_lower(paragraph)))
+    ]
+    return _GLUED_MARK.sub(r"\1 ", "\n\n".join(paragraphs))
 
 
 def letter_share(text: str) -> float:

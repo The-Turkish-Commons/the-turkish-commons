@@ -176,6 +176,37 @@ standings table does not. The 51 raw tables are opened in the middle of
 a paragraph (`... metin {| class=...`), which MediaWiki also shows as text. The 30 unbalanced
 quotes are in the source.
 
+## Sixth review (2026-12-16)
+
+The reviewer read the v6 review files and listed findings for each source. Each was checked
+against the data. Mevzuat counts are documents among the 14,539 downloaded, before and after
+(converted with the old and the new code).
+
+| Pattern (Mevzuat) | Before | After |
+|---|---|---|
+| Unit superscript read as a footnote (`m[2]`, `cm[3]`) | 160 | 10 (real footnotes) |
+| Link-only lines ("... tıklayınız") | 2,578 | 6 (with text after the link) |
+| Lines of underscores | 1,240 | 0 |
+| Footnote mark glued to the next word (`[2]Madde`) | 620 | 0 |
+| Degree read as a footnote (`[0]C`) | 12 | 0 |
+| Documents with a markdown table | 5,414 | 5,614 |
+
+- **Mevzuat tables:** cells that span rows keep their columns (the Official Gazette history
+  table, the Sosyal Yardımlaşma table), heading rows with spans become one header row (Motorlu
+  Taşıtlar table I), empty numbered form rows are dropped, and rows of cells that list varieties
+  become tables (Tohumculuk). Identity blocks (Kurum | value) stay lines.
+- **Wikibooks:** arrow page bars are removed, and 214 pages with no prose (contents pages such as
+  ASP.NET Core 5, SQL/Tüm Komutlar/B, Kanlıkça/Giriş) are rejected as `no_prose`. Ingredient-only
+  recipes go with them.
+- **Wikipedia election tables:** the voter and ballot box counts are one line before the table,
+  "Sonuçlar" a line, the two heading rows one header row, and "Kaynak: YerelNET", "Seçilen
+  Başkan: ..." lines after it. On 6,000 articles with tables, 991 changed, nearly all in their
+  header rows or in title rows that became lines.
+
+Not done: letter-spaced words in older Mevzuat texts (52 documents; see `mevzuat.md`); Python
+examples written as preformatted lines rather than a code block (Python değişkenleri), whose
+`>>>` lines are cut at word boundaries; "'The `burbs" (Rick Ducommun), which is in the source.
+
 ## Plan, in order
 
 1. Convert or drop raw `{|` tables, and remove `colspan`/`rowspan`/`style` attributes left in

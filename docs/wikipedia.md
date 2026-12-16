@@ -129,6 +129,18 @@ tables are converted from the wikitext (`the_turkish_commons.core.wikitable`):
   (a label such as "Şehirler" or "Beldeler"). That text is kept only when it reads as a label:
   one line of at most 80 characters with no table or template markup left in it and no stub
   notice; otherwise the list stands alone, as before.
+- Heading rows (two or three rows of header cells at the top, the first with a span) are one
+  header row: "Adaylık" over "Parti" reads "Adaylık Parti", and a cell that spans both rows is
+  named once. A one-cell row such as "Dünya Şampiyonası" ends the heading.
+- A header cell across the whole table above a header row ("Japonya" over "Yıl | Maç | Gol") is a
+  line of its own above the table. Above data rows (village population tables), it stays the
+  header row.
+- Rows of cells above the heading row (the voter and ballot box counts of election tables) are
+  lines before the table; two rows of labels and values read "Toplam seçmen sayısı: 9.525;
+  Toplam sandık sayısı: 36", and a one-cell heading row between them and the heading ("Sonuçlar")
+  is a line too. Rows at the end with one cell across the table that is a labelled note
+  ("Kaynak: YerelNET", "Seçilen Başkan: ...") are lines after it. Empty rows at the top (a colour
+  bar) are dropped.
 - A row start is `|-` or `|+` not followed by a digit, so a formula such as `|-6|=6` at the start
   of a line is not read as table markup.
 

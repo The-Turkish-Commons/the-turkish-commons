@@ -80,9 +80,14 @@ converted from the wikitext. Two parts of that method matter more for books than
   2019 itibariyle)"), numbered page bars ("Önceki 1 2 3 … 20 Sonraki"), back links on a line of
   their own ("Gambas geri dön"), breadcrumbs to a list or the shelf ("< Yemek listesine dön",
   "< Kitaplık:...") and "Yazdırılabilir HTML Sürümü" lines are removed
-  (`core.wikibooks.strip_navigation`); lines inside code blocks are left as they are.
+  (`core.wikibooks.strip_navigation`); lines inside code blocks are left as they are. Page bars
+  with arrows ("←Kurulum | Notasyon Kuralları→", "<< A | B | C") are removed when they hold no
+  sentence; a line that explains the `<<` and `>>` operators stays.
 
-A page with no text left is rejected as `empty_text`; one that cannot be parsed, as
+A page with no text left is rejected as `empty_text`; a page under 600 characters with no code
+block, no table and no line of prose (more than six words, or three or more with a sentence end)
+is a contents page or a stub and is rejected as `no_prose` (`core.wikibooks.has_prose`); one
+that cannot be parsed, as
 `extraction_error`.
 
 ## Documents

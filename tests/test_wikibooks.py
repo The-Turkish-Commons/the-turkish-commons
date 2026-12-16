@@ -88,8 +88,8 @@ PAGES = [
     page(
         3,
         "Hayvanlar/Kediler",
-        "Kediler miyavlar.\n",
-        "Kediler miyavlar.",
+        "Kediler miyavlar ve süt içer.\n",
+        "Kediler miyavlar ve süt içer.",
         namespace=110,
         namespace_text="Vikiçocuk",
     ),
