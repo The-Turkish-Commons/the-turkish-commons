@@ -355,18 +355,39 @@ def strip_leftover_markup(text: str, *, table: bool = False) -> str:
 
 
 def _is_nested_list(line: str) -> bool:
-    """Whether the line's brackets nest properly and hold more than link markup, as a
-    list of lists does (``[[1, 2], [3]]``): they are text then, not a broken link."""
+    """Whether the line's link-like brackets are a list of lists (``[[1, 2], [3]]``):
+    text then, not a broken link.
+
+    Each bracket group with ``[[`` or ``]]`` must nest properly, hold inner lists
+    (single brackets) and have only separators between them; ``[[H2O]] [en]`` and
+    ``[[a], b [c]]`` are broken links.
+    """
     depth = 0
-    single_open = single_close = False
+    group: list[re.Match[str]] = []
+    groups: list[list[re.Match[str]]] = []
     for match in _BRACKETS.finditer(line):
         run = match.group()
         depth += len(run) if run[0] == "[" else -len(run)
         if depth < 0:
             return False
-        single_open = single_open or run == "["
-        single_close = single_close or run == "]"
-    return depth == 0 and single_open and single_close
+        group.append(match)
+        if depth == 0:
+            groups.append(group)
+            group = []
+    if depth or group:
+        return False
+    linked = [g for g in groups if any(len(m.group()) == 2 for m in g)]
+    return bool(linked) and all(_is_list_group(line, g) for g in linked)
+
+
+def _is_list_group(line: str, group: list[re.Match[str]]) -> bool:
+    if not any(m.group() == "[" for m in group) or not any(m.group() == "]" for m in group):
+        return False
+    return all(
+        not line[closing.end() : opening.start()].strip(" \t,;")
+        for closing, opening in itertools.pairwise(group)
+        if closing.group()[0] == "]" and opening.group()[0] == "["
+    )
 
 
 def _drop_templates(text: str, *, cut_unclosed: bool) -> str:
@@ -868,8 +889,8 @@ def _lead_symbols(a_text: str, words: _Words, span: _Span, line: Line, floor: in
     first word (``\\,`` in a definition list ``; \\, : thin space``), not before
     ``floor``."""
     first = _WORD.search(line.text)
-    lead = sum(not char.isspace() for char in line.text[: first.start() if first else 0])
-    start = _over_symbols(a_text, words.starts[span.start], -1, lead)
+    lead = [char for char in line.text[: first.start() if first else 0] if not char.isspace()]
+    start = _back_over_lead(a_text, words.starts[span.start], lead)
     return max(floor, min(start, _char_span(a_text, words, span)[0]))
 
 
@@ -882,6 +903,22 @@ def _over_symbols(text: str, position: int, step: int, count: int) -> int:
         if not text[index].isspace():
             count -= 1
         position += step
+    return position
+
+
+def _back_over_lead(text: str, position: int, lead: list[str]) -> int:
+    """Move back from ``position`` over spaces and the ``lead`` characters, last first;
+    stop at any other character (``}`` ending a formula before ``(için``)."""
+    expected = lead[::-1]
+    while expected and position > 0:
+        char = text[position - 1]
+        if char.isspace():
+            position -= 1
+        elif char == expected[0]:
+            expected.pop(0)
+            position -= 1
+        else:
+            break
     return position
 
 
