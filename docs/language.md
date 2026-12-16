@@ -82,6 +82,14 @@ gave Turkish less than 1%. Run on the v0.1-dev release with GlotLID, the step fl
 documents (1,981 without `min_chars`), 54 Wiktionary entries (3,487), 140 Wikibooks pages (148) and
 6,862 Wikipedia articles (6,881).
 
+The Wikipedia run configuration sets `min_chars = 150`. In v0.1-dev3, 472 of the 2,171 flagged
+articles had less than 150 characters of prose, and the sampled ones were short Turkish stubs
+(species, villages) whose few words are mostly names; the longer flagged articles are mostly
+Turkish pages full of foreign names and stay flagged.
+
+Two short Tatoeba sentences that the fourth review found dropped are judged on purpose: "2 . 7 .
+11 . 13 + 4 = 2006" is labelled `zxx_Zmth` (not `_Latn`) and the Tatar sentence is in Cyrillic.
+
 **`min_turkish`.** With this option set, documents at or above `min_chars` are judged by the
 probability of Turkish alone (`lid_score`): below `min_turkish` they get `wrong_language`,
 otherwise they pass, whatever the most likely language is and however low its score. It suits

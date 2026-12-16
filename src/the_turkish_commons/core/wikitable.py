@@ -29,6 +29,13 @@ _MEDIA_OR_CATEGORY = re.compile(
 )
 _REMOVED_TAGS = frozenset({"ref", "references", "templatestyles", "indicator", "gallery"})
 _SPACES = re.compile(r"\s+")
+_ICON_START, _ICON_END = "\ue010", "\ue011"
+_ICON = re.compile(f"{_ICON_START}([^{_ICON_END}]*){_ICON_END}")
+_COUNTRY_CODE = re.compile(r"[A-Z]{3}")
+# Layout tags that the wikitext left unclosed or unmatched, which the parser keeps as text.
+_STRAY_TAG = re.compile(
+    r"</?(?:span|font|div|small|big|center|abbr|p|tr|td|th|tbody)\b[^<>]*>", re.IGNORECASE
+)
 _ISO_DATE = re.compile(r"^(-?\d{1,4})-(\d{1,2})(?:-(\d{1,2}))?$")
 _MONTHS = (
     "Ocak",
@@ -192,6 +199,27 @@ def _convert(args: Args) -> str:
     return f"{value} {second}".strip()
 
 
+def _athlete(args: Args) -> str:
+    """``bayraksporcu``/``flagIOCathlete``: a flag, the name and the country code."""
+    name, code = args.get(1), args.get(2)
+    return f"{name} ({code})" if name and code else name or code
+
+
+def _icon(args: Args) -> str:
+    """A flag icon: its country code, kept only if the cell has no other text."""
+    code = args.get(1)
+    return f"{_ICON_START}{code}{_ICON_END}" if code else ""
+
+
+def _date_first(args: Args) -> str:
+    """``tarih``: a date written as its first argument; the rest is the format."""
+    return _sortable_date(Args((args.get(1),), {}))
+
+
+def _joined(args: Args) -> str:
+    return ", ".join(value.strip() for value in args.positional if value.strip())
+
+
 def _fixed(text: str) -> Resolver:
     return lambda args: text
 
@@ -238,17 +266,74 @@ TEMPLATES: dict[str, Resolver] = {
     "bayrak": _country,
     "bayrakülke": _country,
     "flag": _country,
+    "esc": _first,
+    "kayma": _first,
+    "bb-büyük": _country,
+    # flags with a country code only: the code is the text that is left
+    **dict.fromkeys(("fb", "fbk", "fbw", "bb", "mff", "flagioc", "bayrakioc", "flagteam"), _first),
+    "fbu": _second_or_first,
+    # athletes: name and country code
+    **dict.fromkeys(
+        (
+            "bayraksporcu",
+            "flagiocathlete",
+            "flagathlete",
+            "bayrakiocsporcu",
+            "bayrakiocmadalyalistesi",
+            "biocm",
+            "bioc2m",
+            "bioc2s",
+        ),
+        _athlete,
+    ),
+    # more text wrappers and values
+    "sup": _first,
+    "değer": _first,
+    "val": _first,
+    "rekor": _first,
+    "unicode": _first,
+    "yaklaşık": _first,
+    "dikey başlık": _first,
+    "vert header": _first,
+    "harf çevirisi": _second_or_first,
+    "diller arası bağlantı": _first,
+    "ödül kategorisi": _second_or_first,
+    "yatay liste": _joined,
+    "ya": lambda args: args.get("text", 1),
+    "evet2": lambda args: args.get(1, default="Evet"),
+    "başlangıç tarihi": _sortable_date,
+    "tarih": _date_first,
+    "yıl ve güne göre yaş": _age_years_days,
     # fixed text
     "·": _fixed("·"),
     "!": _fixed("|"),
     "n/a": lambda args: args.get(1, default="-"),
+    "na": lambda args: args.get(1, default="-"),
+    "tabletba": _fixed("Belirlenecek"),
+    "evet": _fixed("Evet"),
+    "hayır": _fixed("Hayır"),
+    "tik": _fixed("\u2713"),
+    "artış": _fixed("\u2191"),
+    "azalış": _fixed("\u2193"),
+    "sabit": _fixed("="),
+    "altın1": _fixed("1"),
+    "gümüş2": _fixed("2"),
+    "bronz3": _fixed("3"),
+    "gold medal": _fixed("Altın"),
+    "silver medal": _fixed("Gümüş"),
+    "bronze medal": _fixed("Bronz"),
     "kazandı": _fixed("Kazandı"),
     "won": _fixed("Kazandı"),
     "adaylık": _fixed("Adaylık"),
     "nom": _fixed("Adaylık"),
     # icons and notes without text
-    "bayraksimge": _nothing,
-    "flagicon": _nothing,
+    "bayraksimge": _icon,
+    "flagicon": _icon,
+    "ffsimge": _icon,
+    # sort keys that are not shown
+    "hs": _nothing,
+    "ntsh": _nothing,
+    "0": _nothing,
     "efn": _nothing,
     "not": _nothing,
 }
@@ -262,14 +347,22 @@ def template_key(name: str) -> str:
 def render_cell(code: Wikicode) -> str:
     """Plain text of a table cell's wikitext, on one line."""
     _render(code)
-    return _SPACES.sub(" ", str(code.strip_code(normalize=True, collapse=True))).strip()
+    text = _STRAY_TAG.sub(" ", str(code.strip_code(normalize=True, collapse=True)))
+    if _ICON_START in text:
+        # A flag icon alone in its cell stands for the country: its code is kept then.
+        alone = not any(char.isalnum() for char in _ICON.sub("", text))
+        text = _ICON.sub(r"\1" if alone else "", text)
+    return _SPACES.sub(" ", text).strip()
 
 
 def _render(code: Wikicode, depth: int = 0) -> None:
     for node in list(code.nodes):
         if isinstance(node, Template):
-            resolver = TEMPLATES.get(template_key(str(node.name)))
+            name = str(node.name).strip()
+            resolver = TEMPLATES.get(template_key(name))
             output = resolver(_args(node)) if resolver is not None and depth < 5 else ""
+            if resolver is None and not node.params and _COUNTRY_CODE.fullmatch(name):
+                output = name  # ``{{TUR}}``: a flag and the country
             inner = mwparserfromhell.parse(output)
             _render(inner, depth + 1)
             code.replace(
@@ -338,12 +431,13 @@ def _is_cell(node: object) -> bool:
 
 
 def _is_caption(node: object) -> bool:
-    """``|+ caption``: mwparserfromhell reads it as a ``|`` cell whose text starts with "+"."""
+    """``|+ caption``: mwparserfromhell reads it as a ``|`` cell whose text starts with
+    "+", or whose first attribute does (``|+ style="..." | caption``)."""
     if not isinstance(node, Tag):
         return False
     if str(node.tag).lower() == "caption":
         return True
-    return node.wiki_markup == "|" and str(node.contents or "").startswith("+")
+    return node.wiki_markup == "|" and str(node).startswith("|+")
 
 
 def _caption(node: Tag) -> str:
@@ -412,5 +506,8 @@ def _grid(rows: list[list[_Cell]]) -> list[list[str]]:
     width = 1 + max(column for _, column in placed)
     grid = [[placed.get((row, column), "") for column in range(width)] for row in range(height)]
     grid = [row for row in grid if any(cell for cell in row)]
-    kept = [column for column in range(width) if any(row[column] for row in grid)]
+    # A column with only its heading filled (its cells were icons or other templates
+    # with no text) says nothing once there are rows below the heading.
+    body = grid[1:] if len(grid) >= 3 else grid
+    kept = [column for column in range(width) if any(row[column] for row in body)]
     return [[row[column] for column in kept] for row in grid]

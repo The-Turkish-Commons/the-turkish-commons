@@ -39,6 +39,7 @@ layout tags (``<center>``, ``<small>``) and Parsoid tags with an ``mw`` id
 
 from __future__ import annotations
 
+import itertools
 import re
 from bisect import bisect_left, bisect_right
 from collections import Counter
@@ -51,6 +52,7 @@ from the_turkish_commons.core.wikitext import (
     TEMPLATE_MARK,
     Boundary,
     Code,
+    Formula,
     Line,
     PageStructure,
     Piece,
@@ -67,16 +69,29 @@ _WINDOW = 400  # words after the previous line that are searched for a line's st
 _SHORT_ANCHOR_WINDOW = 30  # the same, for anchors of fewer than 3 words
 _ANCHOR = 4  # anchor length in words
 _TRIES = 6  # anchor positions tried per segment
+_LOCATE_ROUNDS = 4  # locating passes, each leaving out more stray list items
+_STRAY_RUN = 5  # list items in a run before most of them must be found in A
+_SHORT_ITEM = 3  # words of a list item that can be found in A by chance
+_ITEM_SLACK = 3  # words that A can have between two list items beside the items' own
 _WORD = re.compile(r"\w+")
 _SPACES = re.compile(r"\s+")
 _STRIPPED_MARKUP = re.compile(
     r"( ?)(?:__[A-ZÇĞİÖŞÜ]{3,}__"  # behaviour switch
-    r"|(?i:</?(?:noinclude|includeonly|onlyinclude|center|small)\b[^>]*>)"
+    r"|(?i:</?(?:noinclude|includeonly|onlyinclude|center|small|font)\b[^>]*>)"
     r'|<br id="mw[^"]*"[^>]*>'
     r"|\[(?:edit|değiştir|düzenle|kaynağı değiştir)(?: \| (?:kaynağı )?değiştir)?\])"  # edit link
     r"( ?)"
 )
+_TEMPLATE_NAME = re.compile(
+    r"\{\{\s*(?:(?:Şablon|Template|şablon|template):)?([^{}|#:\n]+?)\s*[|}]"
+)
 _EDIT_URL = re.compile(r"[?&]action=edit\b")
+# A line of nothing but layout tags that the wikitext left open or unmatched, such as
+# ``<div id="Belgium v Kazakhstan">`` before a match box or a lone ``</tr>``.
+_TAG_LINE = re.compile(
+    r"\s*(?:</?(?:div|span|tr|td|th|table|tbody|p|font|center|small)\b[^>\n]*>\s*)+",
+    re.IGNORECASE,
+)
 # A Wikibooks navigation line: "Yemek listesine dön", "Önceki ders -- Sonraki ders",
 # "Önceki 1 2 3 Sonraki".
 _NAV_LINE = re.compile(
@@ -90,8 +105,11 @@ _TABLE_MARKUP_LINE = re.compile(
     r"\s*(?:\{\||\|\}|\|-(?!-))"
     r"(?:\s*+(?:[\w-]++(?:\s*=\s*(?:\"[^\"\n]*+\"|'[^'\n]*+'|[^\s|\"']++))?+|\|))*+\s*"
 )
-# Parentheses that only held an image or a template without text: ``Divehi ()``.
-_EMPTY_PARENS = re.compile(r"(?:^|[ \t])\([ \t]*[,;:]?[ \t]*\)(?=[ \t]|[,.;:]|$)")
+# Parentheses that only held an image or a template without text: ``Divehi ()``. Not
+# a call in code: ``int main ()`` at the end of a line, ``Yazdir ();``, ``Yazdir () const``.
+_EMPTY_PARENS = re.compile(r"(?:^|[ \t])\([ \t]*[,;:]?[ \t]*\)(?=[ \t]+(?!const\b|\{)|[,.:])")
+# A line of code: an empty ``()`` there is a call, not a leftover.
+_CODE_LINE = re.compile(r"[{}]|::|<<|->|;\s*$")
 # Link markup that the search text kept because the wikitext had it wrong: ``[[a|[b]]``,
 # ``[a|b]]``, ``[[a|b]``, ``[[a]]``. The shown text stays.
 _LINK_LEFTOVER = re.compile(
@@ -106,11 +124,18 @@ _TEMPLATE_BRACES = re.compile(r"\{\{|\}\}")
 _TEMPLATE_PIPE = re.compile(r"\\?\|")
 _TEMPLATE_HEAD = re.compile(r"[^{}|\n]*(?:\\?\|)?")
 _NAMED_PARAMETER = re.compile(r"\|\s*[^\s|={}][^|={}\n]*=")
+_INFOBOX_PARAMETER = re.compile(r"(?:^|\s)\|\s*\w+\s*=(?=\s)")
+_INFOBOX_PARAMETERS = 2  # such parameters in a line not found in A that make it a box
 # Link brackets left alone after ``_LINK_LEFTOVER``: ``Mitkin (Миткин]]/[[Митькин)``.
 _STRAY_LINK = re.compile(r"\[\[|\]\]")
+# A line of code that starts with "#" (a C preprocessor directive, a shebang), which
+# MediaWiki shows as a numbered list item when the page did not mark it as code.
+_DIRECTIVE = re.compile(r"(?:include|define|undef|ifn?def|endif|pragma)\b|!/")
+_BRACKETS = re.compile(r"\[{1,2}|\]{1,2}")
 _PARSOID_TAG = re.compile(r'<(\w+) id="mw[^"]*"[^>]*>(.*?)</\1>', re.DOTALL)
 _MATH_TEX = re.compile(r"\{\\(?:display|text)style\b ?")
 _TEX_COMMAND = re.compile(r"\\([A-Za-z]+)")
+_ALNUM = re.compile(r"[^\W_]")
 _NON_SPACE = re.compile(r"\S+")
 _LETTER = re.compile(r"[^\W\d_]")
 _STOP_WORDS = frozenset(
@@ -173,7 +198,7 @@ class OutputLine:
 
 @dataclass(frozen=True, slots=True)
 class Block:
-    kind: Literal["heading", "text", "a_only", "table", "code"]
+    kind: Literal["heading", "text", "a_only", "table", "code", "formula"]
     lines: tuple[OutputLine, ...]
     level: int = 0
     """Heading level (number of ``=`` signs); 0 for other blocks."""
@@ -216,7 +241,23 @@ def extract_article(
     text: str, source_text: str, options: WikitextOptions = DEFAULT_OPTIONS
 ) -> Extraction:
     """Extract an article from a CirrusSearch record's ``text`` and ``source_text``."""
-    return align(text, page_structure(source_text, options))
+    structure = page_structure(source_text, options)
+    return align(_without_missing_templates(text, source_text), structure)
+
+
+def _without_missing_templates(text: str, source_text: str) -> str:
+    """The search text without the links that MediaWiki shows for templates that do
+    not exist on the wiki (``Şablon:Mftk-futbolcu no caps``), named in the wikitext."""
+    if "Şablon:" not in text and "Template:" not in text:
+        return text
+    names = {_SPACES.sub(" ", name).strip() for name in _TEMPLATE_NAME.findall(source_text)}
+    # The first letter of a page name is not case-sensitive in MediaWiki.
+    for name in sorted(names, key=len, reverse=True):
+        if not name:
+            continue
+        pattern = rf"(?:Şablon|Template):(?i:{re.escape(name[0])}){re.escape(name[1:])}(?!\w)"
+        text = re.sub(pattern, " ", text)
+    return text
 
 
 def to_markdown(blocks: Sequence[Block]) -> str:
@@ -225,21 +266,38 @@ def to_markdown(blocks: Sequence[Block]) -> str:
     Blocks are separated by blank lines. The article title is not added here (it
     is prefixed on export).
     """
-    parts: list[str] = []
+    parts: list[tuple[int, str]] = []  # (heading level, or 0 for content; Markdown)
     for block in blocks:
-        if block.kind == "code":
-            parts.append(block.lines[0].text)
+        if block.kind in ("code", "formula"):
+            parts.append((0, block.lines[0].text))
         elif block.kind == "heading":
             title = strip_leftover_markup(latex_math(block.lines[0].text))
             if title:
-                parts.append(f"{'#' * max(block.level, 2)} {title}")
+                level = max(block.level, 2)
+                parts.append((level, f"{'#' * level} {title}"))
         elif block.kind == "table":
-            parts.append(strip_leftover_markup(block.lines[0].text, table=True))
+            parts.append((0, strip_leftover_markup(block.lines[0].text, table=True)))
         else:
             text = strip_leftover_markup(latex_math("\n".join(_render_lines(block.lines))))
             if not _is_flattened_table(text):
-                parts.append(text)
-    return "\n\n".join(part for part in parts if part)
+                parts.append((0, text))
+    kept = [(level, text) for level, text in parts if text]
+    # A section whose content was all leftover markup is left without its heading.
+    return "\n\n".join(
+        text
+        for index, (level, text) in enumerate(kept)
+        if not level or _has_content(kept[index + 1 :], level)
+    )
+
+
+def _has_content(following: Sequence[tuple[int, str]], level: int) -> bool:
+    """Whether content comes before the next heading of the same or a higher level."""
+    for other_level, _ in following:
+        if not other_level:
+            return True
+        if other_level <= level:
+            return False
+    return False
 
 
 def _is_flattened_table(text: str) -> bool:
@@ -252,6 +310,16 @@ def _is_flattened_table(text: str) -> bool:
     if not text.startswith(("{|", "|")):
         return False
     return _RAW_TABLE_MARKUP.search(_INLINE_MATH.sub("", text)) is not None
+
+
+_LANGUAGE_CODES = (
+    "en|de|fr|ru|es|it|ja|zh|ar|fa|pt|nl|pl|sv|uk|cs|hu|el|he|ko|ro|bg|sr|hr|fi|da|no|"
+    "nb|az|ka|hy|ca|la|id|vi|th|eu|et|lv|lt|sk|sl|ms|ur|hi|bn|ta|kk|uz|ky|tk|tt|ba|ku|"
+    "ckb|arz|sq|mk|bs|be|eo|is|ga|cy|gl|af|sw|tl|ps|ug|mn|ceb"
+)
+_LANGUAGE_TAG = re.compile(rf"(?<=\S) \[(?:{_LANGUAGE_CODES}|Wikidata|d)\](?!\()")
+"""``Junge Adler [de]``: an interlanguage link template shows the language of the
+article that the Turkish one does not have yet."""
 
 
 def strip_leftover_markup(text: str, *, table: bool = False) -> str:
@@ -271,15 +339,71 @@ def strip_leftover_markup(text: str, *, table: bool = False) -> str:
             _EDIT_URL.search(line)
             or _TABLE_MARKUP_LINE.fullmatch(line)
             or _NAV_LINE.fullmatch(line)
+            or _TAG_LINE.fullmatch(line)
         ):
             continue  # a navigation box or line, or table markup
-        cleaned = _LINK_LEFTOVER.sub(_link_text, line)
-        cleaned = _STRAY_LINK.sub("", cleaned)
+        cleaned = _strip_links(line)
         cleaned = _STRIPPED_MARKUP.sub(_one_space, cleaned)
-        cleaned = _EMPTY_PARENS.sub("", cleaned).rstrip()
+        if not _CODE_LINE.search(cleaned):
+            cleaned = _LANGUAGE_TAG.sub("", _EMPTY_PARENS.sub("", cleaned))
+        cleaned = cleaned.rstrip()
         if cleaned.strip() or not line.strip():
             lines.append(cleaned)
     return "\n".join(lines).strip("\n")
+
+
+def _strip_links(line: str) -> str:
+    """Remove link markup from the line's text outside ``$...$`` math (TeX brackets
+    such as ``\\left[[`` stay), unless the text is a list of lists."""
+    parts = _INLINE_MATH.split(line)
+    text = "".join(parts[::2])
+    if _is_nested_list(text):
+        return line
+    for index in range(0, len(parts), 2):  # odd indexes are math
+        parts[index] = _STRAY_LINK.sub("", _LINK_LEFTOVER.sub(_link_text, parts[index]))
+    return "".join(parts)
+
+
+def _is_nested_list(line: str) -> bool:
+    """Whether the line's link-like brackets are a list of lists (``[[1, 2], [3]]``):
+    text then, not a broken link.
+
+    Each bracket group with ``[[`` or ``]]`` must nest properly, hold inner lists
+    (single brackets) and have only separators between them; ``[[H2O]] [en]`` and
+    ``[[a], b [c]]`` are broken links.
+    """
+    depth = 0
+    group: list[re.Match[str]] = []
+    groups: list[list[re.Match[str]]] = []
+    for match in _BRACKETS.finditer(line):
+        run = match.group()
+        depth += len(run) if run[0] == "[" else -len(run)
+        if depth < 0:
+            return False
+        group.append(match)
+        if depth == 0:
+            groups.append(group)
+            group = []
+    if depth or group:
+        return False
+    linked = [g for g in groups if any(len(m.group()) == 2 for m in g)]
+    return bool(linked) and all(_is_list_group(line, g) for g in linked)
+
+
+def _is_list_group(line: str, group: list[re.Match[str]]) -> bool:
+    """A group holds sibling lists: a single ``]`` then a single ``[`` somewhere, and
+    only separators between each closing and opening bracket (``[[[Arapça]]: ...]``
+    and ``[[[ipa]] [en:Help]]`` are links in brackets)."""
+    pairs = [
+        (closing, opening)
+        for closing, opening in itertools.pairwise(group)
+        if closing.group()[0] == "]" and opening.group()[0] == "["
+    ]
+    return any(
+        closing.group() == "]" and opening.group() == "[" for closing, opening in pairs
+    ) and all(
+        not line[closing.end() : opening.start()].strip(" \t,;") for closing, opening in pairs
+    )
 
 
 def _drop_templates(text: str, *, cut_unclosed: bool) -> str:
@@ -361,13 +485,20 @@ def latex_math(text: str) -> str:
         end = _balanced_end(text, match.start())
         if end is None:
             continue
-        tex = text[match.end() : end - 1].strip()
+        tex = _unwrap_style(text[match.end() : end - 1].strip())
         start = _rendered_start(text, position, match.start(), tex)
         parts.append(text[position:start])
         parts.append(f"${tex}$" if tex else "")
         position = end
     parts.append(text[position:])
     return "".join(parts)
+
+
+def _unwrap_style(tex: str) -> str:
+    """The TeX without the ``{\\displaystyle ...}`` groups that wrap all of it."""
+    while (match := _MATH_TEX.match(tex)) and _balanced_end(tex, 0) == len(tex):
+        tex = tex[match.end() : -1].strip()
+    return tex
 
 
 def _balanced_end(text: str, start: int) -> int | None:
@@ -574,31 +705,43 @@ class _Counts:
     """A-only text to insert before an element."""
     kept_gaps: dict[int, str] = field(default_factory=dict)
     """A-only text kept for the gap that ends at a located line (key)."""
+    hidden_formulas: set[int] = field(default_factory=set)
+    """Formula lines left out: A text around them was kept, with their rendering."""
 
 
 def align(a_text: str, page: PageStructure) -> Extraction:
     """Locate the page's lines in ``a_text`` and build the article's blocks."""
     words = _Words(a_text)
     elements = page.elements
-    located: dict[int, _Span] = {}
-    cursor = 0
-    lines = 0
-    for index, element in enumerate(elements):
-        if isinstance(element, Line):
-            lines += 1
-        elif not isinstance(element, Code) or not element.tokens:
-            continue
-        span = _locate(words, element.tokens, cursor)
-        if span is not None:
-            located[index] = span
-            cursor = span.end + 1
+    lines = sum(isinstance(element, Line) for element in elements)
+    skipped: set[int] = set()
+    located = _locate_all(words, elements, skipped)
+    for _ in range(_LOCATE_ROUNDS):
+        scattered, sparse = _stray_items(elements, located)
+        scattered -= skipped
+        sparse -= skipped | scattered
+        if sparse:
+            # A list mostly not found is taken from the wikitext only if more of the
+            # page is found in A without its few found items.
+            trial = _locate_all(words, elements, skipped | scattered | sparse)
+            if _located_words(trial, elements) <= _located_words(located, elements):
+                sparse = set()
+        if not scattered and not sparse:
+            break
+        skipped |= scattered | sparse
+        located = _locate_all(words, elements, skipped)
 
     order = sorted(located)
     spans = {index: _char_span(a_text, words, located[index]) for index in order}
+    floor = 0
     for index in order:
         element = elements[index]
         if isinstance(element, Code):
             spans[index] = _code_chars(a_text, words, located[index], spans[index], element)
+        elif isinstance(element, Line):
+            spans[index][0] = _lead_symbols(a_text, words, located[index], element, floor)
+            spans[index][0] = min(spans[index][0], spans[index][1])
+        floor = max(floor, spans[index][1])
     counts = _Counts()
     previous = -1
     for current in order:
@@ -631,6 +774,87 @@ def align(a_text: str, page: PageStructure) -> Extraction:
         code_chars=sum(len(element.markdown) for element in elements if isinstance(element, Code)),
     )
     return Extraction(tuple(_drop_empty_headings(blocks)), page.dropped_sections, stats)
+
+
+def _locate_all(words: _Words, elements: Sequence[object], skipped: set[int]) -> dict[int, _Span]:
+    """Locate the lines and code blocks in A, in order, leaving out ``skipped``."""
+    located: dict[int, _Span] = {}
+    cursor = 0
+    for index, element in enumerate(elements):
+        if index in skipped:
+            continue
+        if not isinstance(element, Line) and (not isinstance(element, Code) or not element.tokens):
+            continue
+        span = _locate(words, element.tokens, cursor)
+        if span is not None:
+            located[index] = span
+            cursor = span.end + 1
+    return located
+
+
+def _located_words(located: dict[int, _Span], elements: Sequence[object]) -> int:
+    return sum(
+        _words_in(element) for index in located if isinstance(element := elements[index], Line)
+    )
+
+
+def _stray_items(
+    elements: Sequence[object], located: dict[int, _Span]
+) -> tuple[set[int], set[int]]:
+    """The short list items of lists whose found items are scattered over A, and of
+    lists that are mostly not found in A.
+
+    A list that the search text leaves out (one laid out in columns, for instance)
+    has items of a word or two, such as team names, that turn up later in A in other
+    text; taking them as found there would skip the lines before them. Such a list
+    is taken from the wikitext.
+    """
+    scattered: set[int] = set()
+    sparse: set[int] = set()
+    run: list[int] = []
+
+    def close() -> None:
+        found = [index for index in run if index in located]
+        if found and len(run) >= _STRAY_RUN:
+            if _scattered(found, located, elements):
+                scattered.update(run)
+            elif len(found) < len(run) / 2:
+                sparse.update(run)
+        run.clear()
+
+    for index, element in enumerate(elements):
+        if isinstance(element, Boundary) and element.kind == "box":
+            continue
+        if isinstance(element, Line) and element.marker and _short(element):
+            run.append(index)
+        else:
+            close()
+    close()
+    return scattered, sparse
+
+
+def _scattered(found: list[int], located: dict[int, _Span], elements: Sequence[object]) -> bool:
+    """Whether at least half of the found items are far from the one before them in A:
+    more words apart than the items between them have."""
+    pairs = list(itertools.pairwise(found))
+    far = 0
+    for first, second in pairs:
+        between = sum(
+            _words_in(element)
+            for element in elements[first + 1 : second]
+            if isinstance(element, Line)
+        )
+        if located[second].start - located[first].end - 1 > between + _ITEM_SLACK:
+            far += 1
+    return len(pairs) >= 2 and 2 * far >= len(pairs)
+
+
+def _words_in(line: Line) -> int:
+    return sum(token != TEMPLATE_MARK for token in line.tokens)
+
+
+def _short(line: Line) -> bool:
+    return _words_in(line) <= _SHORT_ITEM
 
 
 def _split_pieces(
@@ -676,6 +900,16 @@ def _code_chars(a_text: str, words: _Words, span: _Span, chars: list[int], code:
     return [min(start, chars[0]), max(end, chars[1])]
 
 
+def _lead_symbols(a_text: str, words: _Words, span: _Span, line: Line, floor: int) -> int:
+    """Where a located line starts, widened over the symbols that it has before its
+    first word (``\\,`` in a definition list ``; \\, : thin space``), not before
+    ``floor``."""
+    first = _WORD.search(line.text)
+    lead = [char for char in line.text[: first.start() if first else 0] if not char.isspace()]
+    start = _back_over_lead(a_text, words.starts[span.start], lead)
+    return max(floor, min(start, _char_span(a_text, words, span)[0]))
+
+
 def _over_symbols(text: str, position: int, step: int, count: int) -> int:
     """Move from ``position`` over spaces and up to ``count`` other non-word characters."""
     while count > 0:
@@ -685,6 +919,22 @@ def _over_symbols(text: str, position: int, step: int, count: int) -> int:
         if not text[index].isspace():
             count -= 1
         position += step
+    return position
+
+
+def _back_over_lead(text: str, position: int, lead: list[str]) -> int:
+    """Move back from ``position`` over spaces and the ``lead`` characters, last first;
+    stop at any other character (``}`` ending a formula before ``(için``)."""
+    expected = lead[::-1]
+    while expected and position > 0:
+        char = text[position - 1]
+        if char.isspace():
+            position -= 1
+        elif char == expected[0]:
+            expected.pop(0)
+            position -= 1
+        else:
+            break
     return position
 
 
@@ -718,9 +968,19 @@ def _handle_gap(
     # A code block keeps its wikitext rendering, so A text attached to it would be lost.
     current_is_line = isinstance(elements[current], Line)
     previous_is_line = previous >= 0 and isinstance(elements[previous], Line)
-    if any(_is_cut(elements[index]) for index in range(previous + 1, current)):
+    between = range(previous + 1, current)
+    formulas = {index for index in between if isinstance(elements[index], Formula)}
+    if any(_is_cut(elements[index]) for index in between):
         counts.cut_chars += len(gap.strip())
-    elif (
+        return
+    if formulas and len(formulas) == len(between) and _is_rendering(gap, formulas, elements):
+        # The gap is the formulas' rendering: their TeX from the wikitext is kept.
+        counts.cut_chars += len(gap.strip())
+        return
+    # Other A text is there too, which the formulas cannot be told apart from: the
+    # gap is handled as without them, and they are left out so as not to be shown twice.
+    counts.hidden_formulas |= formulas
+    if (
         size <= SMALL_GAP
         and current_is_line
         and (not gap[-1].isspace() or located[current].start_evidence)
@@ -738,13 +998,43 @@ def _handle_gap(
         counts.gaps_dropped += 1
         counts.gap_chars_dropped += len(gap.strip())
     else:
-        between = range(previous + 1, current)
         target = next((i for i in between if isinstance(elements[i], Line)), None)
         if target is None:
             target = next((i for i in between if not isinstance(elements[i], Line)), current)
         counts.inserted.setdefault(target, []).append(_normalize(gap))
         counts.a_only_chars += len(gap.strip())
         counts.kept_gaps[current] = gap
+
+
+def _is_rendering(gap: str, formulas: set[int], elements: Sequence[object]) -> bool:
+    """Whether the gap can be just the formulas' rendering: not much more letters and
+    digits than their TeX has (beside its commands), once its own TeX is taken out.
+
+    A line that is not found in A leaves its text in the gap too; it is not cut then.
+    """
+    tex = "".join(
+        element.markdown
+        for index in sorted(formulas)
+        if isinstance(element := elements[index], Formula)
+    )
+    allowed = len(_ALNUM.findall(_TEX_COMMAND.sub("", tex)))
+    return len(_ALNUM.findall(_without_tex(gap))) <= 1.5 * allowed + 6
+
+
+def _without_tex(text: str) -> str:
+    """The text without the ``{\\displaystyle ...}`` TeX groups of the search text."""
+    parts: list[str] = []
+    position = 0
+    for match in _MATH_TEX.finditer(text):
+        if match.start() < position:
+            continue
+        end = _balanced_end(text, match.start())
+        if end is None:
+            continue
+        parts.append(text[position : match.start()])
+        position = end
+    parts.append(text[position:])
+    return "".join(parts)
 
 
 def _build_blocks(
@@ -789,6 +1079,11 @@ def _build_blocks(
         elif isinstance(element, Code):
             close()
             blocks.append(Block("code", (OutputLine(element.markdown),)))
+        elif isinstance(element, Formula) and index in counts.hidden_formulas:
+            close()
+        elif isinstance(element, Formula):
+            close()
+            blocks.append(Block("formula", (OutputLine(element.markdown),)))
         elif isinstance(element, Boundary):
             close()
         elif isinstance(element, Line) and index in spans and element.pieces:
@@ -796,7 +1091,10 @@ def _build_blocks(
             add(OutputLine(text, element.marker), element.block)
         elif isinstance(element, Line) and index in spans:
             start, end = spans[index]
-            add(OutputLine(_normalize(a_text[start:end]), element.marker), element.block)
+            text = _normalize(a_text[start:end])
+            if element.formula_text and not _MATH_TEX.search(text):
+                text = element.formula_text  # its formulas are only flattened symbols in A
+            add(OutputLine(text, element.marker), element.block)
         elif isinstance(element, Line):
             following = bisect_right(order, index)
             kept = counts.kept_gaps.get(order[following]) if following < len(order) else None
@@ -804,8 +1102,17 @@ def _build_blocks(
             if kept is not None and _all_words_in(line_words, kept):
                 close()  # its words are all in the A-only block kept for this gap
                 continue
+            pieces = element.pieces
+            if len(_INFOBOX_PARAMETER.findall(element.text)) >= _INFOBOX_PARAMETERS:
+                # a box's parameters, left as text by a template that does not parse;
+                # keep only parts after them that hold none, e.g. the lead sentence
+                pieces = tuple(p for p in pieces if not _INFOBOX_PARAMETER.search(p.text))
+                if not pieces:
+                    close()
+                    continue
             text = (
-                "\n".join(" " * piece.indent + piece.text for piece in element.pieces)
+                "\n".join(" " * piece.indent + piece.text for piece in pieces)
+                or element.formula_text
                 or element.text
             )
             add(OutputLine(text, element.marker, "b"), element.block)
@@ -837,7 +1144,12 @@ def _drop_empty_headings(blocks: list[Block]) -> list[Block]:
 def _render_lines(lines: Sequence[OutputLine]) -> list[str]:
     rendered: list[str] = []
     numbers: dict[int, int] = {}
+    directives = False  # a run of "#" lines that starts with a directive is code
     for line in lines:
+        directives = line.marker == "#" and (directives or bool(_DIRECTIVE.match(line.text)))
+        if directives:
+            rendered.append(f"#{line.text}" if _DIRECTIVE.match(line.text) else f"# {line.text}")
+            continue
         depth = len(line.marker)
         for deeper in [level for level in numbers if level > depth]:
             del numbers[deeper]  # a nested numbered list restarts

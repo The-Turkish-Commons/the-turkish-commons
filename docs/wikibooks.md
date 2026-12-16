@@ -56,6 +56,9 @@ excluded book (`excluded_book:<book>`).
 "this page is to be translated into Turkish") is rejected as `translation_pending`: such pages are
 partly in another language, which is why the books above were left out.
 
+**Printable copies.** A page whose title ends in `/Yazdırılabilir sürüm` repeats its book on one
+page for printing and is rejected as `print_version`.
+
 ## Text
 
 The text is extracted with Wikipedia's A+ method (`wikipedia.md`): the rendered text cut along the
@@ -72,6 +75,11 @@ converted from the wikitext. Two parts of that method matter more for books than
 - **Leftover markup.** Behaviour switches (`__TOC__`, `__İÇİNDEKİLER__`), transclusion tags and
   `<center>`/`<small>` are removed outside code blocks, as for Wikipedia; inside a code block
   (an HTML lesson, for example) they are kept.
+
+- **Navigation.** Progress notes after chapter names ("Gelişim: %20", "Gelişim: %00 (30 Ekim
+  2019 itibariyle)"), numbered page bars ("Önceki 1 2 3 … 20 Sonraki"), back links on a line of
+  their own ("Gambas geri dön") and "Yazdırılabilir HTML Sürümü" lines are removed
+  (`core.wikibooks.strip_navigation`).
 
 A page with no text left is rejected as `empty_text`; one that cannot be parsed, as
 `extraction_error`.
