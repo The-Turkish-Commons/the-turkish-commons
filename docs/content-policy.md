@@ -80,6 +80,9 @@ The `mask_pii` step replaces:
 - TC identity numbers that pass the checksum with `<TCKN>`,
 - Turkish landline and mobile numbers with `<PHONE>`. Corporate (0850), toll-free (0800) and
   premium (0900) numbers are not personal data and are kept.
+  A number in brackets with its country or area code (`(+90 312) 204 77 17`) is masked whole, and
+  so is a second number or an extension written right after a masked one (`<PHONE> / 212 87 52`,
+  `<PHONE>-26`), so that no part of either is left.
 
 Numbers are only masked when they match these formats and checks, so that law numbers, dates, amounts
 and tax numbers are left alone. Names and postal addresses are not masked by this step; sources where
