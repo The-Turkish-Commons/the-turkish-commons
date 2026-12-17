@@ -274,7 +274,8 @@ def test_wikibooks_page_bars() -> None:
         ("- Soğanları ince ince doğrayıp biraz yağda kavurun", True),
         ("Bir satır yazdıralım:\n```\nprint(1)\n```", True),
         ("```\nprint(1)\n```", False),
-        ("- Giriş\n" * 120, True),
+        ("- Giriş\n" * 120, False),  # a list of names at any length (eighth review)
+        ("- Giriş\n" * 60 + "\nBu kitap Python dilini anlatır.", True),
         ("- die Uhr: saat\n- die Uhren: saatler\n- ich: ben\n- ja: evet\n- jung: genç", True),
         ("a = a\n\ne = e\n\ni = i\n\no = o\n\nu = u", True),
         ("- Yemek:Mozaik Pasta\n- Yemek:Etimekli Pasta", False),
@@ -303,7 +304,9 @@ def test_wikibooks_prose(text: str, prose: bool) -> None:
             "Fince/İçindekiler",
             True,
         ),
-        ('- Bölüm 1 - İlk program - "Merhaba Dünya"\n- Armstrong sayı', "C++/Kod Örnekleri", True),
+        # A list of chapter names is not text on any page (eighth review).
+        ('- Bölüm 1 - İlk program - "Merhaba Dünya"\n- Armstrong sayı', "C++/Kod Örnekleri", False),
+        ("- Bölüm 1 - İlk program yazılır.\n- Armstrong sayı", "C++/Kod Örnekleri", True),
         ("| Belgrad, Knez Mihailova Caddesi | SIRPÇA српски језик |\n|---|---|", "Sırpça", False),
         (
             "- Alfabe\n- Dersler\n\n| Ελληνική Δημοκρατία | Κυπριακή Δημοκρατία |\n|---|---|",
