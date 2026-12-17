@@ -78,6 +78,7 @@ def test_single_cell_layout_table() -> None:
         ("{{bayrakülke|Romanya|name=Romanya Krallığı}}", "Romanya Krallığı"),
         ("{{convert|226|Nm|lbft}}", "226 Nm"),
         ("{{UFA|/a/}}, {{UFA|/e/}}", "/a/, /e/"),
+        ("yalın hâl/{{de|Nominativ}}", "yalın hâl/ Nominativ"),
         ("{{dönüştürme|1|ile|2|km}}", "1\u20132 km"),
         ("{{adaylık}}", "Adaylık"),
         ("{{bayraksimge|TUR}} Türkiye", "Türkiye"),

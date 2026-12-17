@@ -42,6 +42,7 @@ from the_turkish_commons.core.wikibooks import (
     has_prose,
     strip_navigation,
 )
+from the_turkish_commons.core.wikipedia import clean_article_text, restore_superscripts
 from the_turkish_commons.core.wikitext import heading_key
 from the_turkish_commons.dt.steps import READER_STEP, add_flag, mark_rejected
 from the_turkish_commons.sources import cirrus
@@ -144,7 +145,10 @@ class CirrusWikibooksReader(CirrusDumpReader):
         except Exception as error:  # one unparsable page must not stop the dump
             mark_rejected(document, READER_STEP, "extraction_error", type(error).__name__)
             return document
-        document.text = strip_navigation(to_markdown(extraction.blocks))
+        document.text = restore_superscripts(
+            clean_article_text(strip_navigation(to_markdown(extraction.blocks))),
+            str(record.get("source_text") or ""),
+        )
         stats = dataclasses.asdict(extraction.stats)
         metadata["extraction"] = stats
         metadata["dropped_sections"] = list(extraction.dropped_sections)

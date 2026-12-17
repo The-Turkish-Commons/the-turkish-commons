@@ -287,6 +287,7 @@ TEMPLATES: dict[str, Resolver] = {
     "ill": _first,
     "ipa": _second_or_first,
     "ufa": _first,
+    "de": _first,  # Wikibooks: German text in the language courses
     "ipa link": _first,
     "ipaslink": _first,
     "ipablink": _first,
