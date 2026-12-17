@@ -385,6 +385,15 @@ def test_preformatted_line_keeps_its_list_mark() -> None:
     assert "  * Kök ㅗ ile bitiyorsa ㅘ olur. → -ㅘ요" in text.split("\n")
 
 
+def test_preformatted_line_glued_symbols_are_not_taken_twice() -> None:
+    # "--Ozellik" starts at its own "--", not inside the "----------" line above.
+    wikitext = "Çıktı şöyledir:\n set edildi: 1\n ----------\n --Ozellik get edildi\n"
+    search_text = "Çıktı şöyledir: set edildi: 1 ---------- --Ozellik get edildi"
+    text = to_markdown(extract_article(search_text, wikitext).blocks)
+    assert text.split("\n")[-1] == "--Ozellik get edildi"
+    assert "----------" in text
+
+
 def test_heading_keys() -> None:
     assert heading_key("BİBLİYOGRAFİ") == "bibliyografi"
     assert heading_key(" Dış  Bağlantılar: ") == "dış bağlantılar"
