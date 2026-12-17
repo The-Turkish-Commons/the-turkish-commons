@@ -457,6 +457,21 @@ def _page_joiner(previous: str, body: str) -> str:
     return "\n\n"
 
 
+# A line that starts with the indent of a new paragraph (``{{girinti|2}}``) after a line
+# of text, with no blank line between them: scanned books put each paragraph and each
+# line of dialogue on such a line.
+_INDENTED_LINE = re.compile(r"(?<=[^\s{}|<>=])[ \t]*\n(?=\{\{\s*[Gg]irinti\s*[|}])")
+
+
+def indented_paragraphs(text: str) -> str:
+    """Lines that start with a paragraph indent (``{{girinti}}``) as paragraphs of
+    their own: MediaWiki runs single lines together, which loses a book's paragraph
+    breaks."""
+    if "irinti" not in text:
+        return text
+    return _INDENTED_LINE.sub("\n\n", text)
+
+
 def pages_tags(source_text: str) -> list[Tag]:
     return [
         node

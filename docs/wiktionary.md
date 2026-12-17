@@ -48,7 +48,10 @@ an inflection template (`tr-çekim`, `tr-ünlü-çekimi`, `tr-ma/me-çekim`, `ç
 ...). A Lua module computes their output from the page title, so it cannot be reproduced; it is
 read from `text` instead, where it has the form `<lemma> sözcüğünün <analysis> çekimi` or
 `<lemma> sözcüğünün çekimi: <analyses>`. The analysis is read word by word from a fixed list of
-grammatical terms. Inflections are read in order, after the text of the previous definition. This
+grammatical terms. The search text runs several analyses together (`ikinci tekil şahıs belirtme
+çoğul üçüncü tekil şahıs belirtme çoğul`); in the Markdown they are separated by `;`: an analysis
+ends with its case and number (or is a bare number, the nominative plural) before a person or
+another case, or with its polarity before the next mood. Inflections are read in order, after the text of the previous definition. This
 relies on the Türkçe section being the page's first language section, as on almost every page;
 on the other pages, inflection definitions are dropped (`inflection_skipped`).
 
@@ -75,7 +78,7 @@ prefix is added at release, as for Wikipedia.
 `doc_type` is `inflected_form` when every kept definition of the page comes from an inflection
 template, `entry` otherwise (decision F2-3 of the phase 2 plan: inflected forms are included and
 marked). A definition written out by hand in the same words ("aktarılmak fiilinin bildirme kipi
-geniş zaman 1. çokluk şahıs olumlu çekimi") counts as an inflection too. A page with a Türkçe
+geniş zaman 1. çokluk şahıs olumlu çekimi", also with "eyleminin") counts as an inflection too. A page with a Türkçe
 section but no kept definition is rejected as `no_definitions`; one that cannot be parsed, as
 `extraction_error`. An inflected form that negates `-(y)Abil-` ("atabilmeyeceksin",
 "görebilmezlermiş") is rejected as `negated_ability_form`: inflection tables generate these, but

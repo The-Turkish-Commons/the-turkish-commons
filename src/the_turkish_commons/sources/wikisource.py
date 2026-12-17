@@ -40,6 +40,7 @@ from the_turkish_commons.core.wikisource import (
     exclusion,
     expand_pages,
     header,
+    indented_paragraphs,
     is_contents_page,
     referenced_indexes,
     selected_work,
@@ -262,7 +263,7 @@ class CirrusWikisourceReader(CirrusDumpReader):
             self.stat_update("pages_expanded")
         try:
             extraction = extract_article(
-                str(record.get("text") or ""), expanded, WIKISOURCE_OPTIONS
+                str(record.get("text") or ""), indented_paragraphs(expanded), WIKISOURCE_OPTIONS
             )
         except Exception as error:  # one unparsable page must not stop the dump
             mark_rejected(document, READER_STEP, "extraction_error", type(error).__name__)
