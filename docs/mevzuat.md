@@ -64,7 +64,9 @@ They become `out_of_scope` rejections.
   `,`, `;` or a connector word (`ve`, `veya`, `ile`, ...), before a line that starts with an
   ordinal (`5 inci maddesi`), and before a lowercase line that goes on from a line of three
   words or more and is not an item label (`b) ...`). A line next to a `/` is joined to it without a
-  separator (`Tuğg./Tuğa.`, `MW/Hz`), and a bare number goes with the line after it (`2. Dönem`). Cells that span rows (`rowspan`) keep their columns; heading rows with spans
+  separator (`Tuğg./Tuğa.`, `MW/Hz`), and a bare number goes with the line after it (`2. Dönem`). Cells that span rows (`rowspan`) keep their columns and are not
+  repeated in the rows they cover, which keep empty cells there; a row whose only filled cells sit
+  under such spans (one producer under a country) stays in its table; heading rows with spans
   are merged into one header row; empty rows of a numbered form are dropped; a row of cells that
   each list several items (seed varieties) is a table when it has three or more filled cells of at
   most 3,000 characters. Tables from a word processor, where one column has different grid
