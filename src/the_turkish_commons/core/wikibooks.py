@@ -41,6 +41,10 @@ _BREADCRUMB = re.compile(r"^[ \t]*<[ \t]+Kitaplık:\S+[ \t]+")
 # A bar to the previous and next pages: "<< Biyokimya'ya giriş | Termodinamik | Kataliz",
 # "←Kurulum | Notasyon Kuralları→", "← Kullanılan Diyagramlar — Origami — ... →".
 _ARROW_LINE = re.compile(r"[ \t]*(?:<<|←)[^\n]{0,400}|[ \t]*(?:→|←)[ \t]*")
+# A line of code that starts with "<<" (a C++ stream continued from the line before:
+# "<< '\\n' << sanal_ << '\\n'; }") is not a bar: bars have no ";", braces, double
+# quotes or backslashes.
+_CODE_SIGN = re.compile(r"[;{}\"\\]")
 _SENTENCE_END = re.compile(r"\w[.!?…][\"\u201d\u2019)]*(?:\s|$)")
 _ITEM_MARK = re.compile(r"^\s*(?:[-*#>]+|\d+[.)])\s*")
 _TABLE_RULE = re.compile(r"\|(?:\s*:?-+:?\s*\|)+")
@@ -118,7 +122,8 @@ def strip_navigation(text: str) -> str:
     """Remove the progress notes, page bars, back links, breadcrumbs ("< Yemek
     listesine dön") and bars to the previous and next pages ("<< Giriş | Termodinamik |
     Kataliz") that Wikibooks templates put in a page's text, and drop the lines
-    left empty by them. Code blocks are left as they are."""
+    left empty by them. Code blocks are left as they are, and so is a line of code
+    outside them that starts with "<<" (``<< '\\n' << sanal_ << '\\n'; }``)."""
     lines = []
     in_code = False
     for line in text.split("\n"):
@@ -130,7 +135,11 @@ def strip_navigation(text: str) -> str:
         if (
             _NAVIGATION_LINE.fullmatch(line)
             or _BREADCRUMB_LINE.fullmatch(line)
-            or (_ARROW_LINE.fullmatch(line) and not _SENTENCE_END.search(line))
+            or (
+                _ARROW_LINE.fullmatch(line)
+                and not _SENTENCE_END.search(line)
+                and not _CODE_SIGN.search(line)
+            )
         ):
             continue
         cleaned = _PAGER.sub("", _PROGRESS.sub("", _BREADCRUMB.sub("", line)))
