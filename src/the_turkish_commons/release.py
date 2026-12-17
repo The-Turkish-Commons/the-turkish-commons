@@ -71,6 +71,7 @@ def build_release(processed_dir: Path, output_dir: Path, *, name: str) -> Releas
 
     counts: Counter[tuple[str, str, str]] = Counter()
     characters: Counter[tuple[str, str]] = Counter()
+    flags: Counter[tuple[str, str]] = Counter()
     written: set[bytes] = set()
     outputs = []
     (partial / "rejections").mkdir(parents=True)
@@ -106,6 +107,8 @@ def build_release(processed_dir: Path, output_dir: Path, *, name: str) -> Releas
                         kept.append(row)
                         counts[(subset, source, "documents")] += 1
                         counts[(subset, source, "lid_scored")] += row["lid_score"] is not None
+                        for flag in row["quality_flags"] or []:
+                            flags[(source, flag)] += 1
                         characters[(subset, source)] += len(text)
                         counts[(subset, source, "words")] += len(text.split())
                     if kept:
@@ -132,6 +135,10 @@ def build_release(processed_dir: Path, output_dir: Path, *, name: str) -> Releas
         "outputs": outputs,
         "sources": _source_counts(counts, characters),
         "subsets": _subset_counts(counts, characters),
+        "quality_flags": [
+            {"source_id": source, "flag": flag, "documents": value}
+            for (source, flag), value in sorted(flags.items())
+        ],
     }
     write_json_atomic(partial / "release.json", record)
     (partial / "README.md").write_text(dataset_card(record), encoding="utf-8")

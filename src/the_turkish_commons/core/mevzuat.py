@@ -60,6 +60,8 @@ class _Context:
     text: list[str] = field(default_factory=list)
     rowspan: int = 1
     colspan: int = 1
+    width: float | None = None
+    """The cell's width in points, from its ``style`` or ``width`` (pixels), if given."""
 
     def flush(self) -> None:
         paragraph = _clean("".join(self.text))
@@ -80,6 +82,11 @@ class _Table:
     """For each row in ``rows``, its cells' (column, colspan, rowspan)."""
     carry: dict[int, int] = field(default_factory=dict)
     """Grid columns still covered by a cell of an earlier row (``rowspan``): rows left."""
+    boxes: list[list[tuple[int, float, float]] | None] = field(default_factory=list)
+    """For each row in ``rows``, its cells' (column, left, right) in points, or None when a
+    filled cell's width is unknown (see ``_align``)."""
+    spanned: dict[int, tuple[float, float]] = field(default_factory=dict)
+    """Left and right edges of the cells that span rows, by the grid columns they cover."""
 
 
 _UNIT = re.compile(r"(?:^|[^a-zA-ZçğıöşüÇĞİÖŞÜâîû])(?:m|cm|mm|km|dm|Nm|nm|M|CM|MM|KM|E)\.?$")
@@ -151,7 +158,9 @@ class _Collector(HTMLParser):
             self._end_cell(table)
             spans = dict(attrs)
             table.cell = _Context(
-                rowspan=_span(spans.get("rowspan")), colspan=_span(spans.get("colspan"))
+                rowspan=_span(spans.get("rowspan")),
+                colspan=_span(spans.get("colspan")),
+                width=_cell_width(spans),
             )
         elif tag == "br":
             self._context().text.append(" ")
@@ -206,15 +215,18 @@ class _Collector(HTMLParser):
         row, table.row = table.row, None
         if not row:
             return
+        boxes = _boxes(table, row)
         cells, spans = _place(table, row)
         filled = [paragraphs for paragraphs in cells if paragraphs]
         if all(len(paragraphs) == 1 and "\n" not in paragraphs[0] for paragraphs in filled):
             if filled:
                 table.rows.append([paragraphs[0] if paragraphs else "" for paragraphs in cells])
                 table.spans.append(spans)
+                table.boxes.append(boxes)
         elif _list_cells(table, filled):  # a data row whose cells list several items
             table.rows.append(["; ".join(paragraphs) for paragraphs in cells])
             table.spans.append(spans)
+            table.boxes.append(boxes)
         else:  # a layout table: its cells hold the document's paragraphs
             target = self._write_rows(table)
             for paragraphs in filled:
@@ -228,9 +240,10 @@ class _Collector(HTMLParser):
         """
         target = self._context()
         target.flush()
-        rows = _merge_header(table.rows, table.spans)
+        rows, spans = _align(table.rows, table.spans, table.boxes)
+        rows = _merge_header(rows, spans)
         rows = [_header_row(row) for row in rows if not _empty_numbered(row)]
-        table.rows, table.spans = [], []
+        table.rows, table.spans, table.boxes = [], [], []
         for block in _runs(rows):
             if isinstance(block, str):
                 target.paragraphs.append(block)
@@ -248,6 +261,100 @@ class _Collector(HTMLParser):
         while self._tables:
             self._close_table()
         self.document.flush()
+
+
+_POINTS = re.compile(r"(?:^|;)\s*width:\s*([\d.]+)pt", re.IGNORECASE)
+
+
+def _cell_width(attrs: dict[str, str | None]) -> float | None:
+    """A cell's width in points: ``style="width:74.4pt"``, else ``width="99"`` (pixels)."""
+    points = _POINTS.search(attrs.get("style") or "")
+    try:
+        if points:
+            return float(points.group(1))
+        pixels = (attrs.get("width") or "").strip()
+        return float(pixels) * 0.75 if pixels and not pixels.endswith("%") else None
+    except ValueError:
+        return None
+
+
+def _boxes(table: _Table, row: list[_Context]) -> list[tuple[int, float, float]] | None:
+    """The row's cells as (grid column, left, right) in points, or None when a filled cell's
+    width is unknown. An empty cell of unknown width (a filler at a row's end) is left out;
+    a cell of an earlier row spanning down takes its place on the line."""
+    covered = {column for column, rows in table.carry.items() if rows > 0}
+    boxes: list[tuple[int, float, float]] | None = []
+    column = 0
+    left = 0.0
+    for cell in row:
+        while column in covered:
+            left = table.spanned.get(column, (left, left))[1]
+            column += 1
+        if cell.width is None:
+            if cell.paragraphs or "".join(cell.text).strip():
+                boxes = None
+        else:
+            if boxes is not None:
+                boxes.append((column, left, left + cell.width))
+            if cell.rowspan > 1:
+                for offset in range(cell.colspan):
+                    table.spanned[column + offset] = (left, left + cell.width)
+            left += cell.width
+        column += cell.colspan
+    return boxes
+
+
+_ALIGN = 10.0
+"""Points within which the left edges of cells of different rows are one column."""
+
+
+def _align(
+    rows: list[list[str]],
+    spans: list[list[tuple[int, int, int]]],
+    boxes: list[list[tuple[int, float, float]] | None],
+) -> tuple[list[list[str]], list[list[tuple[int, int, int]]]]:
+    """Rows of a word processor's table put in columns by the cells' left edges.
+
+    Such tables give the rows of one column different column spans ("Latince" under
+    "TÜR ADI" in one row, two columns to its right in another), so a column is the cells
+    whose left edges lie within :data:`_ALIGN` points of each other. Rows are kept as
+    they are when a filled cell's width is unknown, or when the edges would give the table
+    more columns than its spans do (widths that disagree from row to row).
+    """
+    if len(rows) < 2 or any(box is None or not box for box in boxes):
+        return rows, spans
+    edges = sorted({left for row in boxes if row for _, left, _ in row})
+    starts: list[float] = []
+    for edge in edges:
+        if not starts or edge - starts[-1] > _ALIGN:
+            starts.append(edge)
+
+    if len(starts) > max(len(row) for row in rows):
+        return rows, spans
+
+    def index(left: float) -> int:
+        return max(number for number, start in enumerate(starts) if start <= left + _ALIGN)
+
+    aligned_rows = []
+    aligned_spans = []
+    for row, row_spans, row_boxes in zip(rows, spans, boxes, strict=True):
+        assert row_boxes is not None
+        new_row = [""] * len(starts)
+        placed = {column: (left, right) for column, left, right in row_boxes}
+        new_spans = []
+        for column, _colspan, rowspan in row_spans:
+            if column not in placed:
+                return rows, spans
+            left, right = placed[column]
+            first = index(left)
+            if new_row[first]:
+                return rows, spans
+            new_row[first] = row[column]
+            width = sum(1 for start in starts[first:] if start < right - _ALIGN)
+            new_spans.append((first, max(width, 1), rowspan))
+        aligned_rows.append(new_row)
+        aligned_spans.append(new_spans)
+    return aligned_rows, aligned_spans
 
 
 def _width(row: list[str]) -> int:
@@ -287,7 +394,7 @@ def _place(
 
 
 _ITEM = 100
-_CELL = 500
+_CELL = 3000
 """Longest paragraph of a data cell that lists items ("Dogridge", "Ramsey", ...)."""
 
 

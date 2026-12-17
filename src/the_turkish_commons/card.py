@@ -40,6 +40,10 @@ SOURCES: Mapping[str, SourceInfo] = {
             "generate (such as population tables) are missing.",
             "`wrong_language` is also set on Turkish pages that are mostly a list of foreign "
             "names (districts of a German county, species of a genus); filter on it with care.",
+            "23 pages that write a formula in templates also hold a flat copy of it "
+            "without TeX (Euler's formula, lists of integrals).",
+            "Some tables (Formula 1 standings, filmographies) end with an empty `Kaynak:` row "
+            "where their reference note was cut.",
         ),
     ),
     "wiktionary_tr": SourceInfo(
@@ -99,8 +103,11 @@ SOURCES: Mapping[str, SourceInfo] = {
             "(most presidential circulars), are missing, as are pages that hold only a title "
             "and index lines.",
             "Some older texts keep letter-spaced words (`T O P L A M`) as the source spaces "
-            "them, and laws keep their identity block (number, dates, Official Gazette) as "
-            "lines at the start.",
+            "them. Laws, tüzük and the regulations of the Council of Ministers and of the "
+            "Presidency keep their identity block (number, dates, Official Gazette) as lines at "
+            "the start; other regulations and communiqués have none in the source.",
+            "Forms and annexed schedules (application forms, rate schedules) keep the source's "
+            "layout: empty form fields make sparse tables, and some schedules are flat lines.",
         ),
     ),
 }
@@ -229,7 +236,10 @@ def dataset_card(record: Mapping[str, Any]) -> str:
         "- Text in other scripts is kept and measured (`non_latin_ratio`); paragraphs mostly in "
         "another script are flagged `non_latin_paragraph`.",
         (
-            f"- Language identification (GlotLID) scored {scored:,} of the {documents:,} "
+            f"- Language identification (GlotLID) scored all {documents:,} documents (`lang`, "
+            "`lang_score`, `lid_score`)."
+            if scored == documents
+            else f"- Language identification (GlotLID) scored {scored:,} of the {documents:,} "
             "documents (`lang`, `lang_score`, `lid_score`); in the others these fields are null."
             if scored
             else "- Language identification did not run for this release: `lang`, `lang_score` "
@@ -247,6 +257,22 @@ def dataset_card(record: Mapping[str, Any]) -> str:
         if (info := SOURCES.get(entry["source_id"])) is not None
         for note in info.notes
     ]
+    flag_counts: list[Mapping[str, Any]] = record.get("quality_flags", [])
+    if flag_counts:
+        lines += [
+            "",
+            "## Quality flags",
+            "",
+            "Documents that a check flagged but kept carry the flag in `quality_flags`; filter "
+            "on them as your use needs.",
+            "",
+            "| Source | Flag | Documents |",
+            "|---|---|---|",
+        ]
+        for entry in flag_counts:
+            info = SOURCES.get(entry["source_id"])
+            name = info.name if info else f"`{entry['source_id']}`"
+            lines.append(f"| {name} | `{entry['flag']}` | {entry['documents']:,} |")
     if notes:
         lines += ["", "## Known limitations", "", *notes]
     lines += [
