@@ -41,6 +41,7 @@ from the_turkish_commons.core.wikipedia import (
     clean_article_text,
     exclusion,
     parse_wikidata_humans,
+    restore_superscripts,
 )
 from the_turkish_commons.core.wikitext import heading_key
 from the_turkish_commons.download import Downloader, file_digest
@@ -192,7 +193,9 @@ class CirrusWikipediaReader(CirrusDumpReader):
         except Exception as error:  # one unparsable page must not stop a whole dump file
             mark_rejected(document, READER_STEP, "extraction_error", type(error).__name__)
             return document
-        document.text = clean_article_text(to_markdown(extraction.blocks))
+        document.text = restore_superscripts(
+            clean_article_text(to_markdown(extraction.blocks)), str(record.get("source_text") or "")
+        )
         stats = dataclasses.asdict(extraction.stats)
         metadata["extraction"] = stats
         metadata["dropped_sections"] = list(extraction.dropped_sections)
