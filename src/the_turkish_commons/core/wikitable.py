@@ -418,7 +418,7 @@ def _render(code: Wikicode, depth: int = 0) -> None:
             code.remove(node, recursive=False)
         elif isinstance(node, Tag):
             tag = str(node.tag).strip().lower()
-            if tag in _REMOVED_TAGS or tag == "table":
+            if tag in _REMOVED_TAGS or tag == "table" or _hidden(node):
                 code.remove(node, recursive=False)
             elif tag == "br":
                 code.replace(node, Text(" "), recursive=False)
@@ -431,6 +431,17 @@ def _render(code: Wikicode, depth: int = 0) -> None:
                 _render(node.text, depth)
         elif isinstance(node, ExternalLink) and node.title is not None:
             _render(node.title, depth)
+
+
+_HIDDEN_STYLE = re.compile(r"display\s*:\s*none", re.IGNORECASE)
+
+
+def _hidden(tag: Tag) -> bool:
+    """A tag the page does not show: a sort key such as ``<span style="display:none">
+    01.0</span>`` or ``<span class="sortkey">``, which reads as part of the cell otherwise."""
+    if tag.has("style") and _HIDDEN_STYLE.search(str(tag.get("style").value)):
+        return True
+    return tag.has("class") and "sortkey" in str(tag.get("class").value).split()
 
 
 _ATTRIBUTE = (

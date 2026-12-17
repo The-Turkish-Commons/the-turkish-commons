@@ -37,8 +37,9 @@ _PHONE = re.compile(
     rf"""
     (?<![\w+])
     (?:
-        (?:\+90|0090)[ -]?\(?[2-5][0-9]{{2}}\)?[ -]?(?:{_SUBSCRIBER})   # +90 532 123 45 67
-      | \(0[2-5][0-9]{{2}}\)[ -]?(?:{_SUBSCRIBER})                    # (0312) 123 45 67
+        \((?:\+[ ]?90|0090)[ -]?[2-5][0-9]{{2}}\)[ -]?(?:{_SUBSCRIBER})  # (+90 312) 123 45 67
+      | (?:\+[ ]?90|0090)[ -]?\(?[2-5][0-9]{{2}}\)?[ -]?(?:{_SUBSCRIBER})   # +90 532 123 45 67
+      | \(0[ -]?[2-5][0-9]{{2}}\)[ -]?(?:{_SUBSCRIBER})               # (0312) 123 45 67
       | 0[ -]?\(?[2-5][0-9]{{2}}\)?[ -]?(?:{_SUBSCRIBER})             # 0532 123 45 67, 05321234567
       | \(?[2-5][0-9]{{2}}\)?[ -][0-9]{{3}}[ -][0-9]{{2}}[ -][0-9]{{2}}  # 532 123 45 67
     )
@@ -48,6 +49,16 @@ _PHONE = re.compile(
 )
 """Turkish landline (2XX-4XX) and mobile (5XX) numbers. Corporate (0850),
 toll-free (0800) and premium (0900) numbers are not personal and not matched."""
+
+
+_PHONE_MORE = re.compile(
+    rf"(?<={PHONE_TAG})"
+    rf"(\s*(?:/|,|-|\u2013|veya|ve)\s*)\(?(?:[2-5][0-9]{{2}}\)?[ -]?)?(?:{_SUBSCRIBER})(?!\w)"
+)
+"""A second number written right after a masked one, often without its area code
+(``<PHONE> / 212 87 52``), and an extension (``<PHONE>-26``)."""
+
+_PHONE_EXTENSION = re.compile(rf"(?<={PHONE_TAG})-[0-9]{{1,2}}(?![\w-])")
 
 
 def is_valid_tckn(candidate: str) -> bool:
@@ -102,5 +113,8 @@ def mask_pii(text: str) -> Transformed:
         changes["tckn"] = count
     text, count = _PHONE.subn(PHONE_TAG, text)
     if count:
+        text = _PHONE_EXTENSION.sub("", text)
+        text, more = _PHONE_MORE.subn(rf"\1{PHONE_TAG}", text)
+        count += more
         changes["phone"] = count
     return Transformed(text, changes)
