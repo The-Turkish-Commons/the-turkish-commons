@@ -88,7 +88,10 @@ Wikipedia articles and Wikibooks pages are then cleaned once more (`clean_articl
   `etmişlerdir. Vokalde`) when a lowercase word of three letters or more is followed by a
   capitalised word; domain names, code tokens and a few abbreviations (`Bölg.Lig`) are left alone,
   and so is a capitalised word before the full stop, which is a name space (`System.Data`), an
-  abbreviation (`Kdz.Ereğli`) or a name (`India.Arie`), not the end of a sentence;
+  abbreviation (`Kdz.Ereğli`) or a name (`India.Arie`), not the end of a sentence. The common
+  two-letter and one-letter sentence starts `Bu`, `Şu`, `Ne`, `En` and `O` count as capitalised
+  words (`verin.Bu` becomes `verin. Bu`), and a word followed by a bracket is a method call in
+  code (`sonuc.Yazdir ();`) and stays as it is. Wikisource gets this rule alone;
 - the sort key that the "as of" template hides next to its date is removed (`Ocak 2017 (2017-01)
   itibarıyla` becomes `Ocak 2017 itibarıyla`, about 220 in the release before this step);
 - the axis label `Kişi` that a population chart leaves on a line of its own, after the sentence
@@ -102,8 +105,11 @@ The search text writes a superscript as plain digits (`10<sup>−14</sup> bar` i
 (`10⁻¹⁴ bar`, `km²`) for Wikipedia and Wikibooks: each `<sup>` with a number of up to three
 digits and an optional sign is looked for in the text in order, with the word before it and the
 start of the word after it, so a number that only reads the same elsewhere (`106 kişi`) is left
-alone. Superscripts with letters (`2<sup>XLEN</sup>`) and subscripts (`H<sub>2</sub>O`) stay as
-plain text.
+alone. Formulas (`$…$`) and code are never touched, and after a number (`10<sup>9</sup>`) the
+characters on both sides must also be the ones around the superscript in the wikitext (or a space
+or a cell border where the wikitext has markup), so that `\frac{1}{32}` or a score of `63` in a
+table does not become `3²` or `6³`. Superscripts with letters (`2<sup>XLEN</sup>`) and subscripts
+(`H<sub>2</sub>O`) stay as plain text.
 
 Each extraction also reports how many lines were located, how many lines and characters came
 from the wikitext alone, how much A text was kept as separate blocks, attached, dropped or cut,
