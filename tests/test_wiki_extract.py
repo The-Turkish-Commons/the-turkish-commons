@@ -367,6 +367,24 @@ def test_preformatted_piece_not_found_stays_on_the_previous_line() -> None:
     )
 
 
+def test_preformatted_line_keeps_its_list_mark() -> None:
+    # The "*" of " * Fiil kökü" starts its own line, not the end of the line above
+    # ("Korece/.../Saygılı Düzey" ended its lines in " *").
+    wikitext = (
+        "Daha detaylı olarak:\n\n 1. Son ünlü ㅏ ise: -아요\n"
+        "   * Kök ㅏ ile bitiyorsa tek ㅏ olur. → -ㅏ요\n"
+        "   * Kök ㅗ ile bitiyorsa ㅘ olur. → -ㅘ요\n"
+    )
+    search_text = (
+        "Daha detaylı olarak: 1. Son ünlü ㅏ ise: -아요 * Kök ㅏ ile bitiyorsa tek ㅏ olur. "
+        "→ -ㅏ요 * Kök ㅗ ile bitiyorsa ㅘ olur. → -ㅘ요"
+    )
+    text = to_markdown(extract_article(search_text, wikitext).blocks)
+    assert not any(line.endswith("*") for line in text.split("\n"))
+    assert "  * Kök ㅏ ile bitiyorsa tek ㅏ olur. → -ㅏ요" in text.split("\n")
+    assert "  * Kök ㅗ ile bitiyorsa ㅘ olur. → -ㅘ요" in text.split("\n")
+
+
 def test_heading_keys() -> None:
     assert heading_key("BİBLİYOGRAFİ") == "bibliyografi"
     assert heading_key(" Dış  Bağlantılar: ") == "dış bağlantılar"
