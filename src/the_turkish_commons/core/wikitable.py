@@ -286,6 +286,7 @@ TEMPLATES: dict[str, Resolver] = {
     "lang": _second_or_first,
     "ill": _first,
     "ipa": _second_or_first,
+    "ufa": _first,
     "ipa link": _first,
     "ipaslink": _first,
     "ipablink": _first,
@@ -380,10 +381,16 @@ def template_key(name: str) -> str:
     return _SPACES.sub(" ", name.replace("_", " ")).strip().lower()
 
 
+_EDGE = "\x00"
+_EDGE_BEFORE_PUNCTUATION = re.compile(r"\x00+(?=[,;:.!?)\]])|(?<=[(\[])\x00+")
+
+
 def render_cell(code: Wikicode) -> str:
     """Plain text of a table cell's wikitext, on one line."""
     _render(code)
     text = _STRAY_TAG.sub(" ", str(code.strip_code(normalize=True, collapse=True)))
+    # A template's text is set off by spaces, except before punctuation ("/a/, /e/").
+    text = _EDGE_BEFORE_PUNCTUATION.sub("", text).replace(_EDGE, " ")
     if _ICON_START in text:
         # A flag icon alone in its cell stands for the country: its code is kept then.
         alone = not any(char.isalnum() for char in _ICON.sub("", text))
@@ -402,7 +409,9 @@ def _render(code: Wikicode, depth: int = 0) -> None:
             inner = mwparserfromhell.parse(output)
             _render(inner, depth + 1)
             code.replace(
-                node, Text(f" {inner.strip_code(normalize=True, collapse=True)} "), recursive=False
+                node,
+                Text(f"{_EDGE}{inner.strip_code(normalize=True, collapse=True)}{_EDGE}"),
+                recursive=False,
             )
         elif isinstance(node, Comment):
             code.remove(node, recursive=False)
