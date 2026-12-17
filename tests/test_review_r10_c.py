@@ -28,23 +28,16 @@ def _cell(text: str, rowspan: int = 1) -> str:
     return f"<td{span}><p>{text}</p></td>"
 
 
-def test_rows_under_a_rowspan_stay_in_the_table() -> None:
-    producers = [f"PT Firma {letter}" for letter in "ABCDEFG"]
+def test_gazette_captions_over_an_empty_column_stay_lines() -> None:
     rows = [
-        "<tr>" + "".join(_cell(t) for t in ("GTP", "Madde", "Ülke", "Üretici", "Önlem")) + "</tr>",
+        "<tr>" + _cell("", 5) + _cell("Yönetmeliğin Yayımlandığı Resmî Gazete'nin") + "</tr>",
+        "<tr>" + _cell("Tarihi") + _cell("Sayısı") + "</tr>",
+        "<tr>" + _cell("31/3/2017") + _cell("30024") + "</tr>",
         "<tr>"
-        + _cell("55.08", 10)
-        + _cell("İplik", 10)
-        + _cell("Hindistan")
-        + _cell("Rswm Limited")
-        + _cell("0,29")
+        + _cell("Yönetmelikte Değişiklik Yapan Yönetmeliklerin Yayımlandığı Resmî Gazetelerin")
         + "</tr>",
-        "<tr>" + _cell("Endonezya", 9) + _cell("PT Kamaltex") + _cell("0,25", 8) + "</tr>",
-        *("<tr>" + _cell(name) + "</tr>" for name in producers),
-        "<tr>" + _cell("Diğerleri") + _cell("0,40") + "</tr>",
+        "<tr>" + _cell("Tarihi") + _cell("Sayısı") + "</tr>",
+        "<tr>" + _cell("1.") + _cell("12/1/2021") + _cell("31362") + "</tr>",
     ]
     text = html_to_text("<table>" + "".join(rows) + "</table>")
-    lines = text.splitlines()
-    assert all(line.startswith("|") for line in lines)
-    assert "|  |  |  | PT Firma C |  |" in lines
-    assert lines[-1] == "|  |  |  | Diğerleri | 0,40 |"
+    assert text.startswith("Yönetmeliğin Yayımlandığı Resmî Gazete'nin\n\n| Tarihi | Sayısı |")
