@@ -75,7 +75,10 @@ four words or more and ends with a lowercase letter or a comma, followed by a pa
 lowercase, is joined with a space, as is a word hyphenated over the page turn with
 `{{ysb}}`/`{{yss}}`. A paragraph inside a template that the page closes (`{{metin girintisi|...}}`)
 is not joined, because its text would no longer line up with the search text; such page turns stay
-paragraph breaks (most of the 117 left in the release are in one work). A tag that cannot be expanded rejects the whole work's page, with the reason
+paragraph breaks (most of the 117 left in the release are in one work). A line that starts with a
+paragraph indent (`{{girinti|2}}`) right after a line of text becomes a paragraph of its own:
+scanned books put each paragraph and each line of dialogue on such a line, and MediaWiki would run
+them together. A tag that cannot be expanded rejects the whole work's page, with the reason
 and the page or section in the rejection detail: `missing_page`, `section_not_found`,
 `bad_page_list` or `no_index`. The stats count the expanded tags (`pages_expanded`).
 
