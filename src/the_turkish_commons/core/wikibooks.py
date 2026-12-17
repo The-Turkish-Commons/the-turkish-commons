@@ -9,7 +9,7 @@ namespace prefix (``Yemek:Köfteler``, ``Vikiçocuk:Diller/Türkçe``).
 from __future__ import annotations
 
 import re
-from collections.abc import Collection, Mapping
+from collections.abc import Collection, Mapping, Sequence
 from typing import NamedTuple
 
 DOC_TYPES: Mapping[int, str] = {0: "book", 100: "cookbook", 110: "wikijunior"}
@@ -59,6 +59,25 @@ LETTER_HEADINGS = 3
 # A see-also line: "Ayrıca bkz. Osmanlıca Vezinler", "- Ayrıca bakınız: ...".
 _SEE_ALSO = re.compile(r"(?:[-*][ \t]*)?Ayrıca (?:bkz\.?|bak(?:ınız|\.))", re.IGNORECASE)
 _URL = re.compile(r"https?://\S+|www\.\S+")
+
+
+def _list_of_names(content: Sequence[str]) -> bool:
+    """Whether every line is a list item of a few words, not a sentence (see
+    :func:`has_prose`)."""
+    items = pairs = long_items = 0
+    for raw in content:
+        if _SEE_ALSO.match(raw.strip()):
+            continue
+        if raw.startswith("|") or not _ITEM_MARK.match(raw):
+            return False
+        line = _URL.sub("", _ITEM_MARK.sub("", raw)).strip()
+        words = len(line.split())
+        if words >= 3 and _SENTENCE_END.search(line):
+            return False
+        items += 1
+        long_items += words > 6
+        pairs += bool(_PAIR.match(line))
+    return items > 0 and long_items * 2 <= items and pairs < GLOSSARY_LINES
 
 
 class Exclusion(NamedTuple):
@@ -131,8 +150,14 @@ def has_prose(text: str, page_title: str = "", language_lesson: bool = False) ->
     explains it; a page of code alone ("Python/Koşul yapıları") does not. Web addresses and
     see-also lines ("Ayrıca bkz. Osmanlıca Vezinler") are not text.
 
-    A book's contents ("İçindekiler - Giriş - Action türleri"), a list of commands, or a
-    book's front page with only its info box (a table with a heading row and no data rows)
+    A page whose text is only list items, none of them a sentence, at most half of them
+    longer than six words and fewer than :data:`GLOSSARY_LINES` of them word pairs, is a
+    list of names at any length: a book's contents ("Blender 3D: Noob to Pro/İleri
+    seviye örnekler"), a list of commands ("SQL/Tüm Komutlar/A") or of recipes
+    ("Yemek:Çorbalar"); except on a page of a language course, whose lists are word
+    lists. A book's contents ("İçindekiler - Giriş - Action türleri"), a list of
+    commands, or a book's front page with only its info box (a table with a heading row
+    and no data rows)
     is not text. On a contents page (``…/İçerik``, ``…/İçindekiler``) list items are chapter
     names, so only lines outside the list count. On a page of a language course
     (``language_lesson``) with :data:`LETTER_HEADINGS` or more letter headings ("### Aa"),
@@ -149,6 +174,8 @@ def has_prose(text: str, page_title: str = "", language_lesson: bool = False) ->
         else:
             body.append(line)
     content = [line for line in body if line.strip() and not line.startswith("#")]
+    if not language_lesson and not code_lines and _list_of_names(content):
+        return False
     links = sum(bool(_URL.search(line)) for line in content)
     if len(text) >= NO_PROSE_LENGTH and links * 2 < len(content):
         return True
