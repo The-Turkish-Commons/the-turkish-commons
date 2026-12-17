@@ -784,6 +784,13 @@ def body_length(title: str | None, text: str) -> int:
 _LINK_LINE = re.compile(r"\btıklayın(?:ız)?\b[\s.:!)]*$")
 _RULE_LINE = re.compile(r"^[\s.\-=]*_{3,}[\s._\-=]*$")
 _GLUED_MARK = re.compile(r"(\[\d{1,3}\])(?=[A-Za-zÇĞİÖŞÜçğıöşüâîû\d(])")
+_UNIT_SUFFIX = re.compile(
+    r"(?<![a-zA-ZçğıöşüÇĞİÖŞÜâîû])((?:m|cm|mm|km|dm|Nm|nm|M|CM|MM|KM)[²³⁴]) "
+    r"(?=(?:e|a|ye|ya|yi|yı|den|dan|ten|tan|lik|lık|luk|lük|si|sı|dir|dır)"
+    r"(?![\wçğıöşüâîû]))"
+)
+"""A space between a unit's superscript and the case suffix that belongs to it: pages
+write "cm<sup>3 </sup>e kadar" and "m<sup>2</sup> den büyük" for "cm³e kadar", "m²den"."""
 
 
 def _lower(text: str) -> str:
@@ -797,7 +804,9 @@ def tidy_text(text: str) -> str:
     Dropped: a short line that only links to an annex or a page ("Ekleri için
     tıklayınız", "Devamı İçin Tıklayınız"), whose link is not kept, and a line of
     underscores that separates the footnotes. A footnote mark glued to the next
-    word gets a space: "[5]23/7/2006 tarihli" becomes "[5] 23/7/2006 tarihli".
+    word gets a space: "[5]23/7/2006 tarihli" becomes "[5] 23/7/2006 tarihli". A
+    case suffix after a unit loses the space before it: "1600 cm³ e kadar" becomes
+    "1600 cm³e kadar" (``_UNIT_SUFFIX``); "m² ve" and "m² de" (also) keep theirs.
     """
     paragraphs = [
         paragraph
@@ -805,7 +814,7 @@ def tidy_text(text: str) -> str:
         if not _RULE_LINE.match(paragraph)
         and not (len(paragraph) <= _JOINED and _LINK_LINE.search(_lower(paragraph)))
     ]
-    return _GLUED_MARK.sub(r"\1 ", "\n\n".join(paragraphs))
+    return _UNIT_SUFFIX.sub(r"\1", _GLUED_MARK.sub(r"\1 ", "\n\n".join(paragraphs)))
 
 
 def letter_share(text: str) -> float:
