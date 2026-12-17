@@ -41,6 +41,21 @@ def test_glued_full_stop_before_a_call_is_kept() -> None:
     assert clean_article_text("olur.Basit bir örnek;") == "olur. Basit bir örnek;"
 
 
+def test_glued_full_stop_before_a_bracket_that_explains_a_word_is_split() -> None:
+    assert (
+        clean_article_text("ücreti ödemiştir.Galatasaray (futbol takımı), 20 Temmuz")
+        == "ücreti ödemiştir. Galatasaray (futbol takımı), 20 Temmuz"
+    )
+    assert (
+        clean_article_text("kullanmaktadır.Sugar (yazılım) adlı")
+        == "kullanmaktadır. Sugar (yazılım) adlı"
+    )
+    assert (
+        clean_article_text("arkadaşı.Zoofagus (Yaşam yiyen) hasta")
+        == "arkadaşı. Zoofagus (Yaşam yiyen) hasta"
+    )
+
+
 def test_glued_full_stop_before_a_short_sentence_start() -> None:
     assert clean_article_text("gerekir.Bu bölümden") == "gerekir. Bu bölümden"
     assert clean_article_text("verin.Bu rezilliğe") == "verin. Bu rezilliğe"

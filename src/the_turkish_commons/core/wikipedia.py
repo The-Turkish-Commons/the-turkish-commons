@@ -216,8 +216,10 @@ _GLUED_SENTENCE = re.compile(
     r"\.([A-ZÇĞİÖŞÜÂÎÛ][a-zçğıöşüâîû]{2,}|Bu|Şu|Ne|En|O)(?![\w.(/@-])"
 )
 # A call after the full stop (``sonuc.Yazdir ();``) joins a name and a method, not
-# two sentences.
-_CODE_CALL = re.compile(r"\s*\(")
+# two sentences: a bracket that closes on the same line and ends a statement with ``;``.
+# A bracket that only explains the next word (``ödemiştir.Galatasaray (futbol takımı)``)
+# starts a sentence.
+_CODE_CALL = re.compile(r"\s*\([^()\n]*\)\s*;")
 _EXTRA_BLANK_LINES = re.compile(r"\n{3,}")
 # The sort key that the "as of" template hides next to its date: ``Ocak 2017
 # (2017-01) itibarıyla``.

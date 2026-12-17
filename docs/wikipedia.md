@@ -90,8 +90,10 @@ Wikipedia articles and Wikibooks pages are then cleaned once more (`clean_articl
   and so is a capitalised word before the full stop, which is a name space (`System.Data`), an
   abbreviation (`Kdz.Ereğli`) or a name (`India.Arie`), not the end of a sentence. The common
   two-letter and one-letter sentence starts `Bu`, `Şu`, `Ne`, `En` and `O` count as capitalised
-  words (`verin.Bu` becomes `verin. Bu`), and a word followed by a bracket is a method call in
-  code (`sonuc.Yazdir ();`) and stays as it is. Wikisource gets this rule alone;
+  words (`verin.Bu` becomes `verin. Bu`), and a word followed by a bracket that closes on the
+  same line and ends with `;` is a method call in code (`sonuc.Yazdir ();`) and stays as it is.
+  A bracket that only explains the next word still starts a sentence (`ödemiştir.Galatasaray
+  (futbol takımı)` becomes `ödemiştir. Galatasaray (futbol takımı)`). Wikisource gets this rule alone;
 - the sort key that the "as of" template hides next to its date is removed (`Ocak 2017 (2017-01)
   itibarıyla` becomes `Ocak 2017 itibarıyla`, about 220 in the release before this step);
 - the axis label `Kişi` that a population chart leaves on a line of its own, after the sentence
