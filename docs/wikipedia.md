@@ -79,7 +79,9 @@ Wikipedia articles and Wikibooks pages are then cleaned once more (`clean_articl
   Kaynak gösterme)`, `Lua hatası ...`), as is a chat tool's citation marker pasted into an article;
 - outside tables, a full stop that glues two sentences gets a space (`etmişlerdir.Vokalde` becomes
   `etmişlerdir. Vokalde`) when a lowercase word of three letters or more is followed by a
-  capitalised word; domain names, code tokens and a few abbreviations (`Bölg.Lig`) are left alone.
+  capitalised word; domain names, code tokens and a few abbreviations (`Bölg.Lig`) are left alone,
+  and so is a capitalised word before the full stop, which is a name space (`System.Data`), an
+  abbreviation (`Kdz.Ereğli`) or a name (`India.Arie`), not the end of a sentence.
 
 In the release before this step, about 14,300 maintenance tags, 92 error messages and 16,400 glued
 sentences were found in 15,974 articles.

@@ -207,9 +207,11 @@ _RENDERED_ERROR = re.compile(
 )
 # A sentence glued to the next one ("etmişlerdir.Vokalde"): a lowercase word of
 # three letters or more, a full stop, then a capitalised word. Tokens that look
-# like domain names, code or abbreviations are left alone.
+# like domain names, code or abbreviations are left alone, and so is a capitalised
+# word before the full stop: a name space (``System.Data``), an abbreviation
+# (``Kdz.Ereğli``, ``Çev.Yavuzer``) or a name (``India.Arie``).
 _GLUED_SENTENCE = re.compile(
-    r"(?<![\w./@:\\-])([A-ZÇĞİÖŞÜÂÎÛa-zçğıöşüâîû][a-zçğıöşüâîû]{2,})"
+    r"(?<![\w./@:\\-])([a-zçğıöşüâîû]{3,})"
     r"\.([A-ZÇĞİÖŞÜÂÎÛ][a-zçğıöşüâîû]{2,})(?![\w.(/@-])"
 )
 _EXTRA_BLANK_LINES = re.compile(r"\n{3,}")
