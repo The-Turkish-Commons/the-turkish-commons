@@ -1069,28 +1069,27 @@ def _char_span(text: str, words: _Words, span: _Span) -> list[int]:
 
 
 _BRACKET_PAIRS = {")": "(", "]": "["}
+_LINE_END_MARKS = frozenset(".?!…")
 
 
 def _closing_brackets(gap: str, a_text: str, span: Sequence[int], element: object) -> int:
     """How much of a gap without words belongs to the line before it: the closing
-    bracket that ends the line, after a space (``(Benim adım ...)``), which the line's
-    words do not reach. Taken only when the line's own wikitext ends with the same
-    characters and the bracket is open in the line's A text."""
+    bracket or line-end mark that ends the line after a space (``(Benim adım ...)``,
+    ``cd ..``), which the line's words do not reach. Taken only when the line's own
+    wikitext ends with the same characters, and a bracket only when it is open in the
+    line's A text."""
     core = gap.rstrip()
     stripped = core.strip()
-    if (
-        not isinstance(element, Line)
-        or not stripped
-        or len(stripped) > 6
-        or _WORD.search(stripped)
-        or stripped[-1] not in _BRACKET_PAIRS
-    ):
+    if not isinstance(element, Line) or not stripped or len(stripped) > 6 or _WORD.search(stripped):
         return 0
     if not _SPACES.sub("", element.text).endswith(_SPACES.sub("", stripped)):
         return 0
     closing = stripped[-1]
-    line = a_text[span[0] : span[1]]
-    if line.count(_BRACKET_PAIRS[closing]) <= line.count(closing):
+    if closing in _BRACKET_PAIRS:
+        line = a_text[span[0] : span[1]]
+        if line.count(_BRACKET_PAIRS[closing]) <= line.count(closing):
+            return 0
+    elif closing not in _LINE_END_MARKS:
         return 0
     return len(core)
 

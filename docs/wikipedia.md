@@ -52,6 +52,8 @@ using B gives back paragraphs, list items and headings.
    A gap with no words that closes a bracket the line opened, after a space (`(Benim adım ...)`,
    `[ el barco ]`), stays with the line when the line's own wikitext ends with the same
    characters. The line's words do not reach it, and without this the bracket was lost.
+   The same holds for line-end marks after a space (`cd ..`, `(d. ?)`, `!`): kept when the
+   line's own wikitext ends with them.
 5. **A text after the last located line** (reference and link lists) is cut, after the same
    check for a closing bracket of the last line.
 6. **Lines not found in A** keep their own wikitext rendering, so that no content is lost
@@ -129,6 +131,9 @@ tables are converted from the wikitext (`the_turkish_commons.core.wikitable`):
 - Cells are rendered from their wikitext: links to their text, tags to their contents; references,
   comments, files, categories and nested tables are removed; `|` in a cell is escaped. A
   template's text is set off by spaces, but not before a following `,` `;` `:` `.` `!` `?` `)` `]`.
+- in table cells, a tag the page hides (`style="display:none"`, `class="sortkey"`) is dropped:
+  such tags hold sort keys (`<span style="display:none">01.0</span>`) that otherwise read as part of
+  the cell's text.
 - MediaWiki does not expand templates here, so the visible output of the templates found most
   often in Turkish Wikipedia table cells is reproduced (`TEMPLATES`): dates (`dts`, `stit`), ages in
   years and days (`ayd`), sortable names (`ad sırala`, `sortname`), text wrappers (`küçük`,
