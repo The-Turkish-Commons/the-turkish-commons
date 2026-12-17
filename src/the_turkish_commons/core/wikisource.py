@@ -391,7 +391,8 @@ def transcluded_text(
     *,
     skip_front_matter: bool = False,
 ) -> str:
-    """The wikitext a ``<pages>`` tag shows: its pages' bodies, joined by blank lines.
+    """The wikitext a ``<pages>`` tag shows: its pages' bodies, joined by blank lines
+    (or a space where a sentence goes on to the next page, ``_page_joiner``).
 
     ``fromsection`` cuts the first page before the section's ``<section begin>``,
     ``tosection`` the last page after its ``<section end>``, ``onlysection`` every page to
@@ -418,7 +419,42 @@ def transcluded_text(
         if skip_front_matter and not any(part.strip() for part in bodies) and is_front_matter(body):
             continue
         bodies.append(body)
-    return "\n\n".join(body for body in bodies if body.strip())
+    text = ""
+    for body in bodies:
+        if not body.strip():
+            continue
+        text = f"{text}{_page_joiner(text, body)}{body}" if text else body
+    return text
+
+
+_JOINED_LINE_WORDS = 4
+# A word hyphenated over two pages: {{ysb|kahra|kahraman}} ends a page and
+# {{yss|man|kahraman}} (or the plain rest of the word) starts the next.
+_HYPHEN_END = re.compile(r"\{\{\s*(?:ysb|hws)\s*\|[^{}]*\}\}\s*$", re.IGNORECASE)
+_HYPHEN_START = re.compile(r"\s*\{\{\s*(?:yss|hwe)\s*\|", re.IGNORECASE)
+
+
+def _page_joiner(previous: str, body: str) -> str:
+    """A page that stops mid-sentence (a lowercase letter or a comma) and a next page
+    that goes on in lowercase are one paragraph, as ProofreadPage shows them; other
+    pages are separated by a blank line. A short last line (a heading) is never joined.
+    A paragraph inside a template that the page closes (``}}``) is not joined: its text
+    no longer lines up with the search text."""
+    start = body.lstrip()[:1]
+    if _HYPHEN_END.search(previous) and (
+        _HYPHEN_START.match(body) or (start.isalpha() and start.islower())
+    ):
+        return " "  # a word split over the two pages
+    last_line = previous.rstrip().rsplit("\n", 1)[-1]
+    end = last_line[-1:]
+    if (
+        ((end.isalpha() and end.islower()) or end == ",")
+        and len(last_line.split()) >= _JOINED_LINE_WORDS
+        and start.isalpha()
+        and start.islower()
+    ):
+        return " "
+    return "\n\n"
 
 
 def pages_tags(source_text: str) -> list[Tag]:
