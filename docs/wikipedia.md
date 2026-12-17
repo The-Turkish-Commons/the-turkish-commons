@@ -48,7 +48,12 @@ using B gives back paragraphs, list items and headings.
      it (no space between them, or the line starts or ends with a template there), otherwise
      dropped. A rating box title, for example, is not glued to the next paragraph;
    - longer: kept as a block of its own, usually template output.
-5. **A text after the last located line** (reference and link lists) is cut.
+
+   A gap with no words that closes a bracket the line opened, after a space (`(Benim adım ...)`,
+   `[ el barco ]`), stays with the line when the line's own wikitext ends with the same
+   characters. The line's words do not reach it, and without this the bracket was lost.
+5. **A text after the last located line** (reference and link lists) is cut, after the same
+   check for a closing bracket of the last line.
 6. **Lines not found in A** keep their own wikitext rendering, so that no content is lost
    silently. The exception is a line all of whose words are in the block kept for the same gap.
 7. Tables keep their place in the text. A has no tables, so they are not located there.
@@ -81,7 +86,11 @@ Wikipedia articles and Wikibooks pages are then cleaned once more (`clean_articl
   `etmişlerdir. Vokalde`) when a lowercase word of three letters or more is followed by a
   capitalised word; domain names, code tokens and a few abbreviations (`Bölg.Lig`) are left alone,
   and so is a capitalised word before the full stop, which is a name space (`System.Data`), an
-  abbreviation (`Kdz.Ereğli`) or a name (`India.Arie`), not the end of a sentence.
+  abbreviation (`Kdz.Ereğli`) or a name (`India.Arie`), not the end of a sentence;
+- the sort key that the "as of" template hides next to its date is removed (`Ocak 2017 (2017-01)
+  itibarıyla` becomes `Ocak 2017 itibarıyla`, about 220 in the release before this step);
+- the axis label `Kişi` that a population chart leaves on a line of its own, after the sentence
+  that introduces the chart ("... şu gösterimde görülebilir:"), is removed (about 230 lines).
 
 In the release before this step, about 14,300 maintenance tags, 92 error messages and 16,400 glued
 sentences were found in 15,974 articles.

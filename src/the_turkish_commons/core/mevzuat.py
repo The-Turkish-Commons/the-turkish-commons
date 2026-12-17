@@ -555,6 +555,12 @@ def _markdown_table(rows: list[list[str]]) -> str:
     return "\n".join(lines)
 
 
+# Quotation marks that a few pages carry in Shift JIS (``Türkiye\x81fde``): the lead
+# byte 0x81 was read as a C1 control and the trail byte as a letter.
+_SHIFT_JIS_QUOTES = re.compile("\x81([efgh])")
+_SHIFT_JIS_QUOTE = {"e": "\u2018", "f": "\u2019", "g": "\u201c", "h": "\u201d"}
+
+
 def html_to_text(html: str) -> str:
     """Paragraphs of a document page's HTML, separated by blank lines.
 
@@ -565,6 +571,8 @@ def html_to_text(html: str) -> str:
     cell of several paragraphs is a layout table, which some pages wrap around their
     whole text: its paragraphs are kept as they are.
     """
+    if "\x81" in html:
+        html = _SHIFT_JIS_QUOTES.sub(lambda match: _SHIFT_JIS_QUOTE[match.group(1)], html)
     collector = _Collector()
     collector.feed(html)
     collector.close()

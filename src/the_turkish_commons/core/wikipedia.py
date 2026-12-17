@@ -215,6 +215,12 @@ _GLUED_SENTENCE = re.compile(
     r"\.([A-ZÇĞİÖŞÜÂÎÛ][a-zçğıöşüâîû]{2,})(?![\w.(/@-])"
 )
 _EXTRA_BLANK_LINES = re.compile(r"\n{3,}")
+# The sort key that the "as of" template hides next to its date: ``Ocak 2017
+# (2017-01) itibarıyla``.
+_AS_OF_KEY = re.compile(r"\b(\d{4}) \(\1-\d{2}(?:-\d{2})?\)(?= itibarıyla)")
+# The axis label left of a population chart (``Kişi``) after the sentence that
+# introduces the chart, which the search text does not have.
+_CHART_LABEL = "Kişi"
 _NOT_A_SENTENCE_END = frozenset({"bölg", "alph", "yandex", "misli", "dizi"})
 _NOT_A_SENTENCE_START = frozenset(
     {"com", "net", "org", "gov", "edu", "info", "length", "count", "text", "value", "name"}
@@ -236,11 +242,16 @@ def _space_glued_sentence(match: re.Match[str]) -> str:
     return f"{before}. {after}"
 
 
+def _last_text(lines: list[str]) -> str:
+    return next((line for line in reversed(lines) if line.strip()), "")
+
+
 def clean_article_text(text: str) -> str:
-    """Remove maintenance tags and rendered error messages, and put a space after a
-    full stop that glues two sentences. Code blocks are left as they are; glued
+    """Remove maintenance tags, rendered error messages, the hidden sort key of "as
+    of" dates and the axis label of a population chart, and put a space after a full
+    stop that glues two sentences. Code blocks are left as they are; glued
     sentences are fixed outside tables only."""
-    lines = []
+    lines: list[str] = []
     in_code = False
     dropped = False
     for line in text.split("\n"):
@@ -248,6 +259,9 @@ def clean_article_text(text: str) -> str:
             in_code = not in_code
         elif not in_code:
             cleaned = _RENDERED_ERROR.sub("", _MAINTENANCE_TAG.sub(_drop_tag, line))
+            cleaned = _AS_OF_KEY.sub(r"\1", cleaned)
+            if cleaned == _CHART_LABEL and _last_text(lines).endswith(":"):
+                cleaned = ""
             if not cleaned.startswith("|"):
                 cleaned = _GLUED_SENTENCE.sub(_space_glued_sentence, cleaned)
             if cleaned != line:

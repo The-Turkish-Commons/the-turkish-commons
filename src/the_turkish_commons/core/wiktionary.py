@@ -169,7 +169,7 @@ _ANALYSIS = frozenset(
 )
 """Words of the analyses that inflection templates write after ``sözcüğünün``."""
 
-_INFLECTION_TEXT = re.compile(r"\S+ (?:fiilinin|sözcüğünün|kelimesinin) .*\bçekimi\.?")
+_INFLECTION_TEXT = re.compile(r"\S+ (?:fiilinin|eyleminin|sözcüğünün|kelimesinin) .*\bçekimi\.?")
 """A definition written out by hand as an inflection: ``aktarılmak fiilinin bildirme
 kipi geniş zaman 1. çokluk şahıs olumlu çekimi``."""
 
@@ -314,13 +314,34 @@ def extract_entry(source_text: str, text: str, title: str) -> Entry | None:
     return _Extractor(normalize(text), title, inflections=first).run(_COMMENT.sub("", section))
 
 
+_READINGS = re.compile(r"(?<= sözcüğünün çekimi: )[^\n]+")
+
+
+def _separated_readings(text: str) -> str:
+    """``... çekimi: <tags>`` with its readings separated by ``;``."""
+    match = _READINGS.search(text)
+    if match is None:
+        return text
+    words = match.group().split(" ")
+    count = 0
+    while count < len(words) and words[count].rstrip(".,;") in _ANALYSIS:
+        count += 1
+    if count < 2:
+        return text
+    tail = words[count - 1][len(words[count - 1].rstrip(".,;")) :]
+    tags = [*words[: count - 1], words[count - 1].rstrip(".,;")]
+    rest = " ".join(words[count:])
+    joined = "; ".join(_split_readings(tags)) + tail
+    return text[: match.start()] + joined + (" " + rest if rest else "")
+
+
 def entry_markdown(entry: Entry) -> str:
     """Parts of speech as ``##`` headings, numbered definitions, examples as nested items."""
     blocks: list[str] = []
     for part in entry.parts:
         lines = [f"## {part.heading}", ""]
         for number, definition in enumerate(part.definitions, start=1):
-            lines.append(f"{number}. {definition.text}")
+            lines.append(f"{number}. {_separated_readings(definition.text)}")
             lines.extend(f"   - {example}" for example in definition.examples)
         blocks.append("\n".join(lines))
     return "\n\n".join(blocks)
@@ -708,6 +729,40 @@ class _Extractor:
 
 def _same_start(found: str, lemma: str) -> bool:
     return found.casefold()[:3] == lemma.casefold()[:3]
+
+
+_CASES = frozenset(
+    {"yalın", "belirtme", "yönelme", "bulunma", "ayrılma", "tamlayan", "iyelik", "vasıta"}
+)
+_NUMBERS = frozenset({"tekil", "çoğul"})
+_PERSONS = frozenset({"birinci", "ikinci", "üçüncü"})
+_POLARITIES = frozenset({"olumlu", "olumsuz"})
+
+
+def _split_readings(tags: list[str]) -> list[str]:
+    """The readings in the module's list of tags, which the search text runs together:
+    ``ikinci tekil şahıs belirtme çoğul üçüncü tekil şahıs belirtme çoğul`` is two.
+    A reading ends with its case (and number), or is a bare number, before a person or
+    another case; or it ends with its polarity before the next mood
+    (``... olumlu dilek-emir kipi ...``)."""
+    readings: list[list[str]] = [[]]
+    for index, tag in enumerate(tags):
+        current = readings[-1]
+        end = len(current)
+        while end and current[end - 1] in _NUMBERS:
+            end -= 1
+        # A bare number (``çoğul``: the plural in the nominative) is a reading too.
+        ends_case = (end > 0 and current[end - 1] in _CASES) or (bool(current) and end == 0)
+        new_reading = (ends_case and (tag in _PERSONS or tag in _CASES)) or (
+            bool(current)
+            and current[-1] in _POLARITIES
+            and index + 1 < len(tags)
+            and tags[index + 1] == "kipi"
+        )
+        if new_reading:
+            readings.append([])
+        readings[-1].append(tag)
+    return [" ".join(reading) for reading in readings]
 
 
 def _analysis(text: str, start: int) -> str | None:
