@@ -963,6 +963,7 @@ def _split_pieces(
         offset = words.starts[position]
         while offset > cuts[-1][0] and not a_text[offset - 1].isspace():
             offset -= 1  # punctuation before the first word, such as "//" or "("
+        offset = _piece_lead(a_text, offset, piece, cuts[-1][0])
         cuts.append((offset, piece.indent))
         previous, previous_words = position, _word_count(piece)
     lines = []
@@ -971,6 +972,21 @@ def _split_pieces(
         if text:
             lines.append(" " * indent + text)
     return "\n".join(lines)
+
+
+def _piece_lead(a_text: str, offset: int, piece: Piece, floor: int) -> int:
+    """Where a preformatted line starts in A: before the symbols that the line has
+    before its first word and A has before it after a space, such as the ``*`` of
+    " * Fiil kökü", which would otherwise end the line before it; not before
+    ``floor``."""
+    first = _WORD.search(piece.text)
+    lead = [char for char in piece.text[: first.start() if first else 0] if not char.isspace()]
+    if not lead:
+        return offset
+    start = _back_over_lead(a_text, offset, lead)
+    if start <= floor or "".join(a_text[start:offset].split()) != "".join(lead):
+        return offset
+    return start
 
 
 def _code_chars(a_text: str, words: _Words, span: _Span, chars: list[int], code: Code) -> list[int]:
