@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import pytest
 
-from the_turkish_commons.core.wikibooks import has_prose
+from the_turkish_commons.core.wikibooks import has_prose, strip_navigation
 
 GERMAN = "- ich -> ben\n- du -> sen\n- er -> o\n- wir -> biz\n- ihr -> siz"
 TURKMEN = "- Alfabe\n- Zamirler\n- İsmin haller\n- Ses değişimleri\n- Dilek kipi"
@@ -45,3 +45,12 @@ def test_link_list_is_not_prose_even_when_long() -> None:
     # A long page with a few links in its text stays.
     text = "Bu kitap Gambas dilini anlatır ve örnekler verir.\n\n" * 20 + "- http://gambas.org"
     assert has_prose(text, "Gambas")
+
+
+def test_read_more_link_is_navigation() -> None:
+    text = (
+        "Giriş paragrafı.\n\nDevamını oku\n\n### Örnek Program\n\nDevamını oku diyen cümle kalır."
+    )
+    assert strip_navigation(text) == (
+        "Giriş paragrafı.\n\n### Örnek Program\n\nDevamını oku diyen cümle kalır."
+    )

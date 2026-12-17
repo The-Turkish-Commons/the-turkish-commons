@@ -28,10 +28,11 @@ PRINT_VERSION = "yazdırılabilir sürüm"
 _PROGRESS = re.compile(r"[ \t]*Gelişim: ?%[ \t]?\d+(?:[ \t]*\([^()\n]*itibar[ıi]yl[ae]\))?")
 # A page bar of numbered pages inside a line: "BEŞ inek Önceki 1 2 3 … 20 Sonraki".
 _PAGER = re.compile(r"[ \t]*Önceki(?:[ \t]+\d+){3,}[ \t]+Sonraki\b")
-# A line that only links back to the book or offers its printable copy:
-# "Gambas geri dön", "Yazdırılabilir HTML Sürümü".
+# A line that only links back to the book, offers its printable copy or links to the rest
+# of a chapter: "Gambas geri dön", "Yazdırılabilir HTML Sürümü", "Devamını oku".
 _NAVIGATION_LINE = re.compile(
-    r"[ \t]*(?:\w+(?: \w+){0,2} geri dön|Yazdırılabilir(?: HTML)? [Ss]ürüm(?:ü)?)[ \t]*"
+    r"[ \t]*(?:\w+(?: \w+){0,2} geri dön|Yazdırılabilir(?: HTML)? [Ss]ürüm(?:ü)?"
+    r"|Devamını oku(?:[ \t]*[»→>.]+)?)[ \t]*"
 )
 # A breadcrumb back to the book or a list: "< Yemek listesine dön", "< Yemek Tarifleri |
 # Dolmalar", "< Programlama"; one in front of other text: "< Kitaplık:Dil Konuyla ...".

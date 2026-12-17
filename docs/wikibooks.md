@@ -79,7 +79,7 @@ converted from the wikitext. Two parts of that method matter more for books than
 - **Navigation.** Progress notes after chapter names ("Gelişim: %20", "Gelişim: %00 (30 Ekim
   2019 itibariyle)"), numbered page bars ("Önceki 1 2 3 … 20 Sonraki"), back links on a line of
   their own ("Gambas geri dön"), breadcrumbs to a list or the shelf ("< Yemek listesine dön",
-  "< Kitaplık:...") and "Yazdırılabilir HTML Sürümü" lines are removed
+  "< Kitaplık:...") "Yazdırılabilir HTML Sürümü" lines and lines that only say "Devamını oku" are removed
   (`core.wikibooks.strip_navigation`); lines inside code blocks are left as they are. Page bars
   with arrows ("←Kurulum | Notasyon Kuralları→", "<< A | B | C") are removed when they hold no
   sentence; a line that explains the `<<` and `>>` operators stays.
