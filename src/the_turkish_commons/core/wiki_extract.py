@@ -832,9 +832,20 @@ def align(a_text: str, page: PageStructure) -> Extraction:
     for current in order:
         start = spans[previous][1] if previous >= 0 else 0
         end = spans[current][0]
+        if end > start and previous >= 0:
+            spans[previous][1] += _closing_brackets(
+                a_text[start:end], a_text, spans[previous], elements[previous]
+            )
+            start = spans[previous][1]
         if end > start:
             _handle_gap(a_text[start:end], previous, current, elements, located, spans, counts)
         previous = current
+    if order:
+        last = order[-1]
+        tail = a_text[spans[last][1] :]
+        spans[last][1] += _closing_brackets(
+            _WORD.split(tail, 1)[0], a_text, spans[last], elements[last]
+        )
     tail_start = spans[order[-1]][1] if order else 0
     counts.cut_chars += len(a_text[tail_start:].strip())
 
@@ -1055,6 +1066,33 @@ def _char_span(text: str, words: _Words, span: _Span) -> list[int]:
     while end < len(text) and not text[end].isspace() and not text[end].isalnum():
         end += 1
     return [start, end]
+
+
+_BRACKET_PAIRS = {")": "(", "]": "["}
+
+
+def _closing_brackets(gap: str, a_text: str, span: Sequence[int], element: object) -> int:
+    """How much of a gap without words belongs to the line before it: the closing
+    bracket that ends the line, after a space (``(Benim adım ...)``), which the line's
+    words do not reach. Taken only when the line's own wikitext ends with the same
+    characters and the bracket is open in the line's A text."""
+    core = gap.rstrip()
+    stripped = core.strip()
+    if (
+        not isinstance(element, Line)
+        or not stripped
+        or len(stripped) > 6
+        or _WORD.search(stripped)
+        or stripped[-1] not in _BRACKET_PAIRS
+    ):
+        return 0
+    if not _SPACES.sub("", element.text).endswith(_SPACES.sub("", stripped)):
+        return 0
+    closing = stripped[-1]
+    line = a_text[span[0] : span[1]]
+    if line.count(_BRACKET_PAIRS[closing]) <= line.count(closing):
+        return 0
+    return len(core)
 
 
 def _handle_gap(
