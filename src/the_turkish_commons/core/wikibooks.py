@@ -49,8 +49,15 @@ CONTENTS_TITLES = frozenset({"İçerik", "İçindekiler"})
 NO_PROSE_LENGTH = 600
 """A page shorter than this with no sentence in it is a list of names (``no_prose``)."""
 GLOSSARY_LINES = 5
-_PAIR = re.compile(r"[^:=]{1,40}?\s*[:=]\s+\S")
-"""A glossary line: a word or phrase, ``:`` or ``=``, and its meaning."""
+_PAIR = re.compile(r"[^:=]{1,40}?\s*(?:[:=]|->|→|⇒)\s+\S")
+"""A glossary line: a word or phrase, ``:``, ``=`` or an arrow, and its meaning."""
+# A letter heading of a word list ordered by the alphabet: "### Aa", "### Çç".
+_LETTER_HEADING = re.compile(r"#+[ \t]*(\w)(\w)[ \t]*")
+LETTER_HEADINGS = 3
+"""A page of a language course with this many letter headings is a vocabulary."""
+# A see-also line: "Ayrıca bkz. Osmanlıca Vezinler", "- Ayrıca bakınız: ...".
+_SEE_ALSO = re.compile(r"(?:[-*][ \t]*)?Ayrıca (?:bkz\.?|bak(?:ınız|\.))", re.IGNORECASE)
+_URL = re.compile(r"https?://\S+|www\.\S+")
 
 
 class Exclusion(NamedTuple):
@@ -112,31 +119,60 @@ def strip_navigation(text: str) -> str:
     return re.sub(r"\n{3,}", "\n\n", "\n".join(lines)).strip("\n")
 
 
-def has_prose(text: str, page_title: str = "") -> bool:
+def has_prose(text: str, page_title: str = "", language_lesson: bool = False) -> bool:
     """Whether a page holds text, not only a list of names.
 
-    A page of :data:`NO_PROSE_LENGTH` characters or more, or with code or a table with a
-    data row, has text; so has one with a line of more than six words, or a sentence of
-    three words or more, and a glossary with :data:`GLOSSARY_LINES` or more word pairs
-    ("die Uhr: saat", "a = a"). A book's contents ("İçindekiler - Giriş - Action türleri"),
-    a list of commands, or a book's front page with only its info box (a table with a
-    heading row and no data rows) is not text. On a contents page (``…/İçerik``,
-    ``…/İçindekiler``) list items are chapter names, so only lines outside the list count.
+    A page of :data:`NO_PROSE_LENGTH` characters or more has text, unless at least half of
+    its lines hold a web address (a list of links: "Gambas/Bağlantılar"). Otherwise it has
+    text if it has a table with a data row, a line of more than six words or a sentence of
+    three words or more, or a glossary of :data:`GLOSSARY_LINES` or more word pairs
+    ("die Uhr: saat", "a = a", "ich -> ben"). Code counts when a line outside the code
+    explains it; a page of code alone ("Python/Koşul yapıları") does not. Web addresses and
+    see-also lines ("Ayrıca bkz. Osmanlıca Vezinler") are not text.
+
+    A book's contents ("İçindekiler - Giriş - Action türleri"), a list of commands, or a
+    book's front page with only its info box (a table with a heading row and no data rows)
+    is not text. On a contents page (``…/İçerik``, ``…/İçindekiler``) list items are chapter
+    names, so only lines outside the list count. On a page of a language course
+    (``language_lesson``) with :data:`LETTER_HEADINGS` or more letter headings ("### Aa"),
+    list items of two to six words are word pairs ("- kahve kava", "- ben аз").
     """
-    if len(text) >= NO_PROSE_LENGTH or "```" in text:
+    body: list[str] = []
+    code_lines = 0
+    in_code = False
+    for line in text.split("\n"):
+        if line.startswith("```"):
+            in_code = not in_code
+        elif in_code:
+            code_lines += 1
+        else:
+            body.append(line)
+    content = [line for line in body if line.strip() and not line.startswith("#")]
+    links = sum(bool(_URL.search(line)) for line in content)
+    if len(text) >= NO_PROSE_LENGTH and links * 2 < len(content):
         return True
     contents = page_title.rsplit("/", 1)[-1].strip() in CONTENTS_TITLES
+    letters = 0
+    for line in body:
+        heading = _LETTER_HEADING.fullmatch(line)
+        letters += bool(heading and heading[1] != heading[2] and heading[1].lower() == heading[2])
+    vocabulary = language_lesson and letters >= LETTER_HEADINGS
+    explained = False
     table_rows = 0
     pairs = 0
-    for raw in text.split("\n"):
+    for raw in body:
         if raw.startswith("|"):
             table_rows += not _TABLE_RULE.fullmatch(raw.strip())
             continue
-        if contents and _ITEM_MARK.match(raw):
+        if _SEE_ALSO.match(raw.strip()):
             continue
-        line = _ITEM_MARK.sub("", raw).strip()
+        item = bool(_ITEM_MARK.match(raw))
+        if contents and item:
+            continue
+        line = _URL.sub("", _ITEM_MARK.sub("", raw)).strip()
         words = len(line.split())
         if words > 6 or (words >= 3 and _SENTENCE_END.search(line)):
             return True
-        pairs += bool(_PAIR.match(line))
-    return table_rows >= 2 or pairs >= GLOSSARY_LINES
+        explained = explained or words >= 3
+        pairs += bool(_PAIR.match(line)) or (vocabulary and item and 2 <= words <= 6)
+    return table_rows >= 2 or pairs >= GLOSSARY_LINES or (code_lines > 0 and explained)
