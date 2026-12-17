@@ -330,13 +330,16 @@ def _source_superscripts(source_text: str) -> list[_SourceSuperscript]:
     and the characters around them."""
     found = []
     for match in _SOURCE_SUPERSCRIPT.finditer(source_text):
-        before = _LINK_END.sub(r"\1", source_text[max(0, match.start() - 80) : match.start()])
+        before = _LINK_END.sub(r"\1", source_text[max(0, match.start() - 400) : match.start()])
         base = _BASE.search(before)
         if base is None:
             continue
-        after = _LINK_START.sub(" ", source_text[match.end() : match.end() + 80])
+        after = _OUTER_SUP_END.sub(
+            "}", _LINK_START.sub(" ", source_text[match.end() : match.end() + 80])
+        )
         following = _NEXT_WORD.match(after)
-        previous = before[: base.start()]
+        previous = _TEMPLATE_PARAMETER.sub("|", before[: base.start()])
+        previous = _OUTER_SUP_START.sub("{", _EXTERNAL_LABEL_START.sub("", previous))
         entity = _TRAILING_ENTITY.search(previous)
         found.append(
             _SourceSuperscript(
@@ -351,6 +354,16 @@ def _source_superscripts(source_text: str) -> list[_SourceSuperscript]:
 
 
 _TRAILING_ENTITY = re.compile(r"&#?\w+;$")
+# The start of an external link's label (``[https://… 2<sup>105</sup>]``), which the
+# page does not show: the character before the superscript is the one before "[".
+# A superscript inside another (``10<sup>10<sup>100</sup></sup>``): the outer tags
+# count as markup, which the page does not show.
+# A named template parameter (``{{math|1=3987<sup>12</sup>}}``): the page shows
+# neither the name nor the "=".
+_TEMPLATE_PARAMETER = re.compile(r"\|\s*\w+\s*=\s*$")
+_OUTER_SUP_START = re.compile(r"<sup>$", re.IGNORECASE)
+_OUTER_SUP_END = re.compile(r"^</sup>", re.IGNORECASE)
+_EXTERNAL_LABEL_START = re.compile(r"\[(?:https?:)?//[^\s\]]+ +$")
 _MATH_SPAN = re.compile(r"\$\$.+?\$\$|\$[^$\n]+\$|`[^`\n]+`", re.DOTALL)
 _FENCE = re.compile(r"^```.*?^```", re.DOTALL | re.MULTILINE)
 
@@ -379,9 +392,22 @@ def _same_neighbours(text: str, match: re.Match[str], found: _SourceSuperscript)
     or a border where the wikitext has markup."""
     before = _shown_char(text[match.start() - 1]) if match.start() else " "
     after = _shown_char(text[match.end(1) :])
-    return _neighbour(found.before, before, _BEFORE_MARKUP) and _neighbour(
-        found.after, after, _AFTER_MARKUP
+    if _NUMBER_GOES_ON.match(text, match.end(1)) and found.after != after:
+        return False
+    if found.after == "<" and (found.base == "10" or found.number[:1] in _SIGNS):
+        # A tag after a power of ten (``10<sup>-6</sup><ref>``) shows as nothing.
+        return _neighbour(found.before, before, _BEFORE_MARKUP) and after in _AFTER_TAG
+    # the word after may follow with no space: ``10<sup>8</sup> {{solar mass}}`` is "10⁸M☉"
+    glued = bool(found.following) and found.after == " " and after == found.following[:1]
+    return _neighbour(found.before, before, _BEFORE_MARKUP) and (
+        glued or _neighbour(found.after, after, _AFTER_MARKUP)
     )
+
+
+_SIGNS = frozenset("+-\u2212")
+_AFTER_TAG = _AFTER_MARKUP | {"$"}
+# A thousands or decimal separator and more digits: "268,435,456" is one number.
+_NUMBER_GOES_ON = re.compile(r"[.,]\d")
 
 
 def _neighbour(source: str, shown: str, after_markup: frozenset[str]) -> bool:
