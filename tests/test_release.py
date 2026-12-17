@@ -161,6 +161,7 @@ def test_build_release(tmp_path: Path, processed: Path) -> None:
 
     record = json.loads((output / "release.json").read_text(encoding="utf-8"))
     assert record == result.record
+    assert record["quality_flags"] == []
     assert record["subsets"]["cc_by"] == {
         "documents_in": 3,
         "duplicates": 2,
@@ -197,6 +198,17 @@ def test_dataset_card(tmp_path: Path, processed: Path) -> None:
     assert "Language identification (GlotLID) scored 1 of the 6 documents" in card
     no_scores = {**record, "sources": [{**s, "lid_scored": 0} for s in record["sources"]]}
     assert "Language identification did not run" in dataset_card(no_scores)
+    all_scored = {
+        **record,
+        "sources": [{**s, "lid_scored": s["documents"]} for s in record["sources"]],
+    }
+    assert "scored all 6 documents (`lang`, `lang_score`, `lid_score`)." in dataset_card(all_scored)
+    assert "## Quality flags" not in card
+    flagged = {
+        **record,
+        "quality_flags": [{"source_id": "wikipedia_tr", "flag": "wrong_language", "documents": 3}],
+    }
+    assert "| Turkish Wikipedia | `wrong_language` | 3 |" in dataset_card(flagged)
     assert "3 copies were removed" in card
     assert "## Known limitations" in card
     assert "| `cc_by` | 1 | 1 | 8 |" in card  # documents, words, characters

@@ -59,7 +59,10 @@ They become `out_of_scope` rejections.
 - Tables, further: cells that span rows (`rowspan`) keep their columns; heading rows with spans
   are merged into one header row; empty rows of a numbered form are dropped; a row of cells that
   each list several items (seed varieties) is a table when it has three or more filled cells of at
-  most 500 characters. Two-column rows stay "Label value" lines unless the first row is two short
+  most 3,000 characters. Tables from a word processor, where one column has different grid
+  columns in different rows, are put in columns by the cells' widths: cells whose left edges lie
+  within 10 points of each other are one column. The rows keep their spans when a filled cell has
+  no width or the widths would give the table more columns than its spans do. Two-column rows stay "Label value" lines unless the first row is two short
   labels and every row under it holds only figures, so that a document's identity block (Kurum,
   Sayı, Tarih) is not a table.
 - After the checks above, paragraphs that only point to a link ("... için tıklayınız"), lines of
