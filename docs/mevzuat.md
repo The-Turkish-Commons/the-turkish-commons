@@ -59,7 +59,11 @@ They become `out_of_scope` rejections.
   A case suffix after a unit superscript is joined to it ("cm<sup>3 </sup>e kadar" and "m²
   den büyük" become "cm³e kadar" and "m²den büyük"); words after it ("m² ve", "m² de olsa")
   keep their space.
-- Tables, further: cells that span rows (`rowspan`) keep their columns; heading rows with spans
+- Tables, further: a cell's paragraphs are joined into one line with `; ` when they are separate
+  items, and with a space when a phrase is only wrapped over them: after a line that ends with
+  `,`, `;` or a connector word (`ve`, `veya`, `ile`, ...), before a line that starts with an
+  ordinal (`5 inci maddesi`), and before a lowercase line that goes on from a line of three
+  words or more and is not an item label (`b) ...`). Cells that span rows (`rowspan`) keep their columns; heading rows with spans
   are merged into one header row; empty rows of a numbered form are dropped; a row of cells that
   each list several items (seed varieties) is a table when it has three or more filled cells of at
   most 3,000 characters. Tables from a word processor, where one column has different grid

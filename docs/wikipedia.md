@@ -69,6 +69,21 @@ Parsoid tags with an `mw` id (`<i id="mwAB">metin</i>` becomes `metin`, and a `<
 removed). Blank lines around code blocks are kept. In the v0.1-dev release
 about 3,000 Wikipedia articles and 28 Wikibooks pages had at least one of these.
 
+Wikipedia articles are then cleaned once more (`clean_article_text` in
+`the_turkish_commons.core.wikipedia`), outside code blocks:
+
+- inline maintenance tags that templates show in the search text are removed
+  (`[kaynak belirtilmeli]`, `[kim?]`, `[ne zaman?]`, `[sayfa belirt]`, ... from a fixed list;
+  editorial brackets in quotations such as `[sic]` stay);
+- error messages that MediaWiki rendered into the page are removed (`Kaynak hatası: ... (Bkz:
+  Kaynak gösterme)`, `Lua hatası ...`), as is a chat tool's citation marker pasted into an article;
+- outside tables, a full stop that glues two sentences gets a space (`etmişlerdir.Vokalde` becomes
+  `etmişlerdir. Vokalde`) when a lowercase word of three letters or more is followed by a
+  capitalised word; domain names, code tokens and a few abbreviations (`Bölg.Lig`) are left alone.
+
+In the release before this step, about 14,300 maintenance tags, 92 error messages and 16,400 glued
+sentences were found in 15,974 articles.
+
 Each extraction also reports how many lines were located, how many lines and characters came
 from the wikitext alone, how much A text was kept as separate blocks, attached, dropped or cut,
 and which sections were left out. Because A has no section boundaries, the cut text is counted
@@ -93,13 +108,14 @@ tables are converted from the wikitext (`the_turkish_commons.core.wikitable`):
 - A cell that spans rows is repeated in each of them; one that spans columns leaves the other
   columns empty. Spans are capped at 50.
 - Cells are rendered from their wikitext: links to their text, tags to their contents; references,
-  comments, files, categories and nested tables are removed; `|` in a cell is escaped.
+  comments, files, categories and nested tables are removed; `|` in a cell is escaped. A
+  template's text is set off by spaces, but not before a following `,` `;` `:` `.` `!` `?` `)` `]`.
 - MediaWiki does not expand templates here, so the visible output of the templates found most
   often in Turkish Wikipedia table cells is reproduced (`TEMPLATES`): dates (`dts`, `stit`), ages in
   years and days (`ayd`), sortable names (`ad sırala`, `sortname`), text wrappers (`küçük`,
   `ortala`, `nowrap`, `kısaltma`, `dil`, ...), flags with a country name (`bayrak`, `bayrakülke`),
   measurements without the conversion (`convert`, `dönüştürme`), fixed texts (`n/a`, `adaylık`,
-  `kazandı`, `·`, `!`), and icons or notes without text (`bayraksimge`, `efn`). Other templates
+  `kazandı`, `·`, `!`), transcriptions (`ufa`, its first value), and icons or notes without text (`bayraksimge`, `efn`). Other templates
   are removed.
 - A table with a single cell is a layout box: its text becomes a paragraph.
 - Columns that are empty in every row are dropped, also when they have a header (with at least two
@@ -306,3 +322,5 @@ the 15.9 million characters written.
   value and unit but not the conversion.
 - A page whose wikitext has no text of its own (only templates) gives an empty article, even if
   its search text is not empty.
+- Words glued without a full stop between them (`bölgesiAzerbaycan`, about 1,400 in 1,000
+  articles) are not split, because the same shape is common in names (`PlayStation`, `YouTube`).
