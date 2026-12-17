@@ -162,3 +162,98 @@ WIKIPEDIA_OPTIONS = WikitextOptions(
     cut=MATCH_BOX_TEMPLATES,
     blocks=frozenset({"Alıntı", "Quote", "Blockquote", "Cquote", "SAlıntı"}),
 )
+
+
+# Inline maintenance tags that templates such as {{kaynak belirtilmeli}} show in
+# the search text. Editorial brackets inside quotations ("[sic]", "[bir]") stay.
+MAINTENANCE_TAGS = (
+    "kaynak belirtilmeli",
+    "tam kaynak belirtilmeli",
+    "kaynak belirt",
+    "daha iyi kaynak gerekli",
+    "birincil olmayan kaynak gerekli",
+    "üçüncül kaynak gerekli",
+    "kaynak güvenilir mi?",
+    "kaynağınca desteklenmiyor",
+    "alıntı gerekli",
+    "referans gereklidir",
+    "sayfa belirt",
+    "anlam ayrımı gerekli",
+    "netleştirme gerekli",
+    "daha geniş açıklama gerekli",
+    "özgün araştırma?",
+    "güncellenmeli",
+    "kim?",
+    "kime göre?",
+    "kimin tarafından?",
+    "ne zaman?",
+    "nerede?",
+    "hangileri?",
+)
+_MAINTENANCE_TAG = re.compile(
+    r"[ \t]*\[\s*(?:"
+    + "|".join(re.escape(tag) for tag in sorted(MAINTENANCE_TAGS, key=len, reverse=True))
+    + r")\s*\]"
+)
+# Error messages that MediaWiki rendered into the page for broken references,
+# modules or templates, and a chat tool's citation marker pasted into one article.
+_RENDERED_ERROR = re.compile(
+    r"[ \t]*(?:"
+    r"Kaynak hatası: [^\n]*?\(Bkz: Kaynak gösterme\)"
+    r"|Lua hatası(?: \d+ satırında Modül:[^:\n]+)?: "
+    r"(?:attempt to [^\n]*?\(a nil value\)\.?|too many expensive function calls\.)"
+    r"|:contentReference\[oaicite:\d+\]\{index=\d+\}"
+    r")"
+)
+# A sentence glued to the next one ("etmişlerdir.Vokalde"): a lowercase word of
+# three letters or more, a full stop, then a capitalised word. Tokens that look
+# like domain names, code or abbreviations are left alone.
+_GLUED_SENTENCE = re.compile(
+    r"(?<![\w./@:\\-])([A-ZÇĞİÖŞÜÂÎÛa-zçğıöşüâîû][a-zçğıöşüâîû]{2,})"
+    r"\.([A-ZÇĞİÖŞÜÂÎÛ][a-zçğıöşüâîû]{2,})(?![\w.(/@-])"
+)
+_EXTRA_BLANK_LINES = re.compile(r"\n{3,}")
+_NOT_A_SENTENCE_END = frozenset({"bölg", "alph", "yandex", "misli", "dizi"})
+_NOT_A_SENTENCE_START = frozenset(
+    {"com", "net", "org", "gov", "edu", "info", "length", "count", "text", "value", "name"}
+)
+
+
+def _drop_tag(match: re.Match[str]) -> str:
+    """A tag between a sentence's full stop and the next sentence leaves a space."""
+    text, start, end = match.string, match.start(), match.end()
+    if start and end < len(text) and text[start - 1] in ".!?" and text[end].isalpha():
+        return " "
+    return ""
+
+
+def _space_glued_sentence(match: re.Match[str]) -> str:
+    before, after = match.group(1), match.group(2)
+    if before.lower() in _NOT_A_SENTENCE_END or after.lower() in _NOT_A_SENTENCE_START:
+        return match.group(0)
+    return f"{before}. {after}"
+
+
+def clean_article_text(text: str) -> str:
+    """Remove maintenance tags and rendered error messages, and put a space after a
+    full stop that glues two sentences. Code blocks are left as they are; glued
+    sentences are fixed outside tables only."""
+    lines = []
+    in_code = False
+    dropped = False
+    for line in text.split("\n"):
+        if line.startswith("```"):
+            in_code = not in_code
+        elif not in_code:
+            cleaned = _RENDERED_ERROR.sub("", _MAINTENANCE_TAG.sub(_drop_tag, line))
+            if not cleaned.startswith("|"):
+                cleaned = _GLUED_SENTENCE.sub(_space_glued_sentence, cleaned)
+            if cleaned != line:
+                cleaned = cleaned.rstrip()
+                if not cleaned.strip():
+                    dropped = True
+                    continue  # the line only held a tag or an error message
+            line = cleaned
+        lines.append(line)
+    text = "\n".join(lines)
+    return _EXTRA_BLANK_LINES.sub("\n\n", text).strip("\n") if dropped else text
