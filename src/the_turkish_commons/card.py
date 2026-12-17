@@ -44,6 +44,10 @@ SOURCES: Mapping[str, SourceInfo] = {
             "without TeX (Euler's formula, lists of integrals).",
             "Some tables (Formula 1 standings, filmographies) end with an empty `Kaynak:` row "
             "where their reference note was cut.",
+            "Numeric superscripts (`km²`, `10⁻¹⁴`) are restored from the `<sup>` tags of the "
+            "wikitext only where the text around them matches; where it does not (some long "
+            "tables of powers), the exponent stays as plain digits. Formulas in `$…$` keep the "
+            "source's `^`.",
         ),
     ),
     "wiktionary_tr": SourceInfo(
@@ -89,6 +93,8 @@ SOURCES: Mapping[str, SourceInfo] = {
         notes=(
             "Only works on a reviewed list are included; each work's copyright status was "
             "checked by hand. Translations are left out.",
+            "Text running over a page break is joined; a suffix printed alone on the next page "
+            "can stay a separate word (`sıraların da`).",
         ),
     ),
     "mevzuat": SourceInfo(
@@ -109,7 +115,9 @@ SOURCES: Mapping[str, SourceInfo] = {
             "the start; other regulations and communiqués have none in the source.",
             "Forms and annexed schedules (application forms, rate schedules) keep the source's "
             "layout: empty form fields make sparse tables, and some schedules are flat lines. "
-            "In long lists set as tables, section captions stay as rows of the table.",
+            "In long lists set as tables, section captions stay as rows of the table. A cell "
+            "written over several lines in the source can keep a `; ` inside a phrase "
+            "(`Dondurulmuş Meyve; ve sebze`).",
         ),
     ),
 }
