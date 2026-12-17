@@ -70,7 +70,12 @@ same dump, as ProofreadPage does:
   `<section>` marks.
 
 The header and footer of a scanned page (its `<noinclude>` parts) are dropped, and pages are
-joined as paragraphs. A tag that cannot be expanded rejects the whole work's page, with the reason
+joined as paragraphs, except where a sentence goes on to the next page: a page whose last line has
+four words or more and ends with a lowercase letter or a comma, followed by a page that starts in
+lowercase, is joined with a space, as is a word hyphenated over the page turn with
+`{{ysb}}`/`{{yss}}`. A paragraph inside a template that the page closes (`{{metin girintisi|...}}`)
+is not joined, because its text would no longer line up with the search text; such page turns stay
+paragraph breaks (most of the 117 left in the release are in one work). A tag that cannot be expanded rejects the whole work's page, with the reason
 and the page or section in the rejection detail: `missing_page`, `section_not_found`,
 `bad_page_list` or `no_index`. The stats count the expanded tags (`pages_expanded`).
 
