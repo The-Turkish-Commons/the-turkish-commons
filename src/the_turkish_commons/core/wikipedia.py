@@ -18,6 +18,7 @@ and a raw input of the run.
 
 from __future__ import annotations
 
+import html
 import re
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
@@ -212,8 +213,11 @@ _RENDERED_ERROR = re.compile(
 # (``Kdz.Ereğli``, ``Çev.Yavuzer``) or a name (``India.Arie``).
 _GLUED_SENTENCE = re.compile(
     r"(?<![\w./@:\\-])([a-zçğıöşüâîû]{3,})"
-    r"\.([A-ZÇĞİÖŞÜÂÎÛ][a-zçğıöşüâîû]{2,})(?![\w.(/@-])"
+    r"\.([A-ZÇĞİÖŞÜÂÎÛ][a-zçğıöşüâîû]{2,}|Bu|Şu|Ne|En|O)(?![\w.(/@-])"
 )
+# A call after the full stop (``sonuc.Yazdir ();``) joins a name and a method, not
+# two sentences.
+_CODE_CALL = re.compile(r"\s*\(")
 _EXTRA_BLANK_LINES = re.compile(r"\n{3,}")
 # The sort key that the "as of" template hides next to its date: ``Ocak 2017
 # (2017-01) itibarıyla``.
@@ -238,6 +242,8 @@ def _drop_tag(match: re.Match[str]) -> str:
 def _space_glued_sentence(match: re.Match[str]) -> str:
     before, after = match.group(1), match.group(2)
     if before.lower() in _NOT_A_SENTENCE_END or after.lower() in _NOT_A_SENTENCE_START:
+        return match.group(0)
+    if _CODE_CALL.match(match.string, match.end()):
         return match.group(0)
     return f"{before}. {after}"
 
@@ -275,6 +281,21 @@ def clean_article_text(text: str) -> str:
     return _EXTRA_BLANK_LINES.sub("\n\n", text).strip("\n") if dropped else text
 
 
+def space_glued_sentences(text: str) -> str:
+    """Put a space after a full stop that glues two sentences ("dedim.Evin"), outside
+    code blocks and tables: the one rule of ``clean_article_text`` that other wiki
+    sources need."""
+    lines: list[str] = []
+    in_code = False
+    for line in text.split("\n"):
+        if line.startswith("```"):
+            in_code = not in_code
+        elif not in_code and not line.startswith("|"):
+            line = _GLUED_SENTENCE.sub(_space_glued_sentence, line)
+        lines.append(line)
+    return "\n".join(lines)
+
+
 _TO_SUPERSCRIPT = str.maketrans("0123456789+-\u2212", "⁰¹²³⁴⁵⁶⁷⁸⁹⁺⁻⁻")
 _LETTER = "0-9A-Za-zÇĞİÖŞÜçğıöşüâîûÂÎÛ"
 _SOURCE_SUPERSCRIPT = re.compile(r"<sup>\s*([+\-\u2212]?\d{1,3})\s*</sup>", re.IGNORECASE)
@@ -284,9 +305,29 @@ _BASE = re.compile(rf"([{_LETTER}]{{1,6}})$")
 _NEXT_WORD = re.compile(rf"\s*([{_LETTER}]{{1,4}})")
 
 
-def _source_superscripts(source_text: str) -> list[tuple[str, str, str]]:
-    """The numeric superscripts of the wikitext: (the word before, the number, the
-    start of the word after), for "10<sup>-14</sup> [[bar]]" ("10", "-14", "bar")."""
+@dataclass(frozen=True)
+class _SourceSuperscript:
+    base: str
+    """The word or number before it: ``10`` in ``10<sup>-14</sup>``."""
+    number: str
+    following: str
+    """The start of the word after it, or empty."""
+    before: str
+    """The character before the base, as the page shows it (a space for any space)."""
+    after: str
+    """The character after it, as the page shows it (a space for any space)."""
+
+
+def _shown_char(text: str) -> str:
+    """The first character that ``text`` shows, with entities read and any space as " "."""
+    shown = html.unescape(text)[:1]
+    return " " if not shown or shown.isspace() else shown
+
+
+def _source_superscripts(source_text: str) -> list[_SourceSuperscript]:
+    """The numeric superscripts of the wikitext, for "10<sup>-14</sup> [[bar]]":
+    the word before ("10"), the number ("-14"), the start of the word after ("bar")
+    and the characters around them."""
     found = []
     for match in _SOURCE_SUPERSCRIPT.finditer(source_text):
         before = _LINK_END.sub(r"\1", source_text[max(0, match.start() - 80) : match.start()])
@@ -295,8 +336,56 @@ def _source_superscripts(source_text: str) -> list[tuple[str, str, str]]:
             continue
         after = _LINK_START.sub(" ", source_text[match.end() : match.end() + 80])
         following = _NEXT_WORD.match(after)
-        found.append((base.group(1), match.group(1), following.group(1) if following else ""))
+        previous = before[: base.start()]
+        entity = _TRAILING_ENTITY.search(previous)
+        found.append(
+            _SourceSuperscript(
+                base.group(1),
+                match.group(1),
+                following.group(1) if following else "",
+                _shown_char(entity.group() if entity else previous[-1:]),
+                _shown_char(after),
+            )
+        )
     return found
+
+
+_TRAILING_ENTITY = re.compile(r"&#?\w+;$")
+_MATH_SPAN = re.compile(r"\$\$.+?\$\$|\$[^$\n]+\$|`[^`\n]+`", re.DOTALL)
+_FENCE = re.compile(r"^```.*?^```", re.DOTALL | re.MULTILINE)
+
+
+def _protected_spans(text: str) -> list[tuple[int, int]]:
+    """Formulas and code in the text, where digits are never raised."""
+    spans = [match.span() for match in _FENCE.finditer(text)]
+    spans += [match.span() for match in _MATH_SPAN.finditer(text)]
+    return spans
+
+
+def _inside(position: int, spans: list[tuple[int, int]]) -> bool:
+    return any(start <= position < end for start, end in spans)
+
+
+# Wiki markup next to a superscript (``:55<sup>2</sup>``, ``{{math|3<sup>2</sup>}}``),
+# which the page does not show: the text may have a space or a cell border there.
+_MARKUP = frozenset("'[]{}|:*#;!")
+_BEFORE_MARKUP = frozenset(" |'(\"")
+_AFTER_MARKUP = frozenset(" |'),.;:\"")
+
+
+def _same_neighbours(text: str, match: re.Match[str], found: _SourceSuperscript) -> bool:
+    """After a number, a match counts only where the characters on both sides are the
+    ones around the superscript in the wikitext (``(10`` and ``10⁹ Hz``), or a space
+    or a border where the wikitext has markup."""
+    before = _shown_char(text[match.start() - 1]) if match.start() else " "
+    after = _shown_char(text[match.end(1) :])
+    return _neighbour(found.before, before, _BEFORE_MARKUP) and _neighbour(
+        found.after, after, _AFTER_MARKUP
+    )
+
+
+def _neighbour(source: str, shown: str, after_markup: frozenset[str]) -> bool:
+    return shown == source or (source in _MARKUP and shown in after_markup)
 
 
 def restore_superscripts(text: str, source_text: str) -> str:
@@ -305,9 +394,13 @@ def restore_superscripts(text: str, source_text: str) -> str:
     ``10<sup>-14</sup>`` and ``km<sup>2</sup>``. Each one is looked for in order, with
     the word before and after it, so that a number that only reads the same
     ("106 kişi") is left alone; one that is not found (in an infobox or a reference
-    that the text leaves out) is skipped."""
+    that the text leaves out) is skipped. Formulas (``$…$``) and code are never
+    touched, and after a number (``10<sup>9</sup>``) the characters on both sides
+    must match the wikitext's, so that ``\\frac{1}{32}`` does not become ``3²``."""
+    protected = _protected_spans(text)
     cursor = 0
-    for base, number, following in _source_superscripts(source_text):
+    for found in _source_superscripts(source_text):
+        number = found.number
         digits = number.lstrip("+-\u2212")
         signs = (
             "[-\u2212]"
@@ -316,9 +409,19 @@ def restore_superscripts(text: str, source_text: str) -> str:
             if number[:1] == "+"
             else ""
         )
+        following = found.following
         after = rf"(?=[\s(]*{re.escape(following)})" if following else rf"(?![{_LETTER}])"
-        pattern = re.compile(rf"(?<![{_LETTER}]){re.escape(base)}({signs}{digits})(?!\d){after}")
-        match = pattern.search(text, cursor)
+        pattern = re.compile(
+            rf"(?<![{_LETTER}]){re.escape(found.base)}({signs}{digits})(?!\d){after}"
+        )
+        numeric = found.base.isdigit()
+        position = cursor
+        while (match := pattern.search(text, position)) is not None:
+            if not _inside(match.start(), protected) and (
+                not numeric or _same_neighbours(text, match, found)
+            ):
+                break
+            position = match.start() + 1
         if match is None:
             continue
         raised = match.group(1).translate(_TO_SUPERSCRIPT)

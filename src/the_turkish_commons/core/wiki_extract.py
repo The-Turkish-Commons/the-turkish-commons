@@ -792,6 +792,8 @@ class _Counts:
     """A-only text kept for the gap that ends at a located line (key)."""
     hidden_formulas: set[int] = field(default_factory=set)
     """Formula lines left out: A text around them was kept, with their rendering."""
+    tight_ends: set[int] = field(default_factory=set)
+    """Lines that took a lone ``.``, ``)`` or ``]`` after a space: the space is dropped."""
 
 
 def align(a_text: str, page: PageStructure) -> Extraction:
@@ -833,9 +835,12 @@ def align(a_text: str, page: PageStructure) -> Extraction:
         start = spans[previous][1] if previous >= 0 else 0
         end = spans[current][0]
         if end > start and previous >= 0:
-            spans[previous][1] += _closing_brackets(
+            taken = _closing_brackets(
                 a_text[start:end], a_text, spans[previous], elements[previous]
             )
+            if taken and _is_lone_mark(a_text[start : start + taken]):
+                counts.tight_ends.add(previous)
+            spans[previous][1] += taken
             start = spans[previous][1]
         if end > start:
             _handle_gap(a_text[start:end], previous, current, elements, located, spans, counts)
@@ -843,9 +848,10 @@ def align(a_text: str, page: PageStructure) -> Extraction:
     if order:
         last = order[-1]
         tail = a_text[spans[last][1] :]
-        spans[last][1] += _closing_brackets(
-            _WORD.split(tail, 1)[0], a_text, spans[last], elements[last]
-        )
+        taken = _closing_brackets(_WORD.split(tail, 1)[0], a_text, spans[last], elements[last])
+        if taken and _is_lone_mark(tail[:taken]):
+            counts.tight_ends.add(last)
+        spans[last][1] += taken
     tail_start = spans[order[-1]][1] if order else 0
     counts.cut_chars += len(a_text[tail_start:].strip())
 
@@ -1070,6 +1076,14 @@ def _char_span(text: str, words: _Words, span: _Span) -> list[int]:
 
 _BRACKET_PAIRS = {")": "(", "]": "["}
 _LINE_END_MARKS = frozenset(".?!…")
+_LONE_MARKS = frozenset(".)]")
+_TIGHT_END = re.compile(r"(?<=\S)\s+([.)\]])$")
+
+
+def _is_lone_mark(taken: str) -> bool:
+    """A single full stop or closing bracket after a space (``download.html .``): the
+    line keeps the mark without the space. Longer marks keep it (``cd ..``)."""
+    return taken[:1].isspace() and taken.strip() in _LONE_MARKS
 
 
 def _closing_brackets(gap: str, a_text: str, span: Sequence[int], element: object) -> int:
@@ -1273,10 +1287,14 @@ def _build_blocks(
             close()
         elif isinstance(element, Line) and index in spans and element.pieces:
             text = _split_pieces(a_text, words, located[index], spans[index], element.pieces)
+            if index in counts.tight_ends:
+                text = _TIGHT_END.sub(r"\1", text)
             add(OutputLine(text, element.marker, start=element.start), element.block)
         elif isinstance(element, Line) and index in spans:
             start, end = spans[index]
             text = _normalize(a_text[start:end])
+            if index in counts.tight_ends:
+                text = _TIGHT_END.sub(r"\1", text)
             if element.formula_text and not _MATH_TEX.search(text):
                 text = element.formula_text  # its formulas are only flattened symbols in A
             add(OutputLine(text, element.marker, start=element.start), element.block)

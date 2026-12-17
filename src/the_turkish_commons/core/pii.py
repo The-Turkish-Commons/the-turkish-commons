@@ -114,7 +114,10 @@ def mask_pii(text: str) -> Transformed:
     text, count = _PHONE.subn(PHONE_TAG, text)
     if count:
         text = _PHONE_EXTENSION.sub("", text)
-        text, more = _PHONE_MORE.subn(rf"\1{PHONE_TAG}", text)
-        count += more
+        while True:  # a third number follows the second once that one is masked
+            text, more = _PHONE_MORE.subn(rf"\1{PHONE_TAG}", text)
+            if not more:
+                break
+            count += more
         changes["phone"] = count
     return Transformed(text, changes)

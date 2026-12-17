@@ -29,6 +29,7 @@ from datatrove.data import Document, DocumentsPipeline
 from the_turkish_commons.core.ids import document_id
 from the_turkish_commons.core.licenses import PUBLIC_DOMAIN
 from the_turkish_commons.core.wiki_extract import extract_article, to_markdown
+from the_turkish_commons.core.wikipedia import space_glued_sentences
 from the_turkish_commons.core.wikisource import (
     ALL_WORKS_OF,
     PAGE_NAMESPACE,
@@ -268,7 +269,7 @@ class CirrusWikisourceReader(CirrusDumpReader):
         except Exception as error:  # one unparsable page must not stop the dump
             mark_rejected(document, READER_STEP, "extraction_error", type(error).__name__)
             return document
-        document.text = to_markdown(extraction.blocks)
+        document.text = space_glued_sentences(to_markdown(extraction.blocks))
         stats = dataclasses.asdict(extraction.stats)
         metadata["extraction"] = stats
         metadata["dropped_sections"] = list(extraction.dropped_sections)
