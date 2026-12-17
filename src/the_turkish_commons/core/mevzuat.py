@@ -788,6 +788,9 @@ _ITEM_LABEL = re.compile(r"[a-zçğıöşü]{1,3}[).\-]\s")
 _CONNECTOR = re.compile(r"\b(?:ve|veya|ile|ya da|yahut|ila|için|olan|olarak|gibi|kadar|dair|ait)$")
 
 
+_BARE_NUMBER = re.compile(r"\d{1,3}\.")
+
+
 def _join_cell(paragraphs: list[str]) -> str:
     """One line for a table cell that lists several items: the items are joined with
     "; ", but a line that goes on from the one before it is joined with a space. A
@@ -797,14 +800,21 @@ def _join_cell(paragraphs: list[str]) -> str:
     punctuation and this one starts with a small letter that is not an item label
     like "b)" ("63 üncü / maddeler"). A list of short lowercase names ("adipiplon /
     agatolimod / alacizumab pegol") keeps its "; ", and so does an item that repeats
-    the one before it: lists of dates and "-" columns repeat on purpose."""
+    the one before it: lists of dates and "-" columns repeat on purpose. A line next to
+    a "/" is joined without a space ("Tuğg./ / Tuğa." is "Tuğg./Tuğa.", "MW/ / Hz" is
+    "MW/Hz"; "sahası / / Field" keeps its spaces), and a bare number ("2.") goes with
+    the line after it ("2. Dönem")."""
     text = ""
     previous = ""
     for paragraph in paragraphs:
         if not text:
             text = paragraph
+        elif previous.endswith("/") or paragraph.startswith("/"):
+            spaced = previous.endswith(" /") or paragraph.startswith("/ ")
+            text = f"{text} {paragraph}" if spaced else f"{text}{paragraph}"
         elif (
-            previous.endswith((",", ";"))
+            _BARE_NUMBER.fullmatch(previous)
+            or previous.endswith((",", ";"))
             or _CONNECTOR.search(previous)
             or _ORDINAL.match(paragraph)
             or (

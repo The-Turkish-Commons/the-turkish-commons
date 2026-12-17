@@ -69,7 +69,7 @@ Parsoid tags with an `mw` id (`<i id="mwAB">metin</i>` becomes `metin`, and a `<
 removed). Blank lines around code blocks are kept. In the v0.1-dev release
 about 3,000 Wikipedia articles and 28 Wikibooks pages had at least one of these.
 
-Wikipedia articles are then cleaned once more (`clean_article_text` in
+Wikipedia articles and Wikibooks pages are then cleaned once more (`clean_article_text` in
 `the_turkish_commons.core.wikipedia`), outside code blocks:
 
 - inline maintenance tags that templates show in the search text are removed
@@ -83,6 +83,14 @@ Wikipedia articles are then cleaned once more (`clean_article_text` in
 
 In the release before this step, about 14,300 maintenance tags, 92 error messages and 16,400 glued
 sentences were found in 15,974 articles.
+
+The search text writes a superscript as plain digits (`10<sup>−14</sup> bar` is `10−14 bar`,
+`km<sup>2</sup>` is `km2`). `restore_superscripts` puts numeric superscripts back
+(`10⁻¹⁴ bar`, `km²`) for Wikipedia and Wikibooks: each `<sup>` with a number of up to three
+digits and an optional sign is looked for in the text in order, with the word before it and the
+start of the word after it, so a number that only reads the same elsewhere (`106 kişi`) is left
+alone. Superscripts with letters (`2<sup>XLEN</sup>`) and subscripts (`H<sub>2</sub>O`) stay as
+plain text.
 
 Each extraction also reports how many lines were located, how many lines and characters came
 from the wikitext alone, how much A text was kept as separate blocks, attached, dropped or cut,
@@ -115,7 +123,7 @@ tables are converted from the wikitext (`the_turkish_commons.core.wikitable`):
   years and days (`ayd`), sortable names (`ad sırala`, `sortname`), text wrappers (`küçük`,
   `ortala`, `nowrap`, `kısaltma`, `dil`, ...), flags with a country name (`bayrak`, `bayrakülke`),
   measurements without the conversion (`convert`, `dönüştürme`), fixed texts (`n/a`, `adaylık`,
-  `kazandı`, `·`, `!`), transcriptions (`ufa`, its first value), and icons or notes without text (`bayraksimge`, `efn`). Other templates
+  `kazandı`, `·`, `!`), transcriptions (`ufa`, its first value), German text in Wikibooks language courses (`de`), and icons or notes without text (`bayraksimge`, `efn`). Other templates
   are removed.
 - A table with a single cell is a layout box: its text becomes a paragraph.
 - Columns that are empty in every row are dropped, also when they have a header (with at least two

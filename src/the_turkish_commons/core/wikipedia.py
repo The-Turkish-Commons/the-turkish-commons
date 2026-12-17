@@ -257,3 +257,55 @@ def clean_article_text(text: str) -> str:
         lines.append(line)
     text = "\n".join(lines)
     return _EXTRA_BLANK_LINES.sub("\n\n", text).strip("\n") if dropped else text
+
+
+_TO_SUPERSCRIPT = str.maketrans("0123456789+-\u2212", "⁰¹²³⁴⁵⁶⁷⁸⁹⁺⁻⁻")
+_LETTER = "0-9A-Za-zÇĞİÖŞÜçğıöşüâîûÂÎÛ"
+_SOURCE_SUPERSCRIPT = re.compile(r"<sup>\s*([+\-\u2212]?\d{1,3})\s*</sup>", re.IGNORECASE)
+_LINK_END = re.compile(r"\[\[(?:[^|\[\]]*\|)?([^|\[\]]*)\]\]$")
+_LINK_START = re.compile(r"^\s*\[\[(?:[^|\[\]]*\|)?")
+_BASE = re.compile(rf"([{_LETTER}]{{1,6}})$")
+_NEXT_WORD = re.compile(rf"\s*([{_LETTER}]{{1,4}})")
+
+
+def _source_superscripts(source_text: str) -> list[tuple[str, str, str]]:
+    """The numeric superscripts of the wikitext: (the word before, the number, the
+    start of the word after), for "10<sup>-14</sup> [[bar]]" ("10", "-14", "bar")."""
+    found = []
+    for match in _SOURCE_SUPERSCRIPT.finditer(source_text):
+        before = _LINK_END.sub(r"\1", source_text[max(0, match.start() - 80) : match.start()])
+        base = _BASE.search(before)
+        if base is None:
+            continue
+        after = _LINK_START.sub(" ", source_text[match.end() : match.end() + 80])
+        following = _NEXT_WORD.match(after)
+        found.append((base.group(1), match.group(1), following.group(1) if following else ""))
+    return found
+
+
+def restore_superscripts(text: str, source_text: str) -> str:
+    """Put back the numeric superscripts that the rendered text writes as plain digits:
+    "10-14 bar" is "10⁻¹⁴ bar" and "km2" is "km²" where the wikitext has
+    ``10<sup>-14</sup>`` and ``km<sup>2</sup>``. Each one is looked for in order, with
+    the word before and after it, so that a number that only reads the same
+    ("106 kişi") is left alone; one that is not found (in an infobox or a reference
+    that the text leaves out) is skipped."""
+    cursor = 0
+    for base, number, following in _source_superscripts(source_text):
+        digits = number.lstrip("+-\u2212")
+        signs = (
+            "[-\u2212]"
+            if number[:1] in "-\u2212"
+            else re.escape(number[:1])
+            if number[:1] == "+"
+            else ""
+        )
+        after = rf"(?=[\s(]*{re.escape(following)})" if following else rf"(?![{_LETTER}])"
+        pattern = re.compile(rf"(?<![{_LETTER}]){re.escape(base)}({signs}{digits})(?!\d){after}")
+        match = pattern.search(text, cursor)
+        if match is None:
+            continue
+        raised = match.group(1).translate(_TO_SUPERSCRIPT)
+        text = f"{text[: match.start(1)]}{raised}{text[match.end(1) :]}"
+        cursor = match.start(1) + len(raised)
+    return text

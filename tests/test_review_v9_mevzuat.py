@@ -47,3 +47,17 @@ def test_an_item_label_starts_a_new_item() -> None:
     assert _join_cell(["a) 2016 tarihli Kenya Anayasası", "b) Bilgiye Erişim Kanunu"]) == (
         "a) 2016 tarihli Kenya Anayasası; b) Bilgiye Erişim Kanunu"
     )
+
+
+def test_lines_next_to_a_slash_are_joined_without_a_semicolon() -> None:
+    assert _join_cell(["Tuğg./", "Tuğa."]) == "Tuğg./Tuğa."
+    assert _join_cell(["MW saniye", "/MVA"]) == "MW saniye/MVA"
+    assert (
+        _join_cell(["İştigal sahası /", "Field of activity"])
+        == "İştigal sahası / Field of activity"
+    )
+
+
+def test_a_bare_number_goes_with_the_next_line() -> None:
+    assert _join_cell(["2.", "Dönem"]) == "2. Dönem"
+    assert _join_cell(["2", "Dönem"]) == "2; Dönem"
