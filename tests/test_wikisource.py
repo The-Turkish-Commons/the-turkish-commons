@@ -402,3 +402,50 @@ def test_front_matter_and_contents_pages() -> None:
     assert is_contents_page(contents, "Eser")
     assert not is_contents_page(contents + "\nGiriş paragrafı.", "Eser")
     assert not is_contents_page("{{Eser başlığı|yazar=X}}", "Eser")
+
+
+def test_a_sentence_that_goes_on_to_the_next_page_stays_one_paragraph() -> None:
+    scans = {
+        "Roman.pdf/1": "Derin bir kuyuya inecek bir",
+        "Roman.pdf/2": "kahraman bulmak gerekti. O an herkes,",
+        "Roman.pdf/3": "sustu.",
+        "Roman.pdf/4": "Yeni Bölüm",
+        "Roman.pdf/5": "yeni bir sayfa.",
+    }
+
+    def pages_of(index: str) -> list[int]:
+        return sorted(int(title.rsplit("/", 1)[1]) for title in scans if title.startswith(index))
+
+    assert transcluded_text(tag('<pages index="Roman.pdf" />'), scans, pages_of) == (
+        "Derin bir kuyuya inecek bir kahraman bulmak gerekti. O an herkes, sustu.\n\n"
+        "Yeni Bölüm\n\nyeni bir sayfa."
+    )
+
+
+def test_a_word_split_over_two_pages_stays_in_its_paragraph() -> None:
+    scans = {
+        "Roman.pdf/1": "Bir kuyuya inecek bir {{ysb|kahra|kahraman}}",
+        "Roman.pdf/2": "{{yss|man|kahraman}} bulmak gerekti.",
+    }
+
+    def pages_of(index: str) -> list[int]:
+        return sorted(int(title.rsplit("/", 1)[1]) for title in scans if title.startswith(index))
+
+    text = transcluded_text(tag('<pages index="Roman.pdf" />'), scans, pages_of)
+    assert "\n" not in text and text.startswith("Bir kuyuya inecek bir {{ysb")
+
+
+def test_a_split_word_with_a_plain_second_half_stays_in_its_paragraph() -> None:
+    scans = {
+        "Kitap.pdf/1": "Ermeni edebiyatının esasının Türk {{ysb|mü|münafereti}}",
+        "Kitap.pdf/2": "nafereti değil Türk dostluğu olacağını kabul ettiler.",
+    }
+
+    def pages_of(index: str) -> list[int]:
+        return sorted(int(title.rsplit("/", 1)[1]) for title in scans if title.startswith(index))
+
+    text = transcluded_text(tag('<pages index="Kitap.pdf" />'), scans, pages_of)
+    assert text == (
+        "Ermeni edebiyatının esasının Türk {{ysb|mü|münafereti}} "
+        "nafereti değil Türk dostluğu olacağını kabul ettiler."
+    )
