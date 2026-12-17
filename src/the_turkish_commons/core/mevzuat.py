@@ -361,12 +361,6 @@ def _width(row: list[str]) -> int:
     return sum(1 for cell in row if cell)
 
 
-def _under_span(row: list[str]) -> bool:
-    """A row of a data table whose first columns are covered by cells of earlier rows
-    (``rowspan``): one producer under "Endonezya" in a table of countries and producers."""
-    return len(row) >= 3 and not row[0] and _width(row) >= 1
-
-
 def _span(value: str | None) -> int:
     try:
         return min(max(int(str(value).strip()), 1), 100)
@@ -493,7 +487,7 @@ def _runs(rows: list[list[str]]) -> list[str | list[list[str]]]:
     up to three short lines between parts of a table with no new header stay in it."""
     groups: list[tuple[bool, list[list[str]]]] = []
     for row in rows:
-        several = _width(row) >= 2 or _under_span(row)
+        several = _width(row) >= 2
         if groups and groups[-1][0] == several:
             groups[-1][1].append(row)
         else:
