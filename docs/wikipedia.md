@@ -108,7 +108,10 @@ start of the word after it, so a number that only reads the same elsewhere (`106
 alone. Formulas (`$…$`) and code are never touched, and after a number (`10<sup>9</sup>`) the
 characters on both sides must also be the ones around the superscript in the wikitext (or a space
 or a cell border where the wikitext has markup), so that `\frac{1}{32}` or a score of `63` in a
-table does not become `3²` or `6³`. Superscripts with letters (`2<sup>XLEN</sup>`) and subscripts
+table does not become `3²` or `6³`. Markup the page does not show counts as markup there: the
+start of an external link's label, a named template parameter (`{{math|1=…}}`), the tags of a
+superscript inside another, and a tag after a power of ten (`10<sup>−6</sup><ref>`). A number
+that goes on after a separator (`268,435,456`) is never raised. Superscripts with letters (`2<sup>XLEN</sup>`) and subscripts
 (`H<sub>2</sub>O`) stay as plain text.
 
 Each extraction also reports how many lines were located, how many lines and characters came
