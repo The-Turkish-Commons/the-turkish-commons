@@ -84,10 +84,17 @@ converted from the wikitext. Two parts of that method matter more for books than
   with arrows ("←Kurulum | Notasyon Kuralları→", "<< A | B | C") are removed when they hold no
   sentence; a line that explains the `<<` and `>>` operators stays.
 
-A page with no text left is rejected as `empty_text`; a page under 600 characters with no code
-block, no table with a data row, no line of prose (more than six words, or three or more with a
-sentence end) and fewer than five glossary lines ("die Uhr: saat", "a = a")
-is a contents page or a stub and is rejected as `no_prose` (`core.wikibooks.has_prose`). A table
+A page with no text left is rejected as `empty_text`; a page under 600 characters with no
+table with a data row, no line of prose (more than six words, or three or more with a sentence
+end) and fewer than five glossary lines ("die Uhr: saat", "a = a", "ich -> ben")
+is a contents page or a stub and is rejected as `no_prose` (`core.wikibooks.has_prose`). Code
+counts only when a line outside it explains it, so a page of code alone ("Python/Koşul
+yapıları") is rejected. Web addresses and see-also lines ("Ayrıca bkz. Osmanlıca Vezinler") are
+not prose, and a page where at least half of the lines hold a web address is a list of links
+and is checked the same way at any length ("Gambas/Bağlantılar"). On a page of a language course
+with three or more letter headings ("### Aa", "### Çç"), list items of two to six words are word
+pairs ("- kahve kava", "- ben аз"), so a vocabulary with no separator is kept
+("Hırvatça/Kelime Bilgisi"). A table
 with only a heading row is a book's info box ("Sırpça", "Çağdaş Yunanca") and does not count. On a
 contents page (title ending in `/İçerik` or `/İçindekiler`) list items are chapter names, so only
 lines outside the list count ("C++/Kod Örnekleri/İçerik" is rejected, "Fince/İçindekiler", which
