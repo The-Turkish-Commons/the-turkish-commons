@@ -31,7 +31,8 @@ title, repeats another's ("Bir soyadı." alone 1,766 times); with the headings, 
 data/release/<name>/
   <subset>/<file>.parquet               the kept documents, same file names and schema as processed
   rejections/exact_duplicate.jsonl.gz   the copies left out
-  release.json                          inputs and outputs with SHA-256, counts per subset and source
+  release.json                          inputs and outputs with SHA-256, counts per subset and source,
+                                        documents per quality flag and source
   README.md                             the dataset card
 ```
 
