@@ -224,7 +224,7 @@ class _Collector(HTMLParser):
                 table.spans.append(spans)
                 table.boxes.append(boxes)
         elif _list_cells(table, filled):  # a data row whose cells list several items
-            table.rows.append(["; ".join(paragraphs) for paragraphs in cells])
+            table.rows.append([_join_cell(paragraphs) for paragraphs in cells])
             table.spans.append(spans)
             table.boxes.append(boxes)
         else:  # a layout table: its cells hold the document's paragraphs
@@ -779,6 +779,46 @@ def body_length(title: str | None, text: str) -> int:
             continue
         length += len(paragraph)
     return length
+
+
+_ORDINAL = re.compile(r"\d+ ?(?:inci|ıncı|uncu|üncü|nci|ncı|ncu|ncü|ci|cı|cu|cü)\b")
+
+
+_ITEM_LABEL = re.compile(r"[a-zçğıöşü]{1,3}[).\-]\s")
+_CONNECTOR = re.compile(r"\b(?:ve|veya|ile|ya da|yahut|ila|için|olan|olarak|gibi|kadar|dair|ait)$")
+
+
+def _join_cell(paragraphs: list[str]) -> str:
+    """One line for a table cell that lists several items: the items are joined with
+    "; ", but a line that goes on from the one before it is joined with a space. A
+    line goes on when the line before ends with a comma or a joining word ("16 ve /
+    yukarı yaş"), when this one starts with an ordinal ("789 Sayılı Kanunun / 5 inci
+    maddesi"), or when the line before has three words or more and no closing
+    punctuation and this one starts with a small letter that is not an item label
+    like "b)" ("63 üncü / maddeler"). A list of short lowercase names ("adipiplon /
+    agatolimod / alacizumab pegol") keeps its "; ", and so does an item that repeats
+    the one before it: lists of dates and "-" columns repeat on purpose."""
+    text = ""
+    previous = ""
+    for paragraph in paragraphs:
+        if not text:
+            text = paragraph
+        elif (
+            previous.endswith((",", ";"))
+            or _CONNECTOR.search(previous)
+            or _ORDINAL.match(paragraph)
+            or (
+                not previous.endswith((".", ":", "!", "?", ")"))
+                and len(previous.split()) >= 3
+                and paragraph[:1].islower()
+                and not _ITEM_LABEL.match(paragraph)
+            )
+        ):
+            text = f"{text} {paragraph}"
+        else:
+            text = f"{text}; {paragraph}"
+        previous = paragraph
+    return text
 
 
 _LINK_LINE = re.compile(r"\btıklayın(?:ız)?\b[\s.:!)]*$")
