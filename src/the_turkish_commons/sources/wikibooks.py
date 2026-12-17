@@ -154,7 +154,7 @@ class CirrusWikibooksReader(CirrusDumpReader):
             self.stat_update(f"dropped_section:{heading_key(title_dropped)}")
         if not document.text.strip():
             mark_rejected(document, READER_STEP, "empty_text", None)
-        elif not has_prose(document.text, title):
+        elif not has_prose(document.text, title, book in self.language_lesson_books):
             self.stat_update("no_prose")
             mark_rejected(document, READER_STEP, "no_prose", f"{len(document.text)} characters")
         elif book in self.language_lesson_books:
