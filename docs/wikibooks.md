@@ -94,7 +94,10 @@ not prose, and a page where at least half of the lines hold a web address is a l
 and is checked the same way at any length ("Gambas/Bağlantılar"). On a page of a language course
 with three or more letter headings ("### Aa", "### Çç"), list items of two to six words are word
 pairs ("- kahve kava", "- ben аз"), so a vocabulary with no separator is kept
-("Hırvatça/Kelime Bilgisi"). A table
+("Hırvatça/Kelime Bilgisi"). A page whose text is only list items, none of them a sentence, at
+most half of them longer than six words and with fewer than five glossary lines, is a list of
+names and is rejected at any length (the "Blender 3D: Noob to Pro" contents pages, "SQL/Tüm
+Komutlar/A", "Yemek:Çorbalar"), except on a page of a language course. A table
 with only a heading row is a book's info box ("Sırpça", "Çağdaş Yunanca") and does not count. On a
 contents page (title ending in `/İçerik` or `/İçindekiler`) list items are chapter names, so only
 lines outside the list count ("C++/Kod Örnekleri/İçerik" is rejected, "Fince/İçindekiler", which

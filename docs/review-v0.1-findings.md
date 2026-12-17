@@ -212,6 +212,35 @@ Not done: letter-spaced words in older Mevzuat texts (52 documents; see `mevzuat
 examples written as preformatted lines rather than a code block (Python değişkenleri), whose
 `>>>` lines are cut at word boundaries; "'The `burbs" (Rick Ducommun), which is in the source.
 
+## Eighth review (2026-12-17)
+
+The reviewer read the v8 review files: 217 of 227 randomly drawn records were fine, and no
+finding blocks v0.1. Each finding was checked against the data.
+
+- **Wikibooks lists of names:** a page that is only list items, none a sentence, at most half
+  longer than six words and with fewer than five glossary lines, is rejected as `no_prose` at
+  any length, except in language courses. 23 of 1,486 pages go: the Blender 3D: Noob to Pro
+  contents pages (İleri seviye modelleme, İleri seviye örnekler, Karışık örnekler, Diğerleri,
+  Başlangıç örnekleri), SQL command lists, Yemek:Çorbalar, the book front pages of Gambas,
+  Biyokimya and ASP.NET Core 6, and eight empty Perl PDG chapter pages.
+- **Mevzuat unit suffixes:** "cm³ e kadar" was not made by the footnote spacing rule, as the
+  reviewer thought: the pages write "cm<sup>3 </sup>e kadar", with the space inside the
+  superscript, which the parser keeps since the sixth fixes ("cm<sup>3 </sup>ve"). A case suffix
+  after a unit is now joined to it: 278 places in 51 documents ("cm³e kadar" 232, "m²den" 19,
+  "m²ye" 8, "km²lik" 8, ...). "m² ve", "m² veya" and "m² de olsa" keep their space.
+- **Preformatted lines:** the "*" of a preformatted list line (" * Fiil kökü") ended the line
+  above (Korece/Saygı Seviyeleri/.../Saygılı Düzey: "-아요 *"). A line now starts at its own lead
+  symbols. 35 Wikibooks pages change, mostly code written as preformatted lines (Ruby and MATLAB
+  `>>` prompts, C and Perl comments, HTML tags) whose lines now start where the source starts them.
+  110 Wikipedia articles change the same way: tree drawings (Kangurugiller), arrow chains
+  (Eğitim) and bullets (François de Sales) now start their own lines; no article is added or lost.
+
+The release now has 1,900,128 documents (Wikibooks 1,463).
+
+Not done, as agreed: the 2023 election tables and the match box (template rules), LaTeX pages,
+Ön-Türkçe/Söz dağarcığı tablosu, Azerice/Dil bilgisi headers, annex tables, C++/B2 and other
+code outside fences, Hititçe/-hi çekimi.
+
 ## Plan, in order
 
 1. Convert or drop raw `{|` tables, and remove `colspan`/`rowspan`/`style` attributes left in

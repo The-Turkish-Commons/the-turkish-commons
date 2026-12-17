@@ -56,6 +56,9 @@ They become `out_of_scope` rejections.
   (`[*]` for an asterisk), m2, cm3 and cm4 become m², cm³ and cm⁴ (and E2PROM E²PROM), a power after a number is written `10^6`,
   and a superscript "o" or "0" after a number is a degree sign. A unit superscript is read as
   one after a unit in either case (`M²`, `CM³`), never as a footnote mark.
+  A case suffix after a unit superscript is joined to it ("cm<sup>3 </sup>e kadar" and "m²
+  den büyük" become "cm³e kadar" and "m²den büyük"); words after it ("m² ve", "m² de olsa")
+  keep their space.
 - Tables, further: cells that span rows (`rowspan`) keep their columns; heading rows with spans
   are merged into one header row; empty rows of a numbered form are dropped; a row of cells that
   each list several items (seed varieties) is a table when it has three or more filled cells of at

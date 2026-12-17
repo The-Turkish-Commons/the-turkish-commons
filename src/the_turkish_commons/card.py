@@ -74,7 +74,8 @@ SOURCES: Mapping[str, SourceInfo] = {
         notes=(
             "Books, the cookbook and the children's books; printable copies, redirects and "
             "a few excluded books are left out, and navigation lines are removed. Pages with "
-            "no prose (tables of contents, empty stubs) are left out too.",
+            "no prose (tables of contents, lists of names, empty stubs, pages of only code or "
+            "only links) are left out too.",
             "Pages of language courses are tagged `language_lesson`; they mix Turkish with "
             "the language taught.",
         ),
@@ -107,7 +108,8 @@ SOURCES: Mapping[str, SourceInfo] = {
             "Presidency keep their identity block (number, dates, Official Gazette) as lines at "
             "the start; other regulations and communiqués have none in the source.",
             "Forms and annexed schedules (application forms, rate schedules) keep the source's "
-            "layout: empty form fields make sparse tables, and some schedules are flat lines.",
+            "layout: empty form fields make sparse tables, and some schedules are flat lines. "
+            "In long lists set as tables, section captions stay as rows of the table.",
         ),
     ),
 }
