@@ -37,6 +37,10 @@ class LicenseRule:
     rights_basis: RightsBasis
     subset: Subset
     requires_attribution: bool
+    license_url: str | None = None
+    """Address of the license's legal text. Every open license has one: CC licenses ask that a
+    copy or the address of the license go with the documents. None for a rights basis that is not
+    a license (public domain, official texts)."""
 
 
 FSEK_31 = "LicenseRef-TR-FSEK-31"
@@ -48,16 +52,30 @@ PUBLIC_DOMAIN = "LicenseRef-Public-Domain"
 CC_BY_2_0_FR = "LicenseRef-CC-BY-2.0-FR"
 """CC BY 2.0 France (used by Tatoeba). Not on the SPDX License List, hence a LicenseRef."""
 
+_CC = "https://creativecommons.org"
+
 ALLOWED_LICENSES: Mapping[str, LicenseRule] = MappingProxyType(
     {
         FSEK_31: LicenseRule(RightsBasis.OFFICIAL_TEXT, Subset.PD_OFFICIAL, False),
         PUBLIC_DOMAIN: LicenseRule(RightsBasis.PUBLIC_DOMAIN, Subset.PD_OFFICIAL, False),
-        "CC0-1.0": LicenseRule(RightsBasis.OPEN_LICENSE, Subset.CC0, False),
-        "CC-BY-3.0": LicenseRule(RightsBasis.OPEN_LICENSE, Subset.CC_BY, True),
-        "CC-BY-4.0": LicenseRule(RightsBasis.OPEN_LICENSE, Subset.CC_BY, True),
-        CC_BY_2_0_FR: LicenseRule(RightsBasis.OPEN_LICENSE, Subset.CC_BY, True),
-        "CC-BY-SA-3.0": LicenseRule(RightsBasis.OPEN_LICENSE, Subset.CC_BY_SA, True),
-        "CC-BY-SA-4.0": LicenseRule(RightsBasis.OPEN_LICENSE, Subset.CC_BY_SA, True),
+        "CC0-1.0": LicenseRule(
+            RightsBasis.OPEN_LICENSE, Subset.CC0, False, f"{_CC}/publicdomain/zero/1.0/legalcode"
+        ),
+        "CC-BY-3.0": LicenseRule(
+            RightsBasis.OPEN_LICENSE, Subset.CC_BY, True, f"{_CC}/licenses/by/3.0/legalcode"
+        ),
+        "CC-BY-4.0": LicenseRule(
+            RightsBasis.OPEN_LICENSE, Subset.CC_BY, True, f"{_CC}/licenses/by/4.0/legalcode"
+        ),
+        CC_BY_2_0_FR: LicenseRule(
+            RightsBasis.OPEN_LICENSE, Subset.CC_BY, True, f"{_CC}/licenses/by/2.0/fr/legalcode"
+        ),
+        "CC-BY-SA-3.0": LicenseRule(
+            RightsBasis.OPEN_LICENSE, Subset.CC_BY_SA, True, f"{_CC}/licenses/by-sa/3.0/legalcode"
+        ),
+        "CC-BY-SA-4.0": LicenseRule(
+            RightsBasis.OPEN_LICENSE, Subset.CC_BY_SA, True, f"{_CC}/licenses/by-sa/4.0/legalcode"
+        ),
     }
 )
 """License ID (SPDX identifier or LicenseRef) -> rule."""

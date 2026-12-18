@@ -12,8 +12,9 @@ import pyarrow as pa
 import pyarrow.parquet as pq
 import pytest
 
-from the_turkish_commons.card import dataset_card
+from the_turkish_commons.card import SOURCES, dataset_card
 from the_turkish_commons.cli import main
+from the_turkish_commons.core.licenses import license_rule
 from the_turkish_commons.core.release import keep_order, text_key, titled_text
 from the_turkish_commons.release import ReleaseError, build_release
 from the_turkish_commons.schema import ARROW_SCHEMA
@@ -220,6 +221,29 @@ def test_dataset_card(tmp_path: Path, processed: Path) -> None:
         dataset_card(older)
     )
     assert "/docs/takedown.md" in card
+
+
+def test_dataset_card_links_the_license_texts(tmp_path: Path, processed: Path) -> None:
+    record = build_release(processed, tmp_path / "out", name="v0.1").record
+    card = dataset_card(record)
+    by_fr = "[CC BY 2.0 FR](https://creativecommons.org/licenses/by/2.0/fr/legalcode)"
+    by_sa = "[CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/legalcode)"
+    tatoeba = "| [Tatoeba, Turkish sentences](https://tatoeba.org) | `cc_by` | 1 | 1 | 8 |"
+    wikipedia = "| [Turkish Wikipedia](https://tr.wikipedia.org) | `cc_by_sa` | 1 | 5 | 30 |"
+    fsek = "Official texts, free to use under Article 31 of the Turkish Copyright Law (FSEK)"
+    # The sources table links each open license to its legal text, and leaves a rights basis
+    # that is not a license as text.
+    assert f"{tatoeba} {by_fr} |\n" in card
+    assert f"{wikipedia} {by_sa} |\n" in card
+    assert f"| {fsek} |\n" in card
+    # The license section names each license text once, in the order of the sources.
+    assert f"License texts: {by_fr}, {by_sa}. Give the license" in card
+    assert "The documents differ from their sources" in card
+
+
+def test_card_sources_use_allowed_licenses() -> None:
+    for info in SOURCES.values():
+        assert license_rule(info.license_id) is not None, info.name
 
 
 def test_release_errors(tmp_path: Path, processed: Path) -> None:
