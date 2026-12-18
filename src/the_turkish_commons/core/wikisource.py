@@ -20,7 +20,7 @@ the structure of the text that the page shows.
 from __future__ import annotations
 
 import re
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Collection, Mapping
 from dataclasses import dataclass
 from types import MappingProxyType
 from typing import NamedTuple
@@ -158,7 +158,9 @@ ALL_WORKS_OF: tuple[Work, ...] = (
     Work("", "Rüştü Onur", 1920, 1944, 1928, "Born in 1920: nothing of his predates 1928"),
 )
 """Authors whose every work on Wikisource is kept, except translations (rows 8 and 9 of the
-review): poets whose whole published work is from after 1928. ``title`` is empty."""
+review): poets whose whole published work is from after 1928. ``title`` is empty. Their pages
+that show a scan are held (``scan_not_reviewed``): the entry vouches for the author, not for
+the edition a scan shows or for when its work was first published."""
 
 
 HEADER_TEMPLATES = frozenset({"Eser başlığı", "Eser"})
@@ -273,14 +275,23 @@ def selected_work(title: str, author: str | None) -> Work | None:
     return None
 
 
-def exclusion(work: Work | None, header_of_work: Header, snapshot_year: int) -> Exclusion | None:
-    """Why a page is left out, if it is.
+def exclusion(
+    work: Work | None,
+    header_of_work: Header,
+    snapshot_year: int,
+    scans: Collection[str] = (),
+) -> Exclusion | None:
+    """Why a page is left out, if it is. ``scans`` are the index files the page shows.
 
     ``not_selected``: its work is not on the reviewed list. ``translation``: its work's header
     names a translator. ``not_public_domain``: the term has not ended in the year of the dump,
     counted from ``term_start`` (a safeguard; every author on the list died in 1955 or
     earlier). ``later_edition``: the work is held because its text was transcribed from a
     later edition (``later_edition``), until that edition is checked against the author's text.
+    ``scan_not_reviewed``: a page of an author listed with all their works shows a scan. The
+    scan can be a later edition, or print a work first published after the author's death (the
+    magazine scan behind Orhan Veli Kanık's "Bayrak" prints the poem from his handwriting as
+    never published before). Such a work needs its own entry in ``WORKS``.
     """
     if work is None:
         return Exclusion("not_selected", None)
@@ -291,6 +302,8 @@ def exclusion(work: Work | None, header_of_work: Header, snapshot_year: int) -> 
     edition = later_edition(work)
     if edition is not None:
         return Exclusion("later_edition", f"{edition.publisher}, {edition.year}")
+    if scans and not work.title:
+        return Exclusion("scan_not_reviewed", ", ".join(sorted(scans)))
     return None
 
 

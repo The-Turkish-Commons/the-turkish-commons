@@ -103,6 +103,18 @@ def test_selection_and_exclusion() -> None:
     )
 
 
+def test_a_scan_on_a_page_of_an_author_listed_with_all_works_is_held() -> None:
+    poet = selected_work("Bayrak", "Orhan Veli Kanık")
+    assert poet is not None and poet.title == ""
+    assert exclusion(poet, Header("Orhan Veli Kanık", None), 2026, {"Dergi.pdf"}) == Exclusion(
+        "scan_not_reviewed", "Dergi.pdf"
+    )
+    assert exclusion(poet, Header("Orhan Veli Kanık", None), 2026, ()) is None  # typed in
+    # A work reviewed by title vouches for its scan.
+    madonna = selected_work("Kürk Mantolu Madonna", None)
+    assert exclusion(madonna, Header("Sabahattin Ali", None), 2026, {"Kürk.djvu"}) is None
+
+
 def test_a_work_published_after_the_authors_death_counts_from_publication() -> None:
     # FSEK 27/2 counts from the death, article 26 not before publication: the later year.
     posthumous = Work("Son Kitap", "Bir Yazar", 1900, 1950, 1956, "Test")
@@ -276,6 +288,10 @@ ESER_POEM_TEXT = (
     "Bu eser kamu malıdır."
 )
 SEMAI = "İstanbul'da Semai Kahveleri ve Meydan Şairleri"
+MAGAZINE_POEM_SOURCE = (
+    "{{eser\n| başlık= Bayrak\n| yazar= Orhan Veli Kanık\n}}\n"
+    '<pages index="Dergi.pdf" from=1 to=1 />\n'
+)
 
 PAGES = [
     page(1, "Kürk Mantolu Madonna", NOVEL_SOURCE, NOVEL_TEXT),
@@ -320,6 +336,8 @@ PAGES = [
         "{{Eser başlığı|yazar=Osman Cemal Kaygılı}}\nKahvede saz şairleri vardı.\n",
         "Kahvede saz şairleri vardı.",
     ),
+    page(16, "Bayrak", MAGAZINE_POEM_SOURCE, "Bayrak Orhan Veli Kanık Ey kardeşim!"),
+    scan(17, "Dergi.pdf/1", "Ey kardeşim!"),
 ]
 
 
@@ -361,6 +379,7 @@ def test_reader(raw_dir: Path, caplog: pytest.LogCaptureFixture) -> None:
         "Geometri",
         "Galata Köprüsü",
         SEMAI,
+        "Bayrak",
     }
     novel = documents["Kürk Mantolu Madonna"]
     assert novel.text == (
@@ -406,6 +425,7 @@ def test_reader(raw_dir: Path, caplog: pytest.LogCaptureFixture) -> None:
         "Aşk-ı Memnu": {"step": "reader", "reason": "not_selected", "detail": None},
         "Geometri": {"step": "reader", "reason": "missing_page", "detail": "Geometri.pdf/2"},
         SEMAI: {"step": "reader", "reason": "later_edition", "detail": "Merkez Kitapçılık, 2007"},
+        "Bayrak": {"step": "reader", "reason": "scan_not_reviewed", "detail": "Dergi.pdf"},
     }
     assert reader.stats["kept"].total == 4
     assert reader.stats["later_edition"].total == 1
@@ -458,6 +478,7 @@ def test_run(tmp_path: Path, raw_dir: Path) -> None:
             ("reader", "not_selected", document_id("wikisource_tr", "8")),
             ("reader", "missing_page", document_id("wikisource_tr", "9")),
             ("reader", "later_edition", document_id("wikisource_tr", "15")),
+            ("reader", "scan_not_reviewed", document_id("wikisource_tr", "16")),
         ]
     )
     assert all("text" not in record for record in rejections)

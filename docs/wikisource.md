@@ -55,6 +55,14 @@ reviewed on the 2026-12-13 dump:
 
 Two authors are listed with all their works (`ALL_WORKS_OF`), because every page under their name
 meets the rules: Orhan Veli Kanık (1914–1950, first poems 1936) and Rüştü Onur (1920–1944).
+Such an entry vouches for the author, not for a scan: a page of theirs that shows a scan is
+rejected as `scan_not_reviewed`, with the index files in the detail, until the work has an entry
+of its own in `WORKS`. A scan can be a later edition, or print a work first published after the
+author's death, which counts its term from that publication. The magazine scan behind Orhan Veli
+Kanık's "Bayrak" says the poem was found in his handwriting and, it believes, never published
+before. On the 2026-12-13 dump three pages are held this way: "Bayrak" and "Orhan Veli" (both
+from `Papirüs dergisinden Orhan Veli şiirleri.pdf`) and "İstanbul'u Dinliyorum"; their index
+pages name no year.
 
 A page belongs to a work by its title up to the first `/` (`Kürk Mantolu Madonna/Ek` is part of
 `Kürk Mantolu Madonna`). The author comes from the work's header template (`Eser başlığı` or
@@ -119,9 +127,9 @@ scan tag, `{{#tag:pages||index=...}}`, is not expanded: 9 of Orhan Veli Kanık's
 article Ezan Üstüne show their scan that way and, with no text of their own, are rejected as
 `empty_text`.
 
-On the 2026-12-13 dump the reader keeps 150 pages (740,249 characters): the pages of the listed
-works except İstanbul'da Semai Kahveleri ve Meydan Şairleri, which is held, 135 of Orhan Veli
-Kanık's poems and 4 of Rüştü Onur's.
+On the 2026-12-13 dump the reader keeps 147 pages (737,115 characters): 11 pages of the listed
+works (İstanbul'da Semai Kahveleri ve Meydan Şairleri is held), 132 of Orhan Veli Kanık's poems
+and 4 of Rüştü Onur's.
 
 ## Documents
 

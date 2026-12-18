@@ -9,8 +9,9 @@ header box of every work page (author, translator) and which scanned books each 
 shows. The second turns each primary page of the main namespace into a document, its
 ``<pages>`` tags replaced by the wikitext of the scanned pages they show, or into a reader
 rejection (``not_selected``, ``translation``, ``not_public_domain``, ``later_edition``,
-``missing_page``, ``section_not_found``, ``bad_page_list``, ``no_index``, ``empty_text``,
-``extraction_error``). Scanned pages (``Sayfa``) are read only to be shown in works.
+``scan_not_reviewed``, ``missing_page``, ``section_not_found``, ``bad_page_list``,
+``no_index``, ``empty_text``, ``extraction_error``). Scanned pages (``Sayfa``) are read only to
+be shown in works.
 """
 
 from __future__ import annotations
@@ -241,7 +242,12 @@ class CirrusWikisourceReader(CirrusDumpReader):
             if work.edition is not None:
                 metadata["edition"] = f"{work.edition.publisher}, {work.edition.year}"
         root_header = headers.get(work_root(title), Header(None, None))
-        excluded = exclusion(work, root_header, snapshot_year)
+        excluded = exclusion(
+            work,
+            root_header,
+            snapshot_year,
+            referenced_indexes(str(record.get("source_text") or "")),
+        )
         if excluded is not None:
             self.stat_update(excluded.reason)
             mark_rejected(document, READER_STEP, excluded.reason, excluded.detail)
