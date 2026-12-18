@@ -10,7 +10,8 @@ The code is `the_turkish_commons.core.wikisource` (the works list, the copyright
 expansion of scanned pages) and the `wikisource` source (`the_turkish_commons.sources.wikisource`),
 which runs them on a dump with `ttc run`. The text is extracted like a Wikipedia article's
 (`the_turkish_commons.core.wiki_extract`), and the reading of CirrusSearch dumps is shared with the
-other wikis (`the_turkish_commons.sources.cirrus`).
+other wikis (`the_turkish_commons.sources.cirrus`). Its records are checked against the
+[input contract](wikipedia.md#input-contract) before they are read.
 
 ## Works
 
