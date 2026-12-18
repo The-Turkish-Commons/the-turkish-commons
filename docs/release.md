@@ -10,16 +10,21 @@ uv run ttc release data/processed/v0.1-dev data/release/v0.1 --name v0.1
 
 ## What it does
 
-1. **Title headings.** A document with a title gets `# <title>` and a blank line before its text
+1. **Places.** The processed files must be in the layout `<subset>/<source_id>/<file>.parquet`
+   (`pipeline.md`); a file anywhere else, such as `<subset>/<counter>_<source_id>_<rank>.parquet`
+   from before decision F2-14, or an unknown subset stops the release. Every document must be in
+   the folder of its `source_id`, under the subset of its license; otherwise the release stops,
+   naming the file and the document, before it writes anything.
+2. **Title headings.** A document with a title gets `# <title>` and a blank line before its text
    (`core.release.titled_text`). A text whose first line or lines are the title gets none, so the
    title is not repeated; legislation opens with its title, sometimes over several lines. A text
    that only starts with the title's words, such as "Ankara, Türkiye'nin başkentidir.", still gets
    the heading.
-2. **Exact deduplication** (decision F2-4). Texts that are exactly the same after the heading are
+3. **Exact deduplication** (decision F2-4). Texts that are exactly the same after the heading are
    kept once. The kept copy is the one with the strongest rights basis (official text, then public
    domain, then open license), then the one with the smallest document ID. The other copies are
    left out and recorded in `rejections/exact_duplicate.jsonl.gz`, with the kept copy's ID as the
-   detail and never with the text.
+   detail and never with the text. A file left with no document is not written.
 
 The headings come first, so that dictionary entries with the same definition but different
 headwords stay. On the v0.1 test outputs, Wiktionary has 42,277 entries whose text, without the
@@ -29,7 +34,7 @@ title, repeats another's ("Bir soyadı." alone 1,766 times); with the headings, 
 
 ```
 data/release/<name>/
-  <subset>/<file>.parquet               the kept documents, same file names and schema as processed
+  <subset>/<source_id>/<file>.parquet   the kept documents, same paths and schema as processed
   rejections/exact_duplicate.jsonl.gz   the copies left out
   release.json                          inputs and outputs with SHA-256, counts per subset and source,
                                         documents per quality flag and source
@@ -40,13 +45,30 @@ The release is written to `<name>.partial` and renamed when it is complete. An e
 directory or `.partial` directory is never overwritten.
 
 The dataset card (`the_turkish_commons.card`) has YAML metadata with one configuration per subset
-(`config_name`, `data_files`), then the subsets and sources with their counts, the fields, the
+that has documents (`config_name`, `data_files: <subset>/*/*.parquet`); there is no default
+configuration and no configuration per source, so no configuration crosses a license boundary. Then
+come the subsets and sources with their counts, how to load a configuration, one source
+(`data_dir="<subset>/<source_id>"`) or several configurations (a `data_files` list), the fields, the
 processing, known limitations per source, license obligations and the takedown process. Facts about
 each source are kept in `card.SOURCES`; a new source needs an entry there, with the ID of its
 license (`license_id`). CC licenses ask that a copy or the address of the license go with the
 documents, so the card links the legal text of every open license, in the sources table and once
 more under "Licenses and attribution". The addresses come from the license allow-list
 (`LicenseRule.license_url` in `core.licenses`); an open license cannot be added there without one.
+
+## Publishing
+
+A release is uploaded to [the-turkish-commons/the-turkish-commons](https://huggingface.co/datasets/the-turkish-commons/the-turkish-commons)
+as a full replacement of its data files: a file that is not in the release must not stay in the
+repository, because a configuration's `data_files` pattern would still read it.
+
+```
+hf upload the-turkish-commons/the-turkish-commons data/release/<name> . --repo-type dataset \
+  --delete "*" --commit-message "Release <name>"
+```
+
+`--delete "*"` removes the files of the repository that the upload does not hold. After the first
+upload in a new layout, load each configuration and one source with `data_dir` from the Hub.
 
 ## Measurements (2026-12-15)
 

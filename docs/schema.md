@@ -65,11 +65,11 @@ CC BY 2.0 France (used by Tatoeba) is not on the SPDX License List, so it is rec
 Validated documents are written as zstd-compressed Parquet with exactly the columns above:
 
 ```
-<output_dir>/<subset>/<counter>_<source_id>_<rank>.parquet
+<output_dir>/<subset>/<source_id>/<counter>_<rank>.parquet
 ```
 
 Each subset directory is one dataset configuration, so share-alike terms only apply to their own
-subset.
+subset; under it, each source has a folder of its own (`pipeline.md`, decision F2-14).
 
 ## Rejection records
 

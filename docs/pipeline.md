@@ -152,7 +152,8 @@ works of Turkish Wikisource from a CirrusSearch dump (see `wikisource.md` and
 the Wikipedia dump name) may use that instead.
 
 **Output guard.** A new run stops before doing anything if `data/interim/<source>/<run_id>/`
-already exists, or if `data/processed/<version>/` already holds output for the same `source_id`.
+already exists, or if `data/processed/<version>/` already holds output for the same `source_id`
+(a `<subset>/<source_id>/` folder with Parquet files).
 `ttc run CONFIG --resume` continues an interrupted run instead; the stage manifests then refuse any
 change of configuration, code or inputs (see below).
 
@@ -168,9 +169,23 @@ data/interim/<source>/<run_id>/
 ├── logs/<stage>/                    datatrove logs, per-task stats, completion markers
 ├── manifest.<stage>.json            run identity, config, code version, input hashes
 └── report.<stage>.json              stats merged over all tasks
-data/processed/<version>/<subset>/   Parquet files
-data/release/<name>/                 `ttc release` output (see release.md)
+data/processed/<version>/<subset>/<source_id>/   Parquet files: <counter>_<rank>.parquet
+data/release/<name>/                 `ttc release` output, same layout (see release.md)
 ```
+
+The processed layout is `<subset>/<source_id>/` (decision F2-14; `the_turkish_commons.layout`). The
+document's license decides the subset folder (`core.licenses`, through `SchemaValidator`) and its
+`source_id` the folder below it, so one source can be read or downloaded alone without crossing a
+license boundary. A source with documents under two licenses (Tatoeba's CC BY 2.0 FR and CC0
+sentences) has a folder in each subset. There are no other folder levels: document type, snapshot
+and flags are columns. Folder names are plain (`wikipedia_tr`, not `source_id=wikipedia_tr`), and
+every row keeps its `source_id`: DuckDB reads `key=value` folders as columns and would show the
+folder's value in place of the row's.
+
+`source_id` is fixed from v0.1 on: it is part of every document ID (`core.ids.document_id`), so
+renaming a source would change all its IDs and break the takedown block list and comparisons
+between versions. A new source takes `_tr` when its site has an edition per language
+(`wikipedia_tr`) and no suffix when it is a single site (`mevzuat`, `tatoeba`).
 
 ## Resuming
 

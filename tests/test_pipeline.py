@@ -91,9 +91,10 @@ def read_output(output_dir: Path) -> dict[str, dict[str, Any]]:
         table = pq.read_table(path)
         assert table.schema.remove_metadata().equals(ARROW_SCHEMA.remove_metadata())
         assert table.schema.metadata[b"ttc_schema_version"] == SCHEMA_VERSION.encode()
-        subset = path.parent.name
+        subset, folder = path.parent.parent.name, path.parent.name  # <subset>/<source_id>/
         for row in table.to_pylist():
             assert row["id"] not in rows, f"duplicate document {row['id']}"
+            assert folder == row["source_id"]
             assert (subset == "cc0") == (row["license"] == "CC0-1.0")
             assert row["pipeline_version"] == VERSION
             rows[row["id"]] = row | {"subset": subset}
