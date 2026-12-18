@@ -28,7 +28,7 @@ import dataclasses
 import logging
 from collections.abc import Iterator, Mapping, Sequence
 from pathlib import Path
-from typing import Any
+from typing import Any, ClassVar
 
 from datatrove.data import Document, DocumentsPipeline
 
@@ -69,6 +69,7 @@ class CirrusWikibooksReader(CirrusDumpReader):
 
     name = "ttc:wikibooks_cirrus"
     wiki = WIKI
+    content_fields: ClassVar[cirrus.FieldTypes] = {"namespace_text": (str,), "template": (list,)}
     namespaces = frozenset(DOC_TYPES)
 
     def __init__(
@@ -104,8 +105,8 @@ class CirrusWikibooksReader(CirrusDumpReader):
             )
 
     def _document(self, record: dict[str, Any], snapshot: str, fetch_date: str) -> Document:
-        namespace = int(record["namespace"])
-        title = full_title(str(record["title"]), str(record.get("namespace_text") or ""))
+        namespace = record["namespace"]
+        title = full_title(record["title"], record["namespace_text"])
         source_doc_id = str(record["page_id"])
         url = page_url(title)
         metadata: dict[str, Any] = {
@@ -124,14 +125,14 @@ class CirrusWikibooksReader(CirrusDumpReader):
             "lang": None,
             "lang_score": None,
             "lid_score": None,
-            "revision": record.get("version"),
+            "revision": record["version"],
         }
         document = Document(text="", id=document_id(SOURCE_ID, source_doc_id), metadata=metadata)
         self.stat_update(f"doc_type_{DOC_TYPES[namespace]}")
         book = book_name(title)
         if book in self.excluded_books or book in self.language_lesson_books:
             self.books_found.add(book)
-        excluded = exclusion(title, list(record.get("template") or ()), self.excluded_books)
+        excluded = exclusion(title, list(record["template"]), self.excluded_books)
         if excluded is not None:
             detail = excluded.detail
             label = excluded.reason if detail is None else f"{excluded.reason}:{detail}"
@@ -139,15 +140,13 @@ class CirrusWikibooksReader(CirrusDumpReader):
             mark_rejected(document, READER_STEP, excluded.reason, excluded.detail)
             return document
         try:
-            extraction = extract_article(
-                str(record.get("text") or ""), str(record.get("source_text") or "")
-            )
+            extraction = extract_article(record["text"], record["source_text"])
         except Exception as error:  # one unparsable page must not stop the dump
             mark_rejected(document, READER_STEP, "extraction_error", type(error).__name__)
             return document
         document.text = restore_superscripts(
             clean_article_text(strip_navigation(to_markdown(extraction.blocks))),
-            str(record.get("source_text") or ""),
+            record["source_text"],
         )
         stats = dataclasses.asdict(extraction.stats)
         metadata["extraction"] = stats

@@ -8,7 +8,9 @@ MediaWiki rendered it, with every template expanded, on one line (`text`).
 
 The code is `the_turkish_commons.core.wiktionary` (extraction) and the `wiktionary` source
 (`the_turkish_commons.sources.wiktionary`), which runs it on a dump with `ttc run`. The reading of
-CirrusSearch dumps is shared with Wikipedia (`the_turkish_commons.sources.cirrus`).
+CirrusSearch dumps is shared with Wikipedia (`the_turkish_commons.sources.cirrus`). Its
+records are checked against the [input contract](wikipedia.md#input-contract) before they are
+read.
 
 ## What is kept
 

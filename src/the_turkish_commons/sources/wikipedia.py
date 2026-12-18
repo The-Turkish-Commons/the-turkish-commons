@@ -28,7 +28,7 @@ import logging
 from collections.abc import Mapping
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import Any
+from typing import Any, ClassVar
 from urllib.parse import urlencode
 
 from datatrove.data import Document
@@ -143,6 +143,7 @@ class CirrusWikipediaReader(CirrusDumpReader):
 
     name = "ttc:wikipedia_cirrus"
     wiki = WIKI
+    content_fields: ClassVar[cirrus.FieldTypes] = {"category": (list,)}
 
     def __init__(
         self,
@@ -154,7 +155,7 @@ class CirrusWikipediaReader(CirrusDumpReader):
         self.humans = dict(humans)
 
     def _document(self, record: dict[str, Any], snapshot: str, fetch_date: str) -> Document:
-        title = str(record["title"])
+        title = record["title"]
         source_doc_id = str(record["page_id"])
         url = article_url(title)
         metadata: dict[str, Any] = {
@@ -173,28 +174,26 @@ class CirrusWikipediaReader(CirrusDumpReader):
             "lang": None,
             "lang_score": None,
             "lid_score": None,
-            "revision": record.get("version"),
+            "revision": record["version"],
             "wikidata_item": record.get("wikibase_item"),
         }
         document = Document(text="", id=document_id(SOURCE_ID, source_doc_id), metadata=metadata)
-        excluded = exclusion(
-            list(record.get("category") or ()), record.get("wikibase_item"), self.humans
-        )
+        excluded = exclusion(list(record["category"]), record.get("wikibase_item"), self.humans)
         if excluded is not None:
             self.stat_update(f"{excluded.reason}_{excluded.detail}")
             mark_rejected(document, READER_STEP, excluded.reason, excluded.detail)
             return document
         try:
             extraction = extract_article(
-                str(record.get("text") or ""),
-                str(record.get("source_text") or ""),
+                record["text"],
+                record["source_text"],
                 WIKIPEDIA_OPTIONS,
             )
         except Exception as error:  # one unparsable page must not stop a whole dump file
             mark_rejected(document, READER_STEP, "extraction_error", type(error).__name__)
             return document
         document.text = restore_superscripts(
-            clean_article_text(to_markdown(extraction.blocks)), str(record.get("source_text") or "")
+            clean_article_text(to_markdown(extraction.blocks)), record["source_text"]
         )
         stats = dataclasses.asdict(extraction.stats)
         metadata["extraction"] = stats

@@ -54,11 +54,11 @@ class CirrusWiktionaryReader(CirrusDumpReader):
     wiki = WIKI
 
     def _document(self, record: dict[str, Any], snapshot: str, fetch_date: str) -> Document | None:
-        source_text = str(record.get("source_text") or "")
+        source_text = record["source_text"]
         if turkish_section(source_text) is None:
             self.stat_update("skipped_no_turkish")
             return None
-        title = str(record["title"])
+        title = record["title"]
         source_doc_id = str(record["page_id"])
         url = entry_url(title)
         metadata: dict[str, Any] = {
@@ -77,11 +77,11 @@ class CirrusWiktionaryReader(CirrusDumpReader):
             "lang": None,
             "lang_score": None,
             "lid_score": None,
-            "revision": record.get("version"),
+            "revision": record["version"],
         }
         document = Document(text="", id=document_id(SOURCE_ID, source_doc_id), metadata=metadata)
         try:
-            entry = extract_entry(source_text, str(record.get("text") or ""), title)
+            entry = extract_entry(source_text, record["text"], title)
         except Exception as error:  # one unparsable page must not stop the dump
             mark_rejected(document, READER_STEP, "extraction_error", type(error).__name__)
             return document

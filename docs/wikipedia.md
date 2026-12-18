@@ -15,6 +15,36 @@ The code is in `the_turkish_commons.core`: `wikitext` (structure), `wiki_extract
 runs them on a dump with `ttc run`; reading the dump files is shared with other wikis
 (`the_turkish_commons.sources.cirrus`).
 
+## Input contract
+
+The dump format is not under our control. If a field were renamed or its type changed, the reader
+would not fail: a renamed `page_type` would make every page a redirect, a renamed `text` every
+page empty, a renamed `category` would turn off the living-person rule, and a run could end with
+no documents and no error. So every Cirrus reader (`CirrusDumpReader` and the Wikisource reader)
+checks each record against the fields it reads before it reads them:
+
+| Records | Fields (type) |
+| --- | --- |
+| every page record | `page_type` (string) |
+| primary pages | `namespace` (integer), `content_model` (string) |
+| pages that are read | `title`, `text`, `source_text` (strings), `page_id`, `version` (integers) |
+| Wikipedia pages that are read | also `category` (list) |
+| Wikibooks pages that are read | also `namespace_text` (string), `template` (list) |
+
+`wikibase_item` is not required: a page with no Wikidata item has none. A record that breaks the
+contract is not read; it is counted as `contract_violation` and `contract_violation_<field>`, and
+the first five are named (line number and fields) in a warning at the end of the dump file, or
+in the error. The run stops with an error when:
+
+- more than 0.1% of a dump file's page records break the contract
+  (`MAX_CONTRACT_VIOLATION_RATE`);
+- the first 100 page records of a file all break it (it stops there, without reading the rest);
+- a file has page records but no primary page (`page_type` values changed).
+
+The contract is in `the_turkish_commons.sources.cirrus` (`PAGE_FIELDS`, `PRIMARY_FIELDS`,
+`CONTENT_FIELDS` and each reader's `content_fields`). After the check the readers read these
+fields directly, not with defaults.
+
 ## Extraction ("A+")
 
 The article text is the search text (`text`, "A") cut along the wikitext structure
@@ -316,6 +346,8 @@ their dates of birth: the result of `WIKIDATA_HUMANS_QUERY` in
 The reader checks the TSV against its record and refuses a list made with another query. Then,
 for each page of the dump:
 
+- the record is checked against the input contract (see [below](#input-contract)); a record
+  that breaks it is not read;
 - redirects and pages outside the article namespace are skipped and counted
   (`skipped_redirect`, `skipped_not_article`); they are not documents;
 - excluded pages become reader rejections (`disambiguation`, `living_person` with its detail),
