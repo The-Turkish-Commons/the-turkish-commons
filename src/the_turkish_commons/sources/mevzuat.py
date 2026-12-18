@@ -85,7 +85,7 @@ class MevzuatReader(JsonlReader):
     # datatrove annotates this as its DocumentsPipeline NewType, which a generator cannot return.
     def read_file(self, filepath: str) -> Iterator[Document]:  # type: ignore[override]
         with self.data_folder.open(filepath, "r", compression=self.compression) as handle:
-            for line_number, line in enumerate(handle):
+            for line_number, line in enumerate(handle, start=1):
                 with self.track_time():
                     try:
                         record = orjson.loads(line)

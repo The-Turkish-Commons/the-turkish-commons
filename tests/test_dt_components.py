@@ -101,7 +101,7 @@ class TestShardReader:
 
     def test_invalid_json_fails(self, tmp_path: Path) -> None:
         self.write_shard(tmp_path / "shards", ['{"id": "a", "text": "ok"}', "{not json"])
-        with pytest.raises(ValueError, match="invalid JSON"):
+        with pytest.raises(ValueError, match=":2: invalid JSON"):
             list(ShardReader(tmp_path / "shards").run())
 
     def test_missing_text_fails(self, tmp_path: Path) -> None:

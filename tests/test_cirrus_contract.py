@@ -174,7 +174,7 @@ def test_wikipedia_skips_and_counts_a_rare_violation(
     assert "10" not in {doc.metadata["source_doc_id"] for doc in documents}
     assert reader.stats["contract_violation"].total == 1
     assert reader.stats["contract_violation_text"].total == 1
-    assert "1 of 2000 records break the input contract (line 19: text)" in caplog.text
+    assert "1 of 2000 records break the input contract (line 20: text)" in caplog.text
 
 
 def test_wikipedia_does_not_require_a_wikidata_item(tmp_path: Path) -> None:

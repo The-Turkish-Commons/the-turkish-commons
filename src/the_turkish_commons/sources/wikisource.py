@@ -161,7 +161,7 @@ class CirrusWikisourceReader(CirrusDumpReader):
         """
         contract = cirrus.InputContract(filepath)
         with self.data_folder.open(filepath, "r", compression=self.compression) as handle:
-            for line_number, line in enumerate(handle):
+            for line_number, line in enumerate(handle, start=1):
                 try:
                     record = orjson.loads(line)
                 except orjson.JSONDecodeError as error:
