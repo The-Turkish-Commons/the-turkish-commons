@@ -189,7 +189,8 @@ def test_build_release(tmp_path: Path, processed: Path) -> None:
 def test_dataset_card(tmp_path: Path, processed: Path) -> None:
     record = build_release(processed, tmp_path / "out", name="v0.1").record
     card = dataset_card(record)
-    assert card.startswith("---\npretty_name: The Turkish Commons\n")
+    assert card.startswith("---\npretty_name: Turco Corpus\n")
+    assert "\n# Turco Corpus v0.1\n" in card
     for subset in ("pd_official", "cc_by", "cc_by_sa"):
         assert f"- config_name: {subset}\n  data_files: {subset}/*.parquet" in card
     assert "size_categories:\n- n<1K" in card

@@ -1,8 +1,10 @@
 # Releases
 
 `ttc release` turns the processed documents of one version into a release: the directory that is
-published on Hugging Face. It is the third step of the phase 2 plan, after `split` and `process`.
-Before a release, read the review samples of each source (`review.md`).
+published on Hugging Face as **Turco Corpus**, the dataset
+[`the-turkish-commons/turco-corpus`](https://huggingface.co/datasets/the-turkish-commons/turco-corpus).
+It is the third step of the phase 2 plan, after `split` and `process`. Before a release, read the
+review samples of each source (`review.md`).
 
 ```
 uv run ttc release data/processed/v0.1-dev data/release/v0.1 --name v0.1
@@ -38,6 +40,18 @@ data/release/<name>/
 
 The release is written to `<name>.partial` and renamed when it is complete. An existing output
 directory or `.partial` directory is never overwritten.
+
+## Publishing
+
+Upload the release directory to the root of the dataset repository with the Hugging Face CLI, after
+`hf auth login` with a token that can write to the `the-turkish-commons` organization:
+
+```
+hf upload the-turkish-commons/turco-corpus data/release/v0.1 . --repo-type dataset
+```
+
+The card (`README.md`) gives the dataset the display name Turco Corpus and one configuration per
+subset, so the Hub's viewer shows each license's documents separately.
 
 The dataset card (`the_turkish_commons.card`) has YAML metadata with one configuration per subset
 (`config_name`, `data_files`), then the subsets and sources with their counts, the fields, the

@@ -13,6 +13,7 @@ from dataclasses import dataclass
 from typing import Any
 
 REPOSITORY = "https://github.com/The-Turkish-Commons/the-turkish-commons"
+DATASET_NAME = "Turco Corpus"
 DOCS = f"{REPOSITORY}/blob/main/docs"
 
 
@@ -168,7 +169,7 @@ def dataset_card(record: Mapping[str, Any]) -> str:
     scored = sum(entry.get("lid_scored", 0) for entry in sources)
     lines = [
         "---",
-        "pretty_name: The Turkish Commons",
+        f"pretty_name: {DATASET_NAME}",
         "language:",
         "- tr",
         "license: other",
@@ -185,7 +186,7 @@ def dataset_card(record: Mapping[str, Any]) -> str:
     lines += [
         "---",
         "",
-        f"# The Turkish Commons {record['name']}",
+        f"# {DATASET_NAME} {record['name']}",
         "",
         "Turkish text that may be shared: public-domain and official texts and openly licensed "
         f"text, with the provenance and license of every document. Built with the pipelines in "

@@ -8,8 +8,8 @@ The goal is to give the community a Turkish corpus that can be used for language
 tokenizer research and NLP research without uncertainty about where the text came from or under
 which terms it can be reused.
 
-> **Status: pre-alpha.** We are building the shared pipeline infrastructure (Phase 0). No dataset
-> has been released yet.
+> **Status:** v0.1 is published on Hugging Face as **Turco Corpus**:
+> [`the-turkish-commons/turco-corpus`](https://huggingface.co/datasets/the-turkish-commons/turco-corpus).
 
 ## Principles
 
