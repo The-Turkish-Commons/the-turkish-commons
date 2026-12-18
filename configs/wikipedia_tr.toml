@@ -5,6 +5,11 @@
 #
 #   ttc wikidata-humans data/wikidata/trwiki-humans-2026-12-15.tsv
 #
+# Before the run, copy the page the dump's license rests on (one copy can serve the Wikipedia,
+# Wiktionary and Wikibooks runs of the same days) and name its two files below:
+#
+#   ttc license-snapshot wikipedia data/license-pages/dumps-wikimedia-legal-2026-12-18.html
+#
 # The dump has no published checksums. After the first download, copy the SHA-256 values from
 # the run's manifest into sha256 = "..." lines so that later runs verify the same files.
 
@@ -13,6 +18,7 @@ snapshot = "20261213"
 run_id = "2026-12-15-a"
 version = "v0.1-dev"
 data_dir = "../data"
+license_snapshot = "dumps-wikimedia-legal-2026-12-18.html"
 
 [run]
 tasks = 3      # the split stage reads one dump file per task
@@ -35,6 +41,12 @@ path = "../data/wikidata/trwiki-humans-2026-12-15.tsv"
 
 [[inputs]]
 path = "../data/wikidata/trwiki-humans-2026-12-15.tsv.json"
+
+[[inputs]]
+path = "../data/license-pages/dumps-wikimedia-legal-2026-12-18.html"
+
+[[inputs]]
+path = "../data/license-pages/dumps-wikimedia-legal-2026-12-18.html.json"
 
 [source_options]
 wikidata_humans = "trwiki-humans-2026-12-15.tsv"

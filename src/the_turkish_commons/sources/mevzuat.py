@@ -26,7 +26,7 @@ import orjson
 from datatrove.data import Document
 from datatrove.pipeline.readers.jsonl import JsonlReader
 
-from the_turkish_commons.core.ids import document_id
+from the_turkish_commons.core.ids import document_id, is_sha256
 from the_turkish_commons.core.licenses import FSEK_31
 from the_turkish_commons.core.mevzuat import (
     DOC_TYPES,
@@ -42,11 +42,15 @@ from the_turkish_commons.core.mevzuat import (
     tidy_text,
 )
 from the_turkish_commons.dt.steps import READER_STEP, mark_rejected
-from the_turkish_commons.sources.registry import SourceInputs, SourceSpec
+from the_turkish_commons.sources.registry import LicensePage, SourceInputs, SourceSpec
 
 SOURCE_ID = "mevzuat"
 BASE = "https://www.mevzuat.gov.tr"
 LICENSE_EVIDENCE = BASE + "/mevzuat?MevzuatNo=5846&MevzuatTur=1&MevzuatTertip=3"
+LICENSE_TEXT = (
+    BASE + "/anasayfa/MevzuatFihristDetayIframe?MevzuatTur=1&MevzuatNo=5846&MevzuatTertip=3"
+)
+"""The frame that holds the text of Law No. 5846 (FSEK); the evidence page only frames it."""
 """Law No. 5846 on Intellectual and Artistic Works (FSEK), whose Article 31 frees these texts."""
 ATTRIBUTION = "T.C. Cumhurbaşkanlığı Mevzuat Bilgi Sistemi (mevzuat.gov.tr)"
 MIN_PDF_TEXT = 200
@@ -123,6 +127,13 @@ class MevzuatReader(JsonlReader):
             self.stat_update("out_of_scope")
             mark_rejected(document, READER_STEP, "out_of_scope", f"type {record['mevzuat_tur']}")
             return document
+        page_sha256 = record.get("page_sha256")
+        if not is_sha256(page_sha256):
+            raise ValueError(
+                f"document {key} has no page_sha256: the pack was made by an older "
+                "ttc mevzuat-pack; pack the list and the pages again"
+            )
+        metadata["content_sha256"] = page_sha256
         if record.get("html") is not None:
             text = html_to_text(str(record["html"]))
         else:
@@ -168,4 +179,5 @@ SOURCE = SourceSpec(
     description="Group A legislation from mevzuat.gov.tr (laws, regulations, communiqués)",
     source_id=lambda options: SOURCE_ID,
     build_reader=_build_reader,
+    license_page=LicensePage(LICENSE_EVIDENCE, copy_from=LICENSE_TEXT),
 )

@@ -1,9 +1,11 @@
 # Document schema
 
-Schema version: **0.2.0** (stored in every Parquet file as the `ttc_schema_version` metadata key).
-Field names may still change until the first dataset release.
+Schema version: **0.3.0** (stored in every Parquet file as the `ttc_schema_version` metadata key).
+A release holds documents of one schema version only (`release.md`).
 
-0.2.0 added `lid_score`, `non_latin_ratio` and `quality_flags`.
+- 0.3.0 added `content_sha256`, `license_url` and `license_snapshot_sha256`: the evidence of each
+  document's license as it stood when the document was taken (decision F2-13, `provenance.md`).
+- 0.2.0 added `lid_score`, `non_latin_ratio` and `quality_flags`.
 
 The schema is defined in `src/the_turkish_commons/schema.py` (`ARROW_SCHEMA`) and enforced by the
 `SchemaValidator` step, which runs right before documents are written. Documents that fail
@@ -21,9 +23,12 @@ validation are rejected, not written.
 | `title` | string | yes | Title, if the source has one |
 | `snapshot` | string | no | Dump or snapshot identifier |
 | `fetch_date` | date | no | Download date |
+| `content_sha256` | string | no | Hex SHA-256 of the source content the document was made from, as taken, before any transformation (see below) |
 | `rights_basis` | string | no | `public_domain`, `official_text` or `open_license`; must match `license` |
 | `license` | string | no | SPDX identifier or `LicenseRef-*`; must be on the allow-list below |
+| `license_url` | string | yes | Address of the license's legal text (allow-list below); null for the licenses that have none. Set by the validation step and must match `license` |
 | `license_evidence` | string | no | What the license claim rests on (URL, template, legal article) |
+| `license_snapshot_sha256` | string | yes | Hex SHA-256 of the dated copy of the page `license_evidence` names, made with `ttc license-snapshot` (`provenance.md`); null when the evidence is not a web page (`wikisource_tr`: the reviewed list of works in this repository) |
 | `attribution` | string | yes | Required for CC BY and CC BY-SA licenses |
 | `doc_type` | string | yes | Kind of document within its source: legislation type for `mevzuat` (kanun, yönetmelik, ...); `entry` or `inflected_form` for `wiktionary_tr`; `book`, `cookbook` or `wikijunior` for `wikibooks_tr`; `work` for `wikisource_tr` |
 | `rg_section` | string | yes | Official Gazette section |
@@ -37,6 +42,23 @@ validation are rejected, not written.
 
 Optional strings are either a non-empty string or null, never `""`.
 
+### Content digests
+
+`content_sha256` ties a document's license to the content it was given for. If the same address is
+taken again later and its content has changed, the new content is a new version, judged under the
+license of the day it was taken; the old license is not carried over to it (license policy §6.1).
+
+| Source | Content hashed |
+|---|---|
+| `wikipedia_tr`, `wiktionary_tr`, `wikibooks_tr` | The page's wikitext (`source_text` of the CirrusSearch record), UTF-8 |
+| `wikisource_tr` | The wikitext the text was extracted from: the page's wikitext with the scan pages it transcludes put in place |
+| `tatoeba` | The sentence's text field in the export, before any change |
+| `mevzuat` | The downloaded page file (HTML frame or PDF) as `ttc mevzuat-fetch` saved it (`page_sha256` in the pack) |
+| `jsonl` sources | The value given in the input; otherwise the text as given |
+
+The digest is taken before mojibake repair, normalization and PII masking, so it does not match the
+published text; the published text differs from the source (`release.md`).
+
 ### Stable IDs
 
 `id` is the hex SHA-256 digest of `source_id`, the character U+001F and `source_doc_id`, encoded as
@@ -48,14 +70,14 @@ every run and version, so IDs can be used for deduplication, takedown block list
 Defined in `src/the_turkish_commons/core/licenses.py`. Each license implies a rights basis, a
 published subset and whether attribution is required.
 
-| License | Rights basis | Subset | Attribution |
-|---|---|---|---|
-| `LicenseRef-TR-FSEK-31` | `official_text` | `pd_official` | no |
-| `LicenseRef-Public-Domain` | `public_domain` | `pd_official` | no |
-| `CC0-1.0` | `open_license` | `cc0` | no |
-| `CC-BY-3.0`, `CC-BY-4.0` | `open_license` | `cc_by` | yes |
-| `LicenseRef-CC-BY-2.0-FR` | `open_license` | `cc_by` | yes |
-| `CC-BY-SA-3.0`, `CC-BY-SA-4.0` | `open_license` | `cc_by_sa` | yes |
+| License | Rights basis | Subset | Attribution | `license_url` |
+|---|---|---|---|---|
+| `LicenseRef-TR-FSEK-31` | `official_text` | `pd_official` | no | null |
+| `LicenseRef-Public-Domain` | `public_domain` | `pd_official` | no | null |
+| `CC0-1.0` | `open_license` | `cc0` | no | https://creativecommons.org/publicdomain/zero/1.0/legalcode |
+| `CC-BY-3.0`, `CC-BY-4.0` | `open_license` | `cc_by` | yes | https://creativecommons.org/licenses/by/3.0/legalcode, .../by/4.0/legalcode |
+| `LicenseRef-CC-BY-2.0-FR` | `open_license` | `cc_by` | yes | https://creativecommons.org/licenses/by/2.0/fr/legalcode |
+| `CC-BY-SA-3.0`, `CC-BY-SA-4.0` | `open_license` | `cc_by_sa` | yes | https://creativecommons.org/licenses/by-sa/3.0/legalcode, .../by-sa/4.0/legalcode |
 
 CC BY 2.0 France (used by Tatoeba) is not on the SPDX License List, so it is recorded as a
 `LicenseRef`. Adding a license is a content-policy change (see `content-policy.md`).

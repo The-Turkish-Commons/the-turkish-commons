@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import bz2
+import hashlib
 import json
 import os
 import threading
@@ -17,7 +18,12 @@ import pyarrow.parquet as pq
 import pytest
 from datatrove.data import Document
 
-from synthetic import read_jsonl_gz
+from synthetic import (
+    LICENSE_PAGE_SHA256,
+    read_jsonl_gz,
+    snapshot_inputs,
+    write_license_snapshot,
+)
 from the_turkish_commons.config import ConfigError, parse_config
 from the_turkish_commons.core.wikipedia import WIKIDATA_HUMANS_HEADER, WIKIDATA_HUMANS_QUERY
 from the_turkish_commons.download import Downloader, file_digest
@@ -252,8 +258,10 @@ def config_data(tmp_path: Path, **source_options: Any) -> dict[str, Any]:
             {"path": str(tmp_path / "in" / DUMP)},
             {"path": str(tmp_path / "in" / HUMANS)},
             {"path": str(tmp_path / "in" / f"{HUMANS}.json")},
+            *snapshot_inputs(tmp_path / "in"),
         ],
         "source_options": source_options or {"wikidata_humans": HUMANS},
+        "license_snapshot": "license.html",
     }
 
 
@@ -262,6 +270,7 @@ def test_run(tmp_path: Path) -> None:
     inputs.mkdir()
     write_dump(inputs / DUMP, PAGES)
     write_humans(inputs / HUMANS)
+    write_license_snapshot(inputs, wikipedia.SOURCE.license_page)
     config = parse_config(config_data(tmp_path), tmp_path)
     result = run_source(config)
 
@@ -272,6 +281,10 @@ def test_run(tmp_path: Path) -> None:
     }
     assert set(titles) == KEPT
     assert titles["Örnek Vadi"]["text"].startswith("Örnek Vadi bir vadidir.")
+    vadi = titles["Örnek Vadi"]
+    assert vadi["content_sha256"] == hashlib.sha256(PAGES[0]["source_text"].encode()).hexdigest()
+    assert vadi["license_url"] == "https://creativecommons.org/licenses/by-sa/4.0/legalcode"
+    assert {row["license_snapshot_sha256"] for row in titles.values()} == {LICENSE_PAGE_SHA256}
     rejections = read_jsonl_gz(sorted((result.interim_dir / "rejections").rglob("*.jsonl.gz")))
     assert sorted((r["reason"], r["detail"]) for r in rejections) == sorted(REJECTED.values())
     run = json.loads((result.interim_dir / "run.json").read_text(encoding="utf-8"))

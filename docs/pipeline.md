@@ -12,7 +12,9 @@ Each source run has two stages (`src/the_turkish_commons/dt/stages.py`):
    tasks, so a single large dump would otherwise be processed by one task. Small shards let the next
    stage run in parallel and resume at a fine granularity. Exclusions the reader decides itself
    (e.g. living persons, disambiguation pages) are marked with `mark_rejected(document, "reader",
-   reason, detail)`; `ReaderRejections` drops them here with records in `rejections/reader/`.
+   reason, detail)`; `ReaderRejections` drops them here with records in `rejections/reader/`. If
+   the run has a copy of the page the source's license rests on, `LicenseSnapshotStamp` gives every
+   kept document its SHA-256 (`provenance.md`).
 2. **process**: shards go through the standard transforms, foreign-script marking, the source's
    filters, optional language identification, `SchemaValidator` and the Parquet writer. Each
    rejecting step writes its rejections to its own directory.
@@ -91,6 +93,7 @@ snapshot = "2026-12-01"      # the source's own date or version
 run_id = "2026-12-14-a"
 version = "v0.1-dev"         # processed dataset version
 data_dir = "data"            # relative to this file; default "data"
+license_snapshot = "license.html"  # required by sources whose license rests on a web page
 
 [run]
 tasks = 4                    # fixed for the life of a run
@@ -137,6 +140,13 @@ exists is checked against its checksum and never replaced.
 Wikipedia source, the Wikidata list of humans and its record). They are stored, checked and
 recorded in the manifests like other inputs, but they are not given to the reader as files to
 read. Every side input named in `source_options` must be among the inputs.
+
+**License page copy.** Sources whose license rests on a web page (Wikipedia, Wiktionary,
+Wikibooks, Tatoeba, mevzuat) need a dated copy of that page, made with `ttc license-snapshot`:
+`license_snapshot` names the copy, and the copy and its record `<name>.json` must both be inputs;
+they are side inputs. The run checks the copy against its record and the source's page before the
+split stage. Sources without such a page (Wikisource, `jsonl`) refuse the key. See
+`provenance.md`.
 
 **Sources.** `jsonl` reads documents that already carry their metadata; `wikipedia` reads Turkish
 Wikipedia from a CirrusSearch dump (see `wikipedia.md` and `configs/wikipedia_tr.toml`); `tatoeba`

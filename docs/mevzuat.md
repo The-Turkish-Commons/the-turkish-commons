@@ -24,8 +24,13 @@ Three commands write the input of a run:
    robots.txt. Pages already in the directory are kept, so the command can be stopped and run
    again until everything is there (`--limit N` downloads at most N pages per run).
 3. `ttc mevzuat-pack LIST PAGES_DIR data/mevzuat/mevzuat-<date>.jsonl.gz` writes the list and the
-   pages (or the text layer of the PDFs) into one file with a record. That file is the input of
-   `ttc run` (see `configs/mevzuat.toml`).
+   pages (or the text layer of the PDFs) into one file with a record. Each line keeps the SHA-256
+   of its downloaded page (`page_sha256`), which documents carry as `content_sha256`; a pack
+   without it is refused. That file is the input of `ttc run` (see `configs/mevzuat.toml`).
+4. `ttc license-snapshot mevzuat FILE` copies the text of Law No. 5846, whose article 31 the
+   license of these documents rests on: the frame that holds the text, since the law's page only
+   frames it. `license_snapshot` names the copy; documents carry its SHA-256 as
+   `license_snapshot_sha256` (`provenance.md`).
 
 ### Scope
 

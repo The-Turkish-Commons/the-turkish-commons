@@ -1,0 +1,100 @@
+# Provenance and license evidence
+
+Every published document says where it comes from (`source_id`, `url`, `snapshot`, `fetch_date`),
+under which license (`license`, `license_url`, `rights_basis`), what the license claim rests on
+(`license_evidence`) and which code wrote it (`pipeline_version`). This page describes the records
+that back those fields up: dated copies of the pages licenses rest on, content digests, and the run
+records published with each release (decision F2-13, license policy §6.1).
+
+## Why keep evidence
+
+Creative Commons licenses and the CC0 waiver cannot be revoked: content taken under a license can
+still be used under it after the licensor changes the terms or removes the content. What can be
+lost is the proof of what the terms were on the day the content was taken. So each run keeps:
+
+- a dated copy of the page the source's license rests on (`license_snapshot_sha256`);
+- the SHA-256 of the source content each document was made from (`content_sha256`), which ties the
+  license to that content. If the same address is taken again later and its content has changed,
+  the new content is judged under the license of the day it was taken.
+
+A copy does not help when the licensor had no right to license the content (for example a Tatoeba
+sentence later marked as copied from elsewhere): such documents leave the next version and go on
+the block list (`takedown.md`).
+
+## License page copies
+
+```
+ttc license-snapshot SOURCE OUTPUT
+```
+
+saves the page that the source's `license_evidence` names, exactly as it is served, and writes a
+record next to it, `OUTPUT.json`. Existing files are never overwritten, and a partial copy is never
+continued: a copy comes from one response.
+
+| Source | `license_evidence` | Page copied |
+|---|---|---|
+| `wikipedia`, `wiktionary`, `wikibooks` | https://dumps.wikimedia.org/legal.html | the same page |
+| `tatoeba` | https://tatoeba.org/en/downloads | the same page |
+| `mevzuat` | the page of Law No. 5846 (FSEK) on mevzuat.gov.tr | the frame that holds the law's text (`/anasayfa/MevzuatFihristDetayIframe?...`), since the page itself only frames it |
+| `wikisource` | `docs/wikisource.md#works` | none: the evidence is the reviewed list in this repository, at the commit in `pipeline_version` |
+| `jsonl` | given in the input | none |
+
+The pages are declared in the code (`SourceSpec.license_page`). The record holds:
+
+| Field | Meaning |
+|---|---|
+| `evidence` | The address documents carry as `license_evidence` |
+| `url` | The address copied |
+| `final_url` | The address of the response, after redirects |
+| `status` | HTTP status of the response (always 200 for a usable copy) |
+| `content_type` | `Content-Type` of the response |
+| `retrieved_at` | UTC time the request started |
+| `size`, `sha256` | Size and SHA-256 of the copy |
+
+A run of a source that has a license page must name a copy:
+
+```toml
+license_snapshot = "dumps-wikimedia-legal-2026-12-18.html"
+
+[[inputs]]
+path = "../data/license-pages/dumps-wikimedia-legal-2026-12-18.html"
+
+[[inputs]]
+path = "../data/license-pages/dumps-wikimedia-legal-2026-12-18.html.json"
+```
+
+The copy and its record are side inputs: they are stored in the raw directory, checked and recorded
+in the split manifest like every input, but not read as documents. Before the split stage the run
+checks that the record belongs to the source's page, that the response was a 200 and that the copy
+matches the record's SHA-256; the copy's file name, SHA-256 and time go into the split manifest
+(`reader_config.license_snapshot`). Every kept document then gets the copy's SHA-256 as
+`license_snapshot_sha256`. A document whose `license_evidence` is not the copied page stops the
+run, since that would be a reader error.
+
+Take the copy close to the date the source's data was taken. One copy can serve several runs and
+sources that rest on the same page: the Wikimedia dumps' legal page serves Wikipedia, Wiktionary
+and Wikibooks. Open the copy before the run: a page that renders its text with JavaScript may not
+show the license in the copy, and then the copy is no evidence.
+
+## Content digests
+
+`content_sha256` is the SHA-256 of the source content a document was made from, taken before any
+transformation; `schema.md` lists what is hashed for each source. For mevzuat, `ttc mevzuat-pack`
+records the SHA-256 of each downloaded page file (`page_sha256`); a pack made before this field
+existed is refused, and has to be made again from the list and the pages.
+
+## Published records
+
+The records of the runs behind a release are published with it, in `provenance/<version>/` of the
+Hugging Face repository: run records, manifests, reports, rejection records (never document text)
+and side inputs. The copies of license pages are not published there: redistributing a site's page
+may be a copyright question of its own, so the copies are kept in the project's own storage and
+only their records and SHA-256 are published. Raw dumps and unmasked text are never published.
+
+## Limitations
+
+- The copy shows the page as it was served to the pipeline's client, not as a browser renders it.
+- No independent archive is made. Where possible, also save the page in the Wayback Machine
+  (`web.archive.org`) and note the archive address in the release notes.
+- Schema 0.3.0 added these fields. Documents released under schema 0.2.0 (v0.1, v0.1.1) do not
+  have them; their run records are in `provenance/v0.1/`.

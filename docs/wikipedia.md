@@ -337,11 +337,18 @@ their dates of birth: the result of `WIKIDATA_HUMANS_QUERY` in
    not the expected TSV (for example QLever's message that a client's query-time budget is used
    up) is an error and leaves no file. Some sites ask for contact details in the User-Agent: set
    `TTC_CONTACT` to send them.
-2. Name the dump files and both Wikidata files as inputs of a run configuration, as in
-   `configs/wikipedia_tr.toml`, and set `source_options.wikidata_humans` to the TSV's file name.
-   The dump has no published checksums. After the first download, the SHA-256 values in the
-   run's manifest can be pinned in the configuration.
-3. `ttc run configs/wikipedia_tr.toml`.
+2. Copy the dump license page (`provenance.md`):
+
+   ```
+   ttc license-snapshot wikipedia data/license-pages/dumps-wikimedia-legal-2026-12-18.html
+   ```
+
+3. Name the dump files, both Wikidata files and both files of the copy as inputs of a run
+   configuration, as in `configs/wikipedia_tr.toml`; set `source_options.wikidata_humans` to the
+   TSV's file name and `license_snapshot` to the copy's. The dump has no published checksums.
+   After the first download, the SHA-256 values in the run's manifest can be pinned in the
+   configuration.
+4. `ttc run configs/wikipedia_tr.toml`.
 
 The reader checks the TSV against its record and refuses a list made with another query. Then,
 for each page of the dump:
@@ -359,9 +366,10 @@ for each page of the dump:
 Documents get `source_id = "wikipedia_tr"`, the page ID as `source_doc_id`, the article URL,
 `license = "CC-BY-SA-4.0"` with the [dump license page](https://dumps.wikimedia.org/legal.html)
 as evidence, `attribution = "Wikipedia contributors, <url>"`, the dump name as `snapshot` (e.g.
-`trwiki_content-20261213`) and the date the dump file was last written as `fetch_date`. The
-interim shards also keep the revision, the Wikidata item, the left-out sections and the
-extraction counts. The reader's stats in `report.split.json` sum the extraction counts
+`trwiki_content-20261213`) and the date the dump file was last written as `fetch_date`. Each run needs a dated copy of that page, made with `ttc license-snapshot wikipedia` (`license_snapshot`
+in the configuration; `provenance.md`); documents carry its SHA-256 as `license_snapshot_sha256`
+and the SHA-256 of the page's wikitext as `content_sha256`. The interim shards also keep the revision, the Wikidata item, the
+left-out sections and the extraction counts. The reader's stats in `report.split.json` sum the extraction counts
 (`extraction_*`) and count left-out sections by heading (`dropped_section:<heading>`).
 
 ### Smoke test

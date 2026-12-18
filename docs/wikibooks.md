@@ -113,8 +113,11 @@ that cannot be parsed, as
 with its namespace prefix outside the main namespace; `url` is the page; `snapshot` is the dump
 name (`trwikibooks_content-<YYYYMMDD>`); `fetch_date` is the date the dump file was last written;
 `license = "CC-BY-SA-4.0"`, `rights_basis = "open_license"` (subset `cc_by_sa`); `attribution` is
-"Wikibooks contributors" with the page address. The interim shards also keep the page revision,
-the extraction counts and the left-out sections.
+"Wikibooks contributors" with the page address; `license_evidence` is the
+[dump license page](https://dumps.wikimedia.org/legal.html). Each run needs a dated copy of that page, made with `ttc license-snapshot wikibooks` (`license_snapshot`
+in the configuration; `provenance.md`); documents carry its SHA-256 as `license_snapshot_sha256`
+and the SHA-256 of the page's wikitext as `content_sha256`. The interim shards also keep the page revision, the extraction counts and the left-out
+sections.
 
 ## Running
 

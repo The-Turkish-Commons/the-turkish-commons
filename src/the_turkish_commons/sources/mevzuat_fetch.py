@@ -383,6 +383,7 @@ def pack(list_path: Path, pages_dir: Path, dest: Path) -> dict[str, Any]:
                 line["fetch_date"] = (
                     datetime.fromtimestamp(page.stat().st_mtime, UTC).date().isoformat()
                 )
+                line["page_sha256"] = file_digest(page, "sha256")
                 if page.suffix == ".pdf":
                     line["pdf_text"] = pdf_text(page)
                 else:

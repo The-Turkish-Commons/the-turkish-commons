@@ -13,7 +13,12 @@ import pyarrow.parquet as pq
 import pytest
 from datatrove.data import Document
 
-from synthetic import read_jsonl_gz
+from synthetic import (
+    LICENSE_PAGE_SHA256,
+    read_jsonl_gz,
+    snapshot_inputs,
+    write_license_snapshot,
+)
 from the_turkish_commons.config import parse_config
 from the_turkish_commons.core.ids import document_id
 from the_turkish_commons.core.wikibooks import Exclusion, book_name, exclusion, full_title
@@ -259,14 +264,16 @@ def test_options_and_dump_name(tmp_path: Path) -> None:
 
 
 def test_run(tmp_path: Path, raw_dir: Path) -> None:
+    write_license_snapshot(raw_dir, SOURCE.license_page)
     data = {
         "source": "wikibooks",
         "snapshot": "20261213",
         "run_id": "test-run",
         "version": "v0.0",
         "data_dir": str(tmp_path / "data"),
-        "inputs": [{"path": str(raw_dir / DUMP)}],
+        "inputs": [{"path": str(raw_dir / DUMP)}, *snapshot_inputs(raw_dir)],
         "source_options": {"excluded_books": ["Kopya Kitap"]},
+        "license_snapshot": "license.html",
     }
     result = run_source(parse_config(data, tmp_path))
     rows = {
@@ -281,6 +288,7 @@ def test_run(tmp_path: Path, raw_dir: Path) -> None:
     }
     assert "```csharp\nint[] dizi = new int[3];\n```" in rows["Örnek Programlama/Diziler"]["text"]
     assert {row["doc_type"] for row in rows.values()} == {"book", "cookbook", "wikijunior"}
+    assert {row["license_snapshot_sha256"] for row in rows.values()} == {LICENSE_PAGE_SHA256}
     rejections = read_jsonl_gz(sorted((result.interim_dir / "rejections").rglob("*.jsonl.gz")))
     assert sorted((r["step"], r["reason"], r["id"]) for r in rejections) == sorted(
         [

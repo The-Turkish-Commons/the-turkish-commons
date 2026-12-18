@@ -33,10 +33,10 @@ from urllib.parse import urlencode
 from datatrove.data import Document
 from datatrove.pipeline.readers.jsonl import JsonlReader
 
-from the_turkish_commons.core.ids import document_id
+from the_turkish_commons.core.ids import content_sha256, document_id
 from the_turkish_commons.download import Downloader, file_digest
 from the_turkish_commons.dt.steps import READER_STEP, mark_rejected
-from the_turkish_commons.sources.registry import SourceInputs, SourceSpec
+from the_turkish_commons.sources.registry import LicensePage, SourceInputs, SourceSpec
 
 logger = logging.getLogger(__name__)
 
@@ -210,6 +210,7 @@ class TatoebaReader(JsonlReader):
             "title": None,
             "snapshot": self.snapshot,
             "fetch_date": fetch_date,
+            "content_sha256": content_sha256(text),
             "rights_basis": "open_license",
             "license": "CC0-1.0" if license_name == CC0 else "LicenseRef-CC-BY-2.0-FR",
             "license_evidence": LICENSE_EVIDENCE,
@@ -262,4 +263,5 @@ SOURCE = SourceSpec(
     build_reader=_build_reader,
     required_options=frozenset({"licenses"}),
     side_inputs=_side_inputs,
+    license_page=LicensePage(LICENSE_EVIDENCE),
 )

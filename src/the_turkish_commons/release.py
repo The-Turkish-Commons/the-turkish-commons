@@ -3,8 +3,9 @@
 ``build_release`` reads every Parquet file under ``<processed>/<subset>/<source_id>/``
 (``the_turkish_commons.layout``) twice:
 
-1. It checks that each document is in its place, the folder of its ``source_id`` under
-   the subset of its license, and stops before writing anything if one is not. It puts
+1. It checks that every file has the schema this code writes (``SCHEMA_VERSION``) and that
+   each document is in its place, the folder of its ``source_id`` under the subset of its
+   license, and stops before writing anything if one is not. It puts
    the ``# <title>`` heading on each text (``core.release.titled_text``) and keeps, for
    each distinct text, the copy that sorts first by ``keep_order``.
 2. It writes the kept documents, with their titled texts, to
@@ -38,7 +39,7 @@ from the_turkish_commons.core.licenses import license_rule
 from the_turkish_commons.core.release import keep_order, text_key, titled_text
 from the_turkish_commons.layout import LayoutError, parquet_files, source_of, subset_of
 from the_turkish_commons.provenance import get_pipeline_version, sha256_file, write_json_atomic
-from the_turkish_commons.schema import SCHEMA_VERSION
+from the_turkish_commons.schema import ARROW_SCHEMA, SCHEMA_VERSION
 
 log = logging.getLogger(__name__)
 
@@ -173,7 +174,22 @@ def _inputs(processed_dir: Path) -> list[Path]:
         raise ReleaseError(str(error)) from error
     if not inputs:
         raise ReleaseError(f"no Parquet files under {processed_dir}/<subset>/<source_id>/")
+    for path in inputs:
+        _check_schema(path)
     return inputs
+
+
+def _check_schema(path: Path) -> None:
+    """A release holds documents of the schema version this code writes, and no other."""
+    schema = pq.read_schema(path)
+    found = (schema.metadata or {}).get(b"ttc_schema_version", b"").decode() or "unknown"
+    if found != SCHEMA_VERSION:
+        raise ReleaseError(
+            f"{path}: schema {found}, but this code releases schema {SCHEMA_VERSION}; "
+            "build the release with the code that wrote the processed files"
+        )
+    if not schema.remove_metadata().equals(ARROW_SCHEMA.remove_metadata()):
+        raise ReleaseError(f"{path}: its columns are not those of schema {SCHEMA_VERSION}")
 
 
 def _check_place(path: Path, row: dict[str, Any]) -> None:

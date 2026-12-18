@@ -2,9 +2,9 @@
 
 Directory layout (all under the configuration's ``data_dir``)::
 
-    raw/<source>/<snapshot>/          inputs; complete files are never modified
-    interim/<source>/<run_id>/        shards, rejections, logs, manifests, reports
-    processed/<version>/<subset>/     Parquet, one file set per source_id
+    raw/<source>/<snapshot>/              inputs; complete files are never modified
+    interim/<source>/<run_id>/            shards, rejections, logs, manifests, reports
+    processed/<version>/<subset>/<source_id>/   Parquet
 
 Output guard: a new run refuses to start if its interim directory already
 exists or if the version directory already holds output for the same
@@ -20,7 +20,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
-from the_turkish_commons.config import InputSpec, RunConfig
+from the_turkish_commons.config import InputSpec, RunConfig, run_side_inputs
 from the_turkish_commons.download import ChecksumMismatchError, Downloader, file_digest
 from the_turkish_commons.dt.stages import (
     PROCESS_STAGE,
@@ -31,9 +31,10 @@ from the_turkish_commons.dt.stages import (
     build_split_stage,
     run_stage,
 )
+from the_turkish_commons.license_snapshot import LicenseSnapshot, load_license_snapshot
 from the_turkish_commons.lid import FastTextIdentifier
 from the_turkish_commons.provenance import get_pipeline_version, write_json_atomic
-from the_turkish_commons.sources.registry import SourceInputs, get_source
+from the_turkish_commons.sources.registry import SourceInputs, SourceSpec, get_source
 
 logger = logging.getLogger(__name__)
 
@@ -146,6 +147,16 @@ def prepare_inputs(config: RunConfig, downloader: Downloader | None = None) -> t
     return tuple(paths)
 
 
+def license_snapshot(config: RunConfig, spec: SourceSpec) -> LicenseSnapshot | None:
+    """The copy of the source's license page, checked against its record and the page."""
+    if spec.license_page is None or config.license_snapshot is None:
+        return None
+    try:
+        return load_license_snapshot(config.raw_dir / config.license_snapshot, spec.license_page)
+    except ValueError as error:
+        raise InputError(f"{config.source}: {error}") from error
+
+
 def _write_paths_file(path: Path, names: Sequence[str]) -> None:
     content = "".join(f"{name}\n" for name in names)
     if path.exists() and path.read_text(encoding="utf-8") != content:
@@ -167,10 +178,11 @@ def run_source(
     check_outputs(config, source_id, resume=resume)
     language = language_settings(config)
     raw_files = prepare_inputs(config, downloader)
+    snapshot = license_snapshot(config, spec)
 
     layout = RunLayout(config.interim_dir)
     layout.root.mkdir(parents=True, exist_ok=True)
-    side_inputs = spec.side_inputs(config.source_options)
+    side_inputs = run_side_inputs(spec, config.source_options, config.license_snapshot)
     names = tuple(path.name for path in raw_files if path.name not in side_inputs)
     paths_file = layout.root / PATHS_FILE
     _write_paths_file(paths_file, names)
@@ -196,7 +208,16 @@ def run_source(
             "files": list(names),
             "side_inputs": sorted(side_inputs),
             "options": dict(config.source_options),
+            "license_snapshot": None
+            if snapshot is None
+            else {
+                "file": snapshot.file,
+                "evidence": snapshot.evidence,
+                "sha256": snapshot.sha256,
+                "retrieved_at": snapshot.retrieved_at,
+            },
         },
+        license_snapshot=snapshot,
     )
     run_stage(split, layout, inputs=raw_files)
     process = build_process_stage(
@@ -225,6 +246,7 @@ def run_source(
             "run_id": config.run_id,
             "version": config.version,
             "pipeline_version": pipeline_version,
+            "license_snapshot": config.license_snapshot,
             "raw_files": [str(path) for path in raw_files],
             "processed_dir": str(config.processed_dir),
         },

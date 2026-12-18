@@ -13,7 +13,7 @@ from datatrove.utils.typeshelper import StatHints
 
 from the_turkish_commons.core.decision import TextRule, is_valid_label
 from the_turkish_commons.core.language import LanguageIdentifier, is_valid_lang_code, lid_text
-from the_turkish_commons.core.licenses import ALLOWED_LICENSES
+from the_turkish_commons.core.licenses import ALLOWED_LICENSES, license_rule
 from the_turkish_commons.core.script import (
     NON_LATIN_PARAGRAPH,
     ScriptRule,
@@ -215,13 +215,44 @@ class ReaderRejections(BaseFilter):
         return False, str(info.get("reason") or "unspecified")
 
 
+class LicenseSnapshotStamp(PipelineStep):
+    """Give every document the SHA-256 of the copy of the page its license rests on.
+
+    A document whose ``license_evidence`` is not the copied page stops the run: the
+    source names one page for all its documents, so another address is a reader error.
+    """
+
+    name = "ttc:license_snapshot"
+
+    def __init__(self, evidence: str, sha256: str) -> None:
+        super().__init__()
+        self.evidence = evidence
+        self.sha256 = sha256
+
+    def run(  # type: ignore[override]
+        self, data: Iterable[Document], rank: int = 0, world_size: int = 1
+    ) -> Iterator[Document]:
+        for document in data:
+            with self.track_time():
+                found = document.metadata.get("license_evidence")
+                if found != self.evidence:
+                    raise ValueError(
+                        f"document {document.id}: license_evidence {found!r} is not the "
+                        f"copied license page {self.evidence!r}"
+                    )
+                document.metadata["license_snapshot_sha256"] = self.sha256
+                self.stat_update("license_snapshot")
+            yield document
+
+
 class SchemaValidator(BaseFilter):
     """Final gate before writing.
 
-    Stamps ``pipeline_version``, validates the document against the schema and
-    the license allow-list, and sets the published subset. Invalid documents are
-    rejected with reason ``invalid_record``; the failing checks are listed in the
-    rejection detail and counted as ``invalid_<field>_<code>`` stats.
+    Stamps ``pipeline_version`` and, if the reader did not set it, the ``license_url``
+    of the document's license; validates the document against the schema and the
+    license allow-list, and sets the published subset. Invalid documents are rejected
+    with reason ``invalid_record``; the failing checks are listed in the rejection
+    detail and counted as ``invalid_<field>_<code>`` stats.
     """
 
     name = "ttc:validate"
@@ -235,6 +266,10 @@ class SchemaValidator(BaseFilter):
 
     def filter(self, doc: Document) -> bool | tuple[bool, str]:
         doc.metadata["pipeline_version"] = self.pipeline_version
+        license_id = doc.metadata.get("license")
+        rule = license_rule(license_id) if isinstance(license_id, str) else None
+        if rule is not None and "license_url" not in doc.metadata:
+            doc.metadata["license_url"] = rule.license_url
         errors = validate_document(doc.id, doc.text, doc.metadata)
         if errors:
             for error in errors:

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import bz2
+import hashlib
 import json
 import os
 import threading
@@ -17,7 +18,12 @@ import pyarrow.parquet as pq
 import pytest
 from datatrove.data import Document
 
-from synthetic import read_jsonl_gz
+from synthetic import (
+    LICENSE_PAGE_SHA256,
+    read_jsonl_gz,
+    snapshot_inputs,
+    write_license_snapshot,
+)
 from the_turkish_commons.config import parse_config
 from the_turkish_commons.download import Downloader, file_digest
 from the_turkish_commons.dt.steps import REJECTION_KEY
@@ -136,14 +142,19 @@ def test_run(tmp_path: Path) -> None:
     inputs.mkdir()
     write_export(inputs / EXPORT, LINES)
     write_licenses(inputs / LICENSES)
+    write_license_snapshot(inputs, SOURCE.license_page)
     data = {
         "source": "tatoeba",
         "snapshot": "2026-12-12",
         "run_id": "test-run",
         "version": "v0.0",
         "data_dir": str(tmp_path / "data"),
-        "inputs": [{"path": str(inputs / name)} for name in (EXPORT, LICENSES, f"{LICENSES}.json")],
+        "inputs": [
+            *({"path": str(inputs / name)} for name in (EXPORT, LICENSES, f"{LICENSES}.json")),
+            *snapshot_inputs(inputs),
+        ],
         "source_options": {"licenses": LICENSES},
+        "license_snapshot": "license.html",
     }
     result = run_source(parse_config(data, tmp_path))
     # One source with two licenses is written under both subsets (decision F2-14).
@@ -154,6 +165,20 @@ def test_run(tmp_path: Path) -> None:
         for path in result.processed_dir.rglob("*.parquet")
     }
     assert folders == {"cc_by/tatoeba": {"101", "104"}, "cc0/tatoeba": {"102"}}
+    rows = [
+        row
+        for path in result.processed_dir.rglob("*.parquet")
+        for row in pq.read_table(path).to_pylist()
+    ]
+    assert {row["license_snapshot_sha256"] for row in rows} == {LICENSE_PAGE_SHA256}
+    assert {row["license"]: row["license_url"] for row in rows} == {
+        "LicenseRef-CC-BY-2.0-FR": "https://creativecommons.org/licenses/by/2.0/fr/legalcode",
+        "CC0-1.0": "https://creativecommons.org/publicdomain/zero/1.0/legalcode",
+    }
+    texts = {line.split("\t")[0]: line.split("\t")[2] for line in LINES}
+    for row in rows:
+        text = texts[row["source_doc_id"]]
+        assert row["content_sha256"] == hashlib.sha256(text.encode()).hexdigest()
     rejections = read_jsonl_gz(sorted((result.interim_dir / "rejections").rglob("*.jsonl.gz")))
     assert sorted(r["reason"] for r in rejections) == ["empty_text", "license_issue"]
 

@@ -7,6 +7,7 @@ Example (see ``docs/pipeline.md``)::
     run_id = "2026-12-14-a"
     version = "v0.1-dev"
     data_dir = "data"            # relative to this file; default "data"
+    license_snapshot = "license.html"  # required by sources whose license rests on a web page
 
     [run]
     tasks = 4
@@ -22,6 +23,9 @@ Example (see ``docs/pipeline.md``)::
 
     [[inputs]]
     path = "local/more.jsonl.gz" # a local file, copied into the raw directory
+
+    [[inputs]]
+    path = "local/license.html"  # from ttc license-snapshot, with license.html.json
 
     [source_options]
     source_id = "example_docs"
@@ -51,7 +55,8 @@ from urllib.parse import unquote, urlsplit
 
 from the_turkish_commons.core.language import TURKISH, is_valid_lang_code
 from the_turkish_commons.download import Checksum
-from the_turkish_commons.sources.registry import get_source
+from the_turkish_commons.license_snapshot import snapshot_files
+from the_turkish_commons.sources.registry import SourceSpec, get_source
 
 _NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*")
 """Allowed snapshot, run_id, version and input file names: one safe path segment."""
@@ -67,6 +72,7 @@ _TOP_KEYS = {
     "inputs",
     "source_options",
     "language",
+    "license_snapshot",
 }
 _REQUIRED_TOP_KEYS = {"source", "snapshot", "run_id", "version", "inputs"}
 _RUN_KEYS = {"tasks", "workers"}
@@ -131,6 +137,8 @@ class RunConfig:
     workers: int = 1
     download: DownloadSettings = field(default_factory=DownloadSettings)
     language: LanguageConfig | None = None
+    license_snapshot: str | None = None
+    """File name of the copy of the source's license page (``docs/provenance.md``)."""
 
     @property
     def raw_dir(self) -> Path:
@@ -146,6 +154,14 @@ class RunConfig:
     def processed_dir(self) -> Path:
         """``<data_dir>/processed/<version>/``: Parquet files by subset."""
         return self.data_dir / "processed" / self.version
+
+
+def run_side_inputs(
+    spec: SourceSpec, options: Mapping[str, Any], snapshot: str | None
+) -> frozenset[str]:
+    """The inputs of a run that are side data, not documents: the source's own side
+    inputs and the copy of its license page with its record."""
+    return spec.side_inputs(options) | (snapshot_files(snapshot) if snapshot else frozenset())
 
 
 def load_config(path: Path) -> RunConfig:
@@ -177,7 +193,8 @@ def parse_config(data: Mapping[str, Any], base_dir: Path) -> RunConfig:
     try:
         spec.check_options(options)
         spec.source_id(options)
-        side_inputs = spec.side_inputs(options)
+        snapshot = _license_snapshot(data, spec)
+        side_inputs = run_side_inputs(spec, options, snapshot)
     except ValueError as error:
         raise ConfigError(str(error)) from None
     inputs = _inputs(data.get("inputs"), base_dir)
@@ -210,7 +227,27 @@ def parse_config(data: Mapping[str, Any], base_dir: Path) -> RunConfig:
             respect_robots=_bool(download, "respect_robots", default=True),
         ),
         language=_language(data, base_dir),
+        license_snapshot=snapshot,
     )
+
+
+def _license_snapshot(data: Mapping[str, Any], spec: SourceSpec) -> str | None:
+    """The configured copy of the source's license page: required if the source has one."""
+    page = spec.license_page
+    if page is None:
+        if "license_snapshot" in data:
+            raise ConfigError(
+                f"license_snapshot: the license of source {spec.name!r} does not rest on a "
+                "web page; remove the key"
+            )
+        return None
+    if "license_snapshot" not in data:
+        raise ConfigError(
+            f"license_snapshot: source {spec.name!r} needs a copy of the page its license "
+            f"rests on ({page.url}); make one with 'ttc license-snapshot {spec.name} FILE' "
+            "and give FILE and FILE.json as inputs"
+        )
+    return _name(data, "license_snapshot")
 
 
 def _language(data: Mapping[str, Any], base_dir: Path) -> LanguageConfig | None:

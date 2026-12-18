@@ -165,7 +165,13 @@ def test_reader_tidies_accepted_text(tmp_path: Path) -> None:
     paths = tmp_path / "paths.txt"
     paths.write_text("x\n")
     reader = MevzuatReader(tmp_path, paths, "2026-12-15")
-    base = {"key": "9.5.1", "mevzuat_tur": "9", "mevzuat_no": "1", "mevzuat_tertip": "5"}
+    base = {
+        "key": "9.5.1",
+        "mevzuat_tur": "9",
+        "mevzuat_no": "1",
+        "mevzuat_tertip": "5",
+        "page_sha256": "a" * 64,
+    }
     body = "<p>" + "Bu Tebliğ bir örnektir. " * 6 + "</p><p>Ekleri için tıklayınız.</p>"
     document = reader._document({**base, "title": "ÖRNEK TEBLİĞ", "html": body})
     assert "tıklayınız" not in document.text

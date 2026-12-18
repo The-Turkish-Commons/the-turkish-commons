@@ -1,4 +1,4 @@
-"""Stable document identifiers."""
+"""Stable document identifiers and content digests."""
 
 from __future__ import annotations
 
@@ -6,6 +6,8 @@ import hashlib
 
 ID_SEPARATOR = "\x1f"
 """ASCII unit separator placed between the two parts of the ID key."""
+
+_HEX = frozenset("0123456789abcdef")
 
 
 def document_id(source_id: str, source_doc_id: str) -> str:
@@ -26,3 +28,19 @@ def document_id(source_id: str, source_doc_id: str) -> str:
             raise ValueError(f"{name} must not contain U+001F")
     key = f"{source_id}{ID_SEPARATOR}{source_doc_id}"
     return hashlib.sha256(key.encode("utf-8")).hexdigest()
+
+
+def content_sha256(content: str | bytes) -> str:
+    """Hex SHA-256 of source content as it was taken, before any transformation.
+
+    Text is encoded as UTF-8. Readers record it as ``content_sha256``, so that a later
+    copy of the same address can be told apart from the content a license was given
+    for (``docs/schema.md``).
+    """
+    data = content.encode("utf-8") if isinstance(content, str) else content
+    return hashlib.sha256(data).hexdigest()
+
+
+def is_sha256(value: object) -> bool:
+    """True for a lowercase hex SHA-256 digest."""
+    return isinstance(value, str) and len(value) == 64 and set(value) <= _HEX

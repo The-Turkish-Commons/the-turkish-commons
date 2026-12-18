@@ -27,7 +27,7 @@ from typing import Any
 import orjson
 from datatrove.data import Document, DocumentsPipeline
 
-from the_turkish_commons.core.ids import document_id
+from the_turkish_commons.core.ids import content_sha256, document_id
 from the_turkish_commons.core.licenses import PUBLIC_DOMAIN
 from the_turkish_commons.core.wiki_extract import extract_article, to_markdown
 from the_turkish_commons.core.wikipedia import space_glued_sentences
@@ -287,6 +287,7 @@ class CirrusWikisourceReader(CirrusDumpReader):
             return document
         if expanded is not source_text:
             self.stat_update("pages_expanded")
+        metadata["content_sha256"] = content_sha256(expanded)
         try:
             extraction = extract_article(
                 record["text"], indented_paragraphs(expanded), WIKISOURCE_OPTIONS

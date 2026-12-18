@@ -32,7 +32,7 @@ from typing import Any, ClassVar
 
 from datatrove.data import Document, DocumentsPipeline
 
-from the_turkish_commons.core.ids import document_id
+from the_turkish_commons.core.ids import content_sha256, document_id
 from the_turkish_commons.core.wiki_extract import extract_article, to_markdown
 from the_turkish_commons.core.wikibooks import (
     DOC_TYPES,
@@ -47,7 +47,7 @@ from the_turkish_commons.core.wikitext import heading_key
 from the_turkish_commons.dt.steps import READER_STEP, add_flag, mark_rejected
 from the_turkish_commons.sources import cirrus
 from the_turkish_commons.sources.cirrus import CirrusDumpReader
-from the_turkish_commons.sources.registry import SourceInputs, SourceSpec
+from the_turkish_commons.sources.registry import LicensePage, SourceInputs, SourceSpec
 
 logger = logging.getLogger(__name__)
 
@@ -116,6 +116,7 @@ class CirrusWikibooksReader(CirrusDumpReader):
             "title": title,
             "snapshot": snapshot,
             "fetch_date": fetch_date,
+            "content_sha256": content_sha256(record["source_text"]),
             "rights_basis": "open_license",
             "license": LICENSE,
             "license_evidence": LICENSE_EVIDENCE,
@@ -194,4 +195,5 @@ SOURCE = SourceSpec(
     build_reader=_build_reader,
     required_options=frozenset({"excluded_books"}),
     optional_options=frozenset({"language_lesson_books"}),
+    license_page=LicensePage(LICENSE_EVIDENCE),
 )
