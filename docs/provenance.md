@@ -86,10 +86,42 @@ existed is refused, and has to be made again from the list and the pages.
 ## Published records
 
 The records of the runs behind a release are published with it, in `provenance/<version>/` of the
-Hugging Face repository: run records, manifests, reports, rejection records (never document text)
-and side inputs. The copies of license pages are not published there: redistributing a site's page
-may be a copyright question of its own, so the copies are kept in the project's own storage and
-only their records and SHA-256 are published. Raw dumps and unmasked text are never published.
+Hugging Face repository. After `ttc release`:
+
+```
+ttc provenance data/release/<name> data/provenance/<name> \
+  --run data/interim/<source>/<run_id> [--run ...] --withheld data/withheld/<name>
+```
+
+gives one `--run` per source of the release (the run whose output is in the processed version)
+and writes:
+
+```
+README.md                          what is here, run and side inputs per source, withheld files
+SHA256SUMS                         the SHA-256 of every file here
+runs/<source_id>/<run_id>/         run.json, inputs.txt, manifest.<stage>.json, report.<stage>.json
+runs/<source_id>/<run_id>/rejections/<step>/*.jsonl.gz
+side-inputs/<source_id>/<file>     the run's side inputs, as it used them
+```
+
+Before it writes anything it checks that every run is complete, that it wrote into the processed
+version the release was built from (`version` in `run.json` and the release's `processed_dir`),
+that every source of the release has exactly one run, that each side input still has the SHA-256
+recorded in the run's split manifest, and that rejection records hold only `id`, `source_id`,
+`step`, `reason` and `detail`. The folder is written to `<output>.partial` and renamed when
+complete; nothing is overwritten.
+
+The copies of license pages are withheld: redistributing a site's page may be a copyright question
+of its own, so only their records (`<copy>.json`) are published, the README lists the copies with
+their SHA-256, and `--withheld` puts the copies (and `withheld.json`) in a directory of their own,
+to be kept in the project's own storage. Raw dumps and unmasked text are never published.
+
+Upload the folder with the release (see `release.md`):
+
+```
+hf upload the-turkish-commons/the-turkish-commons data/provenance/<name> provenance/<name> \
+  --repo-type dataset --commit-message "Add <name> provenance records"
+```
 
 ## Limitations
 

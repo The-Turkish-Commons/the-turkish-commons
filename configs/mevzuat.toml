@@ -23,7 +23,13 @@ license_snapshot = "fsek-2026-12-15.html"
 path = "../data/mevzuat/mevzuat-2026-12-15.jsonl.gz"
 
 [[inputs]]
+path = "../data/mevzuat/mevzuat-2026-12-15.jsonl.gz.json"
+
+[[inputs]]
 path = "../data/license-pages/fsek-2026-12-15.html"
 
 [[inputs]]
 path = "../data/license-pages/fsek-2026-12-15.html.json"
+
+[source_options]
+pack = "mevzuat-2026-12-15.jsonl.gz"
