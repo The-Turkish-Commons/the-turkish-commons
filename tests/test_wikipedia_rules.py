@@ -8,6 +8,7 @@ from the_turkish_commons.core.wikipedia import (
     DISAMBIGUATION_CATEGORY,
     LIVING_PEOPLE_CATEGORY,
     WIKIDATA_HUMANS_HEADER,
+    WIKIDATA_HUMANS_QUERY,
     Exclusion,
     exclusion,
     is_death_category,
@@ -17,13 +18,14 @@ from the_turkish_commons.core.wikipedia import (
 # Synthetic QIDs; no real people.
 TSV = [
     WIKIDATA_HUMANS_HEADER + "\n",
-    "<http://www.wikidata.org/entity/Q101>\t1957-03-01T00:00:00Z\n",
+    "<http://www.wikidata.org/entity/Q101>\t1957\n",
     "<http://www.wikidata.org/entity/Q102>\t\n",
-    "<http://www.wikidata.org/entity/Q103>\t1850-01-01T00:00:00Z\n",
-    "<http://www.wikidata.org/entity/Q104>\t1850-01-01T00:00:00Z\n",
-    "<http://www.wikidata.org/entity/Q104>\t1902-01-01T00:00:00Z\n",
-    "<http://www.wikidata.org/entity/Q105>\t-0450-01-01T00:00:00Z\n",
-    "<http://www.wikidata.org/entity/Q106>\tunknown\n",
+    "<http://www.wikidata.org/entity/Q103>\t1850\n",
+    "<http://www.wikidata.org/entity/Q104>\t1850\n",
+    "<http://www.wikidata.org/entity/Q104>\t1902\n",
+    "<http://www.wikidata.org/entity/Q105>\t-450\n",
+    "<http://www.wikidata.org/entity/Q106>\t\n",  # an unknown date of birth has no year
+    '<http://www.wikidata.org/entity/Q107>\t"1888"^^<http://www.w3.org/2001/XMLSchema#int>\n',
     "\n",
 ]
 HUMANS = parse_wikidata_humans(TSV)
@@ -37,7 +39,12 @@ def test_parse() -> None:
         "Q104": (1850, 1902),
         "Q105": (-450,),
         "Q106": (),
+        "Q107": (1888,),
     }
+
+
+def test_the_query_asks_for_years_only() -> None:
+    assert "BIND(YEAR(?date) AS ?birth)" in WIKIDATA_HUMANS_QUERY
 
 
 @pytest.mark.parametrize(
@@ -47,6 +54,9 @@ def test_parse() -> None:
         ["item\tbirth\n"],
         [WIKIDATA_HUMANS_HEADER, "<http://www.wikidata.org/entity/P31>\t\n"],
         [WIKIDATA_HUMANS_HEADER, "Q0\t\n"],
+        # A full date is what the query asked for before it asked for years only.
+        [WIKIDATA_HUMANS_HEADER, "<http://www.wikidata.org/entity/Q1>\t1957-03-01T00:00:00Z\n"],
+        [WIKIDATA_HUMANS_HEADER, "<http://www.wikidata.org/entity/Q1>\tunknown\n"],
     ],
 )
 def test_parse_errors(lines: list[str]) -> None:

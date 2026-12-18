@@ -40,15 +40,18 @@ SELECT ?item ?birth WHERE {
            schema:isPartOf <https://tr.wikipedia.org/> .
   ?item wdt:P31 wd:Q5 .
   FILTER NOT EXISTS { ?item wdt:P570 ?death }
-  OPTIONAL { ?item wdt:P569 ?birth }
+  OPTIONAL { ?item wdt:P569 ?date . BIND(YEAR(?date) AS ?birth) }
 }
 """
-"""Humans with a Turkish Wikipedia article and no date of death, with their dates of birth."""
+"""Humans with a Turkish Wikipedia article and no date of death, with the years of their dates
+of birth. Only the year is asked for: the rule needs nothing more, and the list is published
+with the release's records (``docs/provenance.md``)."""
 
 WIKIDATA_HUMANS_HEADER = "?item\t?birth"
 
 _ITEM = re.compile(r"^<?(?:https?://www\.wikidata\.org/entity/)?(Q[1-9][0-9]*)>?$")
-_YEAR = re.compile(r'^"?([+-]?[0-9]{1,6})-[0-9]{2}-[0-9]{2}T')
+_YEAR = re.compile(r'^"?([+-]?[0-9]{1,6})"?(?:\^\^<[^<>]*>)?$')
+"""A year as QLever exports it: ``1950``, ``-450`` or a typed literal ``"1950"^^<...#int>``."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -62,8 +65,9 @@ class Exclusion:
 def parse_wikidata_humans(lines: Iterable[str]) -> dict[str, tuple[int, ...]]:
     """Read the TSV result of ``WIKIDATA_HUMANS_QUERY``: QID -> birth years.
 
-    A human without a (readable) birth date maps to an empty tuple. Raises
-    ``ValueError`` on a wrong header or an unreadable item.
+    A human without a birth date (or with an unknown one) maps to an empty tuple. Raises
+    ``ValueError`` on a wrong header, an unreadable item or a birth value that is not a
+    year, such as a full date from an older query.
     """
     humans: dict[str, list[int]] = {}
     rows = iter(lines)
@@ -79,9 +83,12 @@ def parse_wikidata_humans(lines: Iterable[str]) -> dict[str, tuple[int, ...]]:
         if match is None:
             raise ValueError(f"line {number}: not a Wikidata item: {item[:80]!r}")
         years = humans.setdefault(match.group(1), [])
+        if not birth:
+            continue
         year = _YEAR.match(birth)
-        if year is not None:
-            years.append(int(year.group(1)))
+        if year is None:
+            raise ValueError(f"line {number}: not a year of birth: {birth[:80]!r}")
+        years.append(int(year.group(1)))
     return {qid: tuple(years) for qid, years in humans.items()}
 
 
