@@ -177,6 +177,12 @@ def test_build_release(tmp_path: Path, processed: Path) -> None:
     }
     wiktionary_counts = next(s for s in record["sources"] if s["source_id"] == "wiktionary_tr")
     assert (wiktionary_counts["documents"], wiktionary_counts["lid_scored"]) == (3, 1)
+    assert {s["source_id"]: s["snapshots"] for s in record["sources"]} == {
+        "tatoeba": ["2026-12-13"],
+        "wikipedia_tr": ["2026-12-13"],
+        "wiktionary_tr": ["2026-12-13"],
+        "mevzuat": ["2026-12-13"],
+    }
     assert [i["path"] for i in record["inputs"]] == [
         "cc_by/tatoeba/000_00000.parquet",
         "cc_by_sa/wikipedia_tr/000_00000.parquet",
@@ -222,9 +228,23 @@ def test_dataset_card(tmp_path: Path, processed: Path) -> None:
         **record,
         "sources": [{k: v for k, v in s.items() if k != "words"} for s in record["sources"]],
     }
-    assert "| [Turkish Wikipedia](https://tr.wikipedia.org) | `cc_by_sa` | 1 | - |" in (
-        dataset_card(older)
+    snapshot = "`2026-12-13`"
+    assert (
+        f"| [Turkish Wikipedia](https://tr.wikipedia.org) | `cc_by_sa` | {snapshot} | 1 | - |"
+        in (dataset_card(older))
     )
+    # A record written before releases listed snapshots leaves the cell empty.
+    unlisted = {
+        **record,
+        "sources": [{k: v for k, v in s.items() if k != "snapshots"} for s in record["sources"]],
+    }
+    assert "| [Turkish Wikipedia](https://tr.wikipedia.org) | `cc_by_sa` |  | 1 |" in (
+        dataset_card(unlisted)
+    )
+    assert "## Citation" in card and "@misc{the_turkish_commons_v0_1," in card
+    assert "  note         = {Release v0.1}\n}" in card
+    year = record["created_at"][:4]
+    assert f"  year         = {{{year}}}," in card
     assert "/docs/takedown.md" in card
 
 
@@ -233,8 +253,12 @@ def test_dataset_card_links_the_license_texts(tmp_path: Path, processed: Path) -
     card = dataset_card(record)
     by_fr = "[CC BY 2.0 FR](https://creativecommons.org/licenses/by/2.0/fr/legalcode)"
     by_sa = "[CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/legalcode)"
-    tatoeba = "| [Tatoeba, Turkish sentences](https://tatoeba.org) | `cc_by` | 1 | 1 | 8 |"
-    wikipedia = "| [Turkish Wikipedia](https://tr.wikipedia.org) | `cc_by_sa` | 1 | 5 | 30 |"
+    tatoeba = (
+        "| [Tatoeba, Turkish sentences](https://tatoeba.org) | `cc_by` | `2026-12-13` | 1 | 1 | 8 |"
+    )
+    wikipedia = (
+        "| [Turkish Wikipedia](https://tr.wikipedia.org) | `cc_by_sa` | `2026-12-13` | 1 | 5 | 30 |"
+    )
     fsek = "Official texts, free to use under Article 31 of the Turkish Copyright Law (FSEK)"
     # The sources table links each open license to its legal text, and leaves a rights basis
     # that is not a license as text.

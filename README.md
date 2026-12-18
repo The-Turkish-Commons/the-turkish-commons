@@ -8,9 +8,10 @@ The goal is to give the community a Turkish corpus that can be used for language
 tokenizer research and NLP research without uncertainty about where the text came from or under
 which terms it can be reused.
 
-> **Status:** v0.1 is published on Hugging Face as
-> [the-turkish-commons/the-turkish-commons](https://huggingface.co/datasets/the-turkish-commons/the-turkish-commons).
-> The pipelines are under active development.
+> **Status:** releases are published on Hugging Face as
+> [the-turkish-commons/the-turkish-commons](https://huggingface.co/datasets/the-turkish-commons/the-turkish-commons);
+> the dataset card gives the current version, its sources and counts. The pipelines are under
+> active development.
 
 ## Principles
 
@@ -30,7 +31,9 @@ See [docs/content-policy.md](docs/content-policy.md) for the full inclusion rule
 for how pipelines run and resume, and [docs/wikipedia.md](docs/wikipedia.md) for how Wikipedia
 articles are extracted.
 
-## v0.1 sources
+## Sources
+
+The sources of the current release:
 
 | Source | Basis | Subset |
 |---|---|---|
@@ -48,10 +51,13 @@ src/the_turkish_commons/
 ├── core/      # framework-independent processing logic (no datatrove imports)
 ├── dt/        # thin datatrove adapters around the_turkish_commons.core
 ├── sources/   # one reader per source, listed in sources/registry.py
-├── cli.py     # the `ttc` command
-├── config.py  # TOML run configuration
+├── cli.py                 # the `ttc` command
+├── config.py              # TOML run configuration
 ├── download.py
-└── runner.py  # inputs -> split -> process for one source
+├── license_snapshot.py    # dated copies of the pages licenses rest on
+├── runner.py              # inputs -> split -> process for one source
+├── release.py, card.py    # releases and their dataset cards
+└── provenance_records.py  # the run records published with a release
 tests/         # unit and architecture tests
 docs/          # content policy, schema, provenance, pipeline, sources, takedown process
 configs/       # run configurations (e.g. wikipedia_tr.toml)

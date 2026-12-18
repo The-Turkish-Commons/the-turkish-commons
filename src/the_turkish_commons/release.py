@@ -81,6 +81,7 @@ def build_release(processed_dir: Path, output_dir: Path, *, name: str) -> Releas
     counts: Counter[tuple[str, str, str]] = Counter()
     characters: Counter[tuple[str, str]] = Counter()
     flags: Counter[tuple[str, str]] = Counter()
+    snapshots: dict[tuple[str, str], set[str]] = {}
     written: set[bytes] = set()
     outputs = []
     (partial / "rejections").mkdir(parents=True)
@@ -114,6 +115,7 @@ def build_release(processed_dir: Path, output_dir: Path, *, name: str) -> Releas
                         written.add(key)
                         row["text"] = text
                         kept.append(row)
+                        snapshots.setdefault((subset, source), set()).add(row["snapshot"])
                         counts[(subset, source, "documents")] += 1
                         counts[(subset, source, "lid_scored")] += row["lid_score"] is not None
                         for flag in row["quality_flags"] or []:
@@ -152,7 +154,7 @@ def build_release(processed_dir: Path, output_dir: Path, *, name: str) -> Releas
             for path in inputs
         ],
         "outputs": outputs,
-        "sources": _source_counts(counts, characters),
+        "sources": _source_counts(counts, characters, snapshots),
         "subsets": _subset_counts(counts, characters),
         "quality_flags": [
             {"source_id": source, "flag": flag, "documents": value}
@@ -216,9 +218,11 @@ def _rows(path: Path, columns: list[str]) -> Iterator[dict[str, Any]]:
 
 
 def _source_counts(
-    counts: Counter[tuple[str, str, str]], characters: Counter[tuple[str, str]]
+    counts: Counter[tuple[str, str, str]],
+    characters: Counter[tuple[str, str]],
+    snapshots: dict[tuple[str, str], set[str]],
 ) -> list[dict[str, Any]]:
-    """One entry per source and subset."""
+    """One entry per source and subset, with the snapshots its kept documents come from."""
     pairs = sorted({(subset, source) for subset, source, _name in counts})
     return [
         {
@@ -230,6 +234,7 @@ def _source_counts(
             "lid_scored": counts[(subset, source, "lid_scored")],
             "characters": characters[(subset, source)],
             "words": counts[(subset, source, "words")],
+            "snapshots": sorted(snapshots.get((subset, source), set())),
         }
         for subset, source in pairs
     ]
