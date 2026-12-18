@@ -27,9 +27,11 @@ using B gives back paragraphs, list items and headings.
    and tags that render to text (`<math>`, `<chem>`, ...), leave a mark in the line's tokens,
    because A has output there that B does not. A template on a line of its own (an infobox, a
    quote or rating box) ends the paragraph. References, comments, files, categories and
-   interlanguage links are removed. Tables and code blocks are converted where they are (see
-   Tables and Code below). Comments and heading lines inside code and `<nowiki>` are kept as
-   text.
+   interlanguage links are removed. A `<br>` is a space, and so is an unclosed `<p>` or `</p>`,
+   which mwparserfromhell leaves as text (`Erzurum<p>20/6/335`); at the start of a line it is
+   left out, since a line that starts with a space is preformatted text. Tables and code blocks
+   are converted where they are (see Tables and Code below). Comments and heading lines inside
+   code and `<nowiki>` are kept as text.
 2. **Left-out sections.** Sections with these headings are left out with their subsections:
    Kaynakça, Kaynaklar, Kaynak, Ek kaynaklar, Genel kaynaklar, Notlar, Not, Not listesi,
    Dipnotlar, Dipnot, Dış bağlantılar, Dış bağlantı, Bağlantılar, Ayrıca bakınız, Ayrıca bakın,

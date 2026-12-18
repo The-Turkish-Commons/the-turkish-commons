@@ -174,25 +174,45 @@ TRANSLATOR_PARAMETERS = ("çevirmen", "çeviren", "tercüme", "mütercim", "bağ
 WIKISOURCE_OPTIONS = WikitextOptions(
     layout=MappingProxyType(
         {
-            name: "1"
-            for name in (
-                "Orta",
-                "Center",
-                "Block center",
-                "Sola hizala",
-                "Smaller",
-                "Larger",
-                "X-larger",
-                "Xxx-larger",
-                "Büyük",
-                "Küçük",
-                "Serif",
-            )
+            **{
+                name: "1"
+                for name in (
+                    "Orta",
+                    "Center",
+                    "Block center",
+                    "Sola hizala",
+                    "Sağa hizala",
+                    "Right",
+                    "Sağda yüzen metin",
+                    "Smaller",
+                    "X-smaller",
+                    "Larger",
+                    "Larger block",
+                    "X-larger",
+                    "Xx-larger",
+                    "Xx-larger block",
+                    "Xxx-larger",
+                    "Xxxx-larger",
+                    "Büyük",
+                    "Küçük",
+                    "Kısa-büyük harfler",
+                    "Paragraf başı büyük harf",
+                    "El Yazısı",
+                    "Serif",
+                )
+            },
+            "Metin girintisi": "2",
         }
     ),
     cut=frozenset(HEADER_TEMPLATES | {"Eser son"}),
+    columns=frozenset({"Rh", "RunningHeader", "Rh/5"}),
+    spacers=frozenset({"Gap", "Bb"}),
 )
-"""Layout templates show their first parameter; the header and footer boxes are cut."""
+"""Layout templates show their text: the first parameter, or for ``{{metin girintisi|1em|...}}``
+the second (the first is the indent). Templates that set out a line in columns (``{{rh}}``:
+telegram headers, rows of signatures) show all their columns. Horizontal spacers
+(``{{gap|3em}}``, ``{{bb|8em}}``) leave nothing, as in the search text. The header and footer
+boxes are cut."""
 
 
 class Header(NamedTuple):

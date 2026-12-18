@@ -17,9 +17,11 @@ from datatrove.data import Document
 from synthetic import read_jsonl_gz
 from the_turkish_commons.config import parse_config
 from the_turkish_commons.core.ids import document_id
+from the_turkish_commons.core.wiki_extract import extract_article, to_markdown
 from the_turkish_commons.core.wikisource import (
     ALL_WORKS_OF,
     FIRST_LATIN_YEAR,
+    WIKISOURCE_OPTIONS,
     WORKS,
     Edition,
     Exclusion,
@@ -507,6 +509,41 @@ def test_front_matter_and_contents_pages() -> None:
     assert is_contents_page(contents, "Eser")
     assert not is_contents_page(contents + "\nGiriş paragrafı.", "Eser")
     assert not is_contents_page("{{Eser başlığı|yazar=X}}", "Eser")
+
+
+def test_right_aligned_and_indented_text_is_kept() -> None:
+    signature = "{{Sağa hizala|'''Heyeti Temsiliye Namına M. KEMAL'''|offset=2em}}"
+    telegram = "{{RunningHeader|{{gap|1em}}Zata mahsustur.| |'''Sivas 12/12/335'''}}"
+    source = (
+        "{{Eser başlığı|başlık=Önsöz|esersahibi=Bir Yazar}}\n"
+        "İşte programını anlatmak istiyorum.\n"
+        "{{sağa hizala|1 İkinciteşrin 935 <br> Bir Yazar}}\n\n"
+        f"{telegram}\n\n"
+        "{{metin girintisi|1em|Vesikaları daha iyi gözden geçirerek basmaya devam.}}\n\n"
+        f"{signature}\n\n"
+        "{{rh|left=Üye<br>Birinci Üye|right=Üye<br>İkinci Üye}}\n\n"
+        "{{orta|{{xx-larger|Erzurum Kongresine Doğru}}}}\n\n"
+        "{{Sağa hizala|'''<u>Erzurum</u><p>20/6/335'''}}\n\n"
+        "{{orta|'''Ali{{gap|3em}}Fuat{{gap|3em}}Refet'''}}\n"
+    )
+    text = (
+        "Önsöz Bir Yazar İşte programını anlatmak istiyorum. 1 İkinciteşrin 935 Bir Yazar "
+        "Zata mahsustur. Sivas 12/12/335 "
+        "Vesikaları daha iyi gözden geçirerek basmaya devam. Heyeti Temsiliye Namına M. KEMAL "
+        "Üye Birinci Üye Üye İkinci Üye Erzurum Kongresine Doğru Erzurum 20/6/335 AliFuatRefet"
+    )
+    markdown = to_markdown(extract_article(text, source, WIKISOURCE_OPTIONS).blocks)
+    assert "1 İkinciteşrin 935" in markdown and "Bir Yazar" in markdown
+    assert "Zata mahsustur. Sivas 12/12/335" in markdown
+    assert "Vesikaları daha iyi gözden geçirerek basmaya devam." in markdown
+    assert "Heyeti Temsiliye Namına M. KEMAL" in markdown
+    assert "Birinci Üye" in markdown and "İkinci Üye" in markdown
+    assert markdown.index("Birinci Üye") < markdown.index("İkinci Üye")
+    assert "Erzurum Kongresine Doğru" in markdown
+    assert "Erzurum 20/6/335" in markdown and "<p>" not in markdown
+    assert markdown.count("AliFuatRefet") == 1  # as the search text runs it together
+    assert "1em" not in markdown and "offset" not in markdown and "left" not in markdown
+    assert markdown.startswith("İşte programını anlatmak istiyorum.")
 
 
 def test_a_sentence_that_goes_on_to_the_next_page_stays_one_paragraph() -> None:
