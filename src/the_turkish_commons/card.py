@@ -16,6 +16,8 @@ from the_turkish_commons.core.licenses import CC_BY_2_0_FR, FSEK_31, PUBLIC_DOMA
 
 REPOSITORY = "https://github.com/The-Turkish-Commons/the-turkish-commons"
 DOCS = f"{REPOSITORY}/blob/main/docs"
+HUB_DATASET = "the-turkish-commons/the-turkish-commons"
+"""The dataset repository on the Hugging Face Hub (decision F2-7)."""
 
 
 @dataclass(frozen=True)
@@ -190,8 +192,10 @@ def dataset_card(record: Mapping[str, Any]) -> str:
         f"- {_size_category(documents)}",
         "configs:",
     ]
-    for subset in sorted(subsets):
-        lines += [f"- config_name: {subset}", f"  data_files: {subset}/*.parquet"]
+    # One configuration per subset that has documents: a configuration whose files are all
+    # gone would not load. Files are <subset>/<source_id>/<file> (the_turkish_commons.layout).
+    for subset in _published(subsets):
+        lines += [f"- config_name: {subset}", f"  data_files: {subset}/*/*.parquet"]
     lines += [
         "---",
         "",
@@ -235,6 +239,7 @@ def dataset_card(record: Mapping[str, Any]) -> str:
             f"| {name} | `{entry['subset']}` | {entry['documents']:,} | "
             f"{_count(entry, 'words')} | {entry['characters']:,} | {license_text} |"
         )
+    lines += _loading(subsets, sources)
     lines += ["", "## Fields", "", "| Field | Content |", "|---|---|"]
     lines += [f"| `{name}` | {content} |" for name, content in FIELDS]
     lines += [
@@ -327,6 +332,54 @@ def dataset_card(record: Mapping[str, Any]) -> str:
         "",
     ]
     return "\n".join(lines)
+
+
+def _published(subsets: Mapping[str, Mapping[str, int]]) -> list[str]:
+    """The subsets that have documents, sorted."""
+    return sorted(subset for subset, counts in subsets.items() if counts["documents"])
+
+
+def _loading(
+    subsets: Mapping[str, Mapping[str, int]], sources: list[Mapping[str, Any]]
+) -> list[str]:
+    """How to load a configuration, one source, or several configurations."""
+    published = _published(subsets)
+    if not published:
+        return []
+    kept = [entry for entry in sources if entry["documents"]]
+    largest = max(kept, key=lambda entry: (entry["characters"], entry["source_id"]))
+    folder = f"{largest['subset']}/{largest['source_id']}"
+    lines = [
+        "",
+        "## Loading",
+        "",
+        "There is no default configuration: choose the license terms you load.",
+        "",
+        "```python",
+        "from datasets import load_dataset",
+        "",
+        f'ds = load_dataset("{HUB_DATASET}", "{published[0]}", split="train")',
+        "```",
+        "",
+        "Files are stored as `<configuration>/<source_id>/<file>.parquet`, so one source can be "
+        "loaded, or downloaded, alone:",
+        "",
+        "```python",
+        f'ds = load_dataset("{HUB_DATASET}", data_dir="{folder}", split="train")',
+        "```",
+    ]
+    if len(published) > 1:
+        files = ", ".join(f'"{subset}/*/*.parquet"' for subset in published[:2])
+        lines += [
+            "",
+            "To load several configurations together, list their files; each document keeps the "
+            "terms of its own license:",
+            "",
+            "```python",
+            f'ds = load_dataset("{HUB_DATASET}", data_files=[{files}], split="train")',
+            "```",
+        ]
+    return lines
 
 
 def _license_url(info: SourceInfo) -> str | None:

@@ -53,7 +53,7 @@ def write(path: Path, rows: list[dict[str, Any]]) -> None:
 def processed(tmp_path: Path) -> Path:
     root = tmp_path / "processed" / "v0.1-test"
     write(
-        root / "cc_by_sa" / "000_wikipedia_tr_00000.parquet",
+        root / "cc_by_sa" / "wikipedia_tr" / "000_00000.parquet",
         [
             row(
                 f"a{number}",
@@ -67,11 +67,11 @@ def processed(tmp_path: Path) -> Path:
         ],
     )
     write(
-        root / "cc_by_sa" / "001_wikipedia_tr_00000.parquet",
+        root / "cc_by_sa" / "wikipedia_tr" / "001_00000.parquet",
         [row(f"b{number}", "wikipedia_tr", f"Başka {number}.") for number in range(20)],
     )
     write(
-        root / "cc_by" / "000_tatoeba_00000.parquet",
+        root / "cc_by" / "tatoeba" / "000_00000.parquet",
         [
             row("t1", "tatoeba", "Merhaba.", quality_flags=["ascii_turkish", "low_lid"]),
             row("t2", "tatoeba", "~~~~ code ~~~~"),
@@ -112,11 +112,11 @@ def test_build_review_sample(tmp_path: Path, processed: Path) -> None:
 def test_sample_does_not_depend_on_file_order(tmp_path: Path) -> None:
     rows = [row(f"d{number}", "wikipedia_tr", f"Metin {number}.") for number in range(200)]
     first, second = tmp_path / "first", tmp_path / "second"
-    write(first / "cc_by_sa" / "000.parquet", rows)
+    write(first / "cc_by_sa" / "wikipedia_tr" / "000.parquet", rows)
     shuffled = rows[:]
     random.Random(1).shuffle(shuffled)
-    write(second / "cc_by_sa" / "000.parquet", shuffled[:120])
-    write(second / "cc_by_sa" / "001.parquet", shuffled[120:])
+    write(second / "cc_by_sa" / "wikipedia_tr" / "000.parquet", shuffled[:120])
+    write(second / "cc_by_sa" / "wikipedia_tr" / "001.parquet", shuffled[120:])
     one = build_review_sample(first, tmp_path / "one", size=30)
     two = build_review_sample(second, tmp_path / "two", size=30)
     assert one.record["samples"][0]["ids"] == two.record["samples"][0]["ids"]

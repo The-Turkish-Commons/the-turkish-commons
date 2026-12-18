@@ -18,12 +18,7 @@ from the_turkish_commons.config import ConfigError, load_config
 from the_turkish_commons.download import Checksum, ChecksumMismatchError, DownloadResult
 from the_turkish_commons.dt.stages import PROCESS_STAGE, SPLIT_STAGE
 from the_turkish_commons.dt.writers import REJECTION_FIELDS
-from the_turkish_commons.runner import (
-    InputError,
-    OutputExistsError,
-    output_source_id,
-    run_source,
-)
+from the_turkish_commons.runner import InputError, OutputExistsError, run_source
 
 KEPT = 6
 
@@ -67,7 +62,7 @@ source_id = "{SOURCE_ID}"
 
 def processed_rows(processed_dir: Path) -> list[dict[str, Any]]:
     rows: list[dict[str, Any]] = []
-    for path in sorted(processed_dir.glob("*/*.parquet")):
+    for path in sorted(processed_dir.glob("*/*/*.parquet")):
         rows.extend(pq.read_table(path).to_pylist())
     return rows
 
@@ -167,9 +162,11 @@ def test_run_end_to_end(tmp_path: Path) -> None:
     rows = processed_rows(config.processed_dir)
     assert len(rows) == KEPT
     assert {row["source_id"] for row in rows} == {SOURCE_ID}
-    assert all(
-        output_source_id(path.name) == SOURCE_ID
-        for path in config.processed_dir.glob("*/*.parquet")
+    # <subset>/<source_id>/<counter>_<rank>.parquet (decision F2-14)
+    files = sorted(config.processed_dir.rglob("*.parquet"))
+    assert files and all(
+        path.relative_to(config.processed_dir).parts[1:] == (SOURCE_ID, "000_00000.parquet")
+        for path in files
     )
 
     rejected = read_jsonl_gz(
@@ -187,13 +184,13 @@ def test_run_end_to_end(tmp_path: Path) -> None:
 def test_output_guard_and_resume(tmp_path: Path) -> None:
     config = load_config(basic_config(tmp_path))
     run_source(config)
-    before = sorted(p.name for p in config.processed_dir.glob("*/*.parquet"))
+    before = sorted(p.name for p in config.processed_dir.glob("*/*/*.parquet"))
 
     with pytest.raises(OutputExistsError, match="--resume"):
         run_source(config)
     # Resuming a completed run changes nothing.
     run_source(config, resume=True)
-    assert sorted(p.name for p in config.processed_dir.glob("*/*.parquet")) == before
+    assert sorted(p.name for p in config.processed_dir.glob("*/*/*.parquet")) == before
     assert len(processed_rows(config.processed_dir)) == KEPT
 
     # A new run of the same source must not write into the same version.
@@ -294,9 +291,3 @@ def test_cli(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
 
     assert main(["sources"]) == 0
     assert capsys.readouterr().out.startswith("jsonl\t")
-
-
-def test_output_source_id() -> None:
-    assert output_source_id("000_wikipedia_tr_00001.parquet") == "wikipedia_tr"
-    assert output_source_id("wikipedia_tr_00001.parquet") == "wikipedia_tr"
-    assert output_source_id("000_wiki_2_00003.parquet") == "wiki_2"
