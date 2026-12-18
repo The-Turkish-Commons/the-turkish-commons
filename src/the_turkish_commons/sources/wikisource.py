@@ -8,8 +8,8 @@ The source has no options: the works kept are the reviewed list in
 header box of every work page (author, translator) and which scanned books each page
 shows. The second turns each primary page of the main namespace into a document, its
 ``<pages>`` tags replaced by the wikitext of the scanned pages they show, or into a reader
-rejection (``not_selected``, ``translation``, ``not_public_domain``, ``missing_page``,
-``section_not_found``, ``bad_page_list``, ``no_index``, ``empty_text``,
+rejection (``not_selected``, ``translation``, ``not_public_domain``, ``later_edition``,
+``missing_page``, ``section_not_found``, ``bad_page_list``, ``no_index``, ``empty_text``,
 ``extraction_error``). Scanned pages (``Sayfa``) are read only to be shown in works.
 """
 
@@ -238,6 +238,8 @@ class CirrusWikisourceReader(CirrusDumpReader):
             metadata["author"] = work.author
             metadata["author_died"] = work.died
             metadata["first_published"] = work.first_published
+            if work.edition is not None:
+                metadata["edition"] = f"{work.edition.publisher}, {work.edition.year}"
         root_header = headers.get(work_root(title), Header(None, None))
         excluded = exclusion(work, root_header, snapshot_year)
         if excluded is not None:

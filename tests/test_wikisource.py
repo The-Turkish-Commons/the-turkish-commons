@@ -21,18 +21,22 @@ from the_turkish_commons.core.wikisource import (
     ALL_WORKS_OF,
     FIRST_LATIN_YEAR,
     WORKS,
+    Edition,
     Exclusion,
     Header,
     TransclusionError,
+    Work,
     exclusion,
     expand_pages,
     header,
     is_contents_page,
     is_front_matter,
+    later_edition,
     page_body,
     public_domain_until,
     referenced_indexes,
     selected_work,
+    term_start,
     transcluded_text,
 )
 from the_turkish_commons.dt.steps import REJECTION_KEY
@@ -55,6 +59,8 @@ def test_reviewed_list_meets_the_policy() -> None:
         assert work.first_published >= FIRST_LATIN_YEAR, work
         assert work.born < work.first_published <= max(work.died, work.first_published), work
         assert work.evidence, work
+        assert term_start(work) <= public_domain_until(2026), work
+        assert work.edition is None or work.edition.year >= work.first_published, work
     titles = [work.title for work in WORKS]
     assert len(set(titles)) == len(titles) and all(titles)
     assert all("/" not in title for title in titles)
@@ -72,6 +78,14 @@ def test_header() -> None:
         Header("Jean de La Fontaine", "A B")
     )
     assert header("{{Orta|Başlıksız sayfa}}") == Header(None, None)
+    # {{eser}} heads most short works, Orhan Veli Kanık's poems among them.
+    assert header(
+        "{{eser\n| önceki=\n| sonraki=\n| başlık= Gün Olur\n| bölüm= \n"
+        "| yazar= Orhan Veli Kanık\n| notlar=\n}}\n\n{{orta|<poem>\nGün olur\n</poem>}}"
+    ) == Header("Orhan Veli Kanık", None)
+    assert header("{{Eser|başlık=Fabl|yazar=Orhan Veli Kanık|bağsızçevirmen=Biri}}") == Header(
+        "Orhan Veli Kanık", "Biri"
+    )
 
 
 def test_selection_and_exclusion() -> None:
@@ -87,6 +101,42 @@ def test_selection_and_exclusion() -> None:
     assert exclusion(poet, Header("Orhan Veli Kanık", None), 2020) == Exclusion(
         "not_public_domain", "Orhan Veli Kanık"
     )
+
+
+def test_a_work_published_after_the_authors_death_counts_from_publication() -> None:
+    # FSEK 27/2 counts from the death, article 26 not before publication: the later year.
+    posthumous = Work("Son Kitap", "Bir Yazar", 1900, 1950, 1956, "Test")
+    assert term_start(posthumous) == 1956
+    assert exclusion(posthumous, Header("Bir Yazar", None), 2026) == Exclusion(
+        "not_public_domain", "Bir Yazar"
+    )
+    assert exclusion(posthumous, Header("Bir Yazar", None), 2027) is None
+
+
+def test_a_work_from_a_later_edition_is_held() -> None:
+    semai = selected_work("İstanbul'da Semai Kahveleri ve Meydan Şairleri", None)
+    assert semai is not None
+    assert later_edition(semai) == Edition(2007, "Merkez Kitapçılık")
+    assert exclusion(semai, Header("Osman Cemal Kaygılı", None), 2026) == Exclusion(
+        "later_edition", "Merkez Kitapçılık, 2007"
+    )
+    # On the list, it is the only work whose scan is a later edition.
+    held = [work.title for work in WORKS if later_edition(work) is not None]
+    assert held == ["İstanbul'da Semai Kahveleri ve Meydan Şairleri"]
+    # A first edition printed after the author's death is the author's text.
+    karabekir = selected_work("İstiklâl Harbimizin Esasları", None)
+    assert karabekir is not None and karabekir.edition == Edition(1951, "Sinan Yayınları")
+    assert karabekir.died < karabekir.edition.year == karabekir.first_published
+    assert later_edition(karabekir) is None
+
+    def work(edition: int) -> Work:
+        return Work("Eser", "Yazar", 1900, 1950, 1940, "Test", Edition(edition, "Yayınevi"))
+
+    assert later_edition(work(1940)) is None  # the first edition
+    assert later_edition(work(1948)) is None  # a later edition in the author's lifetime
+    assert later_edition(work(1950)) is None  # printed in the year of the author's death
+    assert later_edition(work(1951)) == Edition(1951, "Yayınevi")
+    assert later_edition(Work("Eser", "Yazar", 1900, 1950, 1940, "Test")) is None  # no scan
 
 
 SCANS = {
@@ -216,6 +266,17 @@ POEM_TEXT = (
     "Martılar uçar başımın üstünde; Bu eser kamu malıdır."
 )
 
+ESER_POEM_SOURCE = (
+    "{{eser\n| önceki=\n| sonraki=\n| başlık= Galata Köprüsü\n| bölüm= \n"
+    "| yazar= Orhan Veli Kanık\n| notlar=\n}}\n\n"
+    "{{orta|<poem>\nDikilir Köprü üzerine,\nKeyifle seyrederim hepinizi.\n</poem>}}\n" + FOOTER
+)
+ESER_POEM_TEXT = (
+    "Galata Köprüsü Orhan Veli Kanık Dikilir Köprü üzerine, Keyifle seyrederim hepinizi. "
+    "Bu eser kamu malıdır."
+)
+SEMAI = "İstanbul'da Semai Kahveleri ve Meydan Şairleri"
+
 PAGES = [
     page(1, "Kürk Mantolu Madonna", NOVEL_SOURCE, NOVEL_TEXT),
     scan(2, "Roman.pdf/1", "Kapak."),
@@ -252,6 +313,13 @@ PAGES = [
     scan(11, "Başka.pdf/1", "Seçilmemiş bir kitabın sayfası."),
     page(12, "Eski Ad", "#YÖNLENDİRME [[Gün Olur]]", "", page_type="redirect"),
     page(13, "Orhan Veli Kanık", "Bir yazar sayfası.", "", namespace=102, namespace_text="Kişi"),
+    page(14, "Galata Köprüsü", ESER_POEM_SOURCE, ESER_POEM_TEXT),
+    page(
+        15,
+        SEMAI,
+        "{{Eser başlığı|yazar=Osman Cemal Kaygılı}}\nKahvede saz şairleri vardı.\n",
+        "Kahvede saz şairleri vardı.",
+    ),
 ]
 
 
@@ -291,6 +359,8 @@ def test_reader(raw_dir: Path, caplog: pytest.LogCaptureFixture) -> None:
         "Masallar",
         "Aşk-ı Memnu",
         "Geometri",
+        "Galata Köprüsü",
+        SEMAI,
     }
     novel = documents["Kürk Mantolu Madonna"]
     assert novel.text == (
@@ -311,6 +381,7 @@ def test_reader(raw_dir: Path, caplog: pytest.LogCaptureFixture) -> None:
         1948,
         1943,
     )
+    assert metadata["edition"] == "Remzi Kitabevi, 1943"
     assert (metadata["snapshot"], metadata["fetch_date"], metadata["revision"]) == (
         "trwikisource_content-20261213",
         "2026-12-14",
@@ -320,6 +391,11 @@ def test_reader(raw_dir: Path, caplog: pytest.LogCaptureFixture) -> None:
     assert documents["Gün Olur"].text == (
         "Bir gün olur sabah erkenden,\nDenize doğru yürürüm.\n\nMartılar uçar başımın üstünde;"
     )
+    # The {{eser}} header names the author and, like Eser başlığı, is cut from the text.
+    poem = documents["Galata Köprüsü"]
+    assert poem.text == "Dikilir Köprü üzerine,\nKeyifle seyrederim hepinizi."
+    assert poem.metadata["author"] == "Orhan Veli Kanık"
+    assert "edition" not in poem.metadata
     rejections = {
         title: doc.metadata[REJECTION_KEY]
         for title, doc in documents.items()
@@ -329,8 +405,10 @@ def test_reader(raw_dir: Path, caplog: pytest.LogCaptureFixture) -> None:
         "Masallar": {"step": "reader", "reason": "translation", "detail": "Orhan Veli Kanık"},
         "Aşk-ı Memnu": {"step": "reader", "reason": "not_selected", "detail": None},
         "Geometri": {"step": "reader", "reason": "missing_page", "detail": "Geometri.pdf/2"},
+        SEMAI: {"step": "reader", "reason": "later_edition", "detail": "Merkez Kitapçılık, 2007"},
     }
-    assert reader.stats["kept"].total == 3
+    assert reader.stats["kept"].total == 4
+    assert reader.stats["later_edition"].total == 1
     assert reader.stats["pages_expanded"].total == 1
     assert reader.stats["skipped_not_article"].total == 2
     warnings = [record for record in caplog.records if record.levelno == logging.WARNING]
@@ -366,7 +444,12 @@ def test_run(tmp_path: Path, raw_dir: Path) -> None:
         for path in result.processed_dir.rglob("*.parquet")
         for row in pq.read_table(path).to_pylist()
     }
-    assert set(rows) == {"Kürk Mantolu Madonna", "Kürk Mantolu Madonna/Ek", "Gün Olur"}
+    assert set(rows) == {
+        "Kürk Mantolu Madonna",
+        "Kürk Mantolu Madonna/Ek",
+        "Gün Olur",
+        "Galata Köprüsü",
+    }
     assert {row["license"] for row in rows.values()} == {"LicenseRef-Public-Domain"}
     rejections = read_jsonl_gz(sorted((result.interim_dir / "rejections").rglob("*.jsonl.gz")))
     assert sorted((r["step"], r["reason"], r["id"]) for r in rejections) == sorted(
@@ -374,6 +457,7 @@ def test_run(tmp_path: Path, raw_dir: Path) -> None:
             ("reader", "translation", document_id("wikisource_tr", "7")),
             ("reader", "not_selected", document_id("wikisource_tr", "8")),
             ("reader", "missing_page", document_id("wikisource_tr", "9")),
+            ("reader", "later_edition", document_id("wikisource_tr", "15")),
         ]
     )
     assert all("text" not in record for record in rejections)

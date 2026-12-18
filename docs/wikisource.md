@@ -21,38 +21,49 @@ reviewed list are read, and every other page of the main namespace is rejected a
 
 A listed work is kept only if all of these hold:
 
-- **Author.** The author died in or before the last year whose works are out of copyright in the
-  snapshot year: 70 years after the author's death, counted from the end of that year (FSEK
-  article 27). For a 2026 snapshot that is 1955.
+- **Term.** The term has ended in the snapshot year: 70 years counted from the end of the year
+  of the author's death (FSEK article 27), or of the first publication if the work was published
+  after the author's death. Article 27/2 counts the term of such a work from the death, and
+  article 26 starts no term before publication; the later of the two years is the cautious
+  reading (`term_start`). For a 2026 snapshot that year is 1955 or earlier.
 - **Latin script.** The work was first published in 1928 or later, so the text is not a
   transliteration of an Ottoman Turkish original made by someone else.
 - **No translation.** The work is not a translation. A page whose header names a translator is
   rejected as `translation` even if the work is listed.
+- **The author's text.** A work proofread from a scan was transcribed from the edition that the
+  scan's index page (`Dizin`) names with its year and publisher. That edition must be the first
+  edition or one printed in the author's lifetime, since a later edition can carry an editor's
+  changes (notes, modernized spelling or wording), which are not in the public domain. A work
+  transcribed from a later edition is held: its pages are rejected as `later_edition`, with the
+  edition in the detail, until the edition is checked against the author's text.
 
 The list is `WORKS` in `the_turkish_commons.core.wikisource`; each entry records the author's
-years, the year of first publication and what that year rests on. It was reviewed on the
-2026-12-13 dump:
+years, the year of first publication, what that year rests on and the edition of the scan. It was
+reviewed on the 2026-12-13 dump:
 
-| Work | Author | Died | First published |
-|---|---|---|---|
-| Kürk Mantolu Madonna | Sabahattin Ali | 1948 | 1943 |
-| Birdenbire Sönen Kandilin Hikâyesi | Sabahattin Ali | 1948 | 1935 |
-| İstiklâl Harbimizin Esasları | Kâzım Karabekir | 1948 | 1951 |
-| İstanbul'da Semai Kahveleri ve Meydan Şairleri | Osman Cemal Kaygılı | 1945 | 1937 |
-| Aksak Timur'un Devlet Politikası | Mahmut Esat Bozkurt | 1943 | 1943 |
-| Mahmut Esat Bozkurt'un Sosyalizmin ve Sosyal Mücadelelerin Tarihi kitabına yazdığı ön söz | Mahmut Esat Bozkurt | 1943 | 1941 |
-| Kamâlizm | Şeref Aykut | 1939 | 1936 |
-| İkinciteşrin ve Mahmut Esat Bozkurt | Cemil Bilsel | 1949 | 1944 |
-| Geometri | Mustafa Kemal Atatürk | 1938 | 1937 |
+| Work | Author | Died | First published | Edition of the scan |
+|---|---|---|---|---|
+| Kürk Mantolu Madonna | Sabahattin Ali | 1948 | 1943 | Remzi Kitabevi, 1943 |
+| Birdenbire Sönen Kandilin Hikâyesi | Sabahattin Ali | 1948 | 1935 | not named on the index page |
+| İstiklâl Harbimizin Esasları | Kâzım Karabekir | 1948 | 1951 | Sinan Yayınları, 1951 (the first edition) |
+| İstanbul'da Semai Kahveleri ve Meydan Şairleri | Osman Cemal Kaygılı | 1945 | 1937 | Merkez Kitapçılık, 2007: **held** (`later_edition`) |
+| Aksak Timur'un Devlet Politikası | Mahmut Esat Bozkurt | 1943 | 1943 | no scan |
+| Mahmut Esat Bozkurt'un Sosyalizmin ve Sosyal Mücadelelerin Tarihi kitabına yazdığı ön söz | Mahmut Esat Bozkurt | 1943 | 1941 | no scan |
+| Kamâlizm | Şeref Aykut | 1939 | 1936 | not named on the index page |
+| İkinciteşrin ve Mahmut Esat Bozkurt | Cemil Bilsel | 1949 | 1944 | Ankara Üniversitesi Hukuk Fakültesi Dergisi, 1944 |
+| Geometri | Mustafa Kemal Atatürk | 1938 | 1937 | no scan |
 
 Two authors are listed with all their works (`ALL_WORKS_OF`), because every page under their name
 meets the rules: Orhan Veli Kanık (1914–1950, first poems 1936) and Rüştü Onur (1920–1944).
 
 A page belongs to a work by its title up to the first `/` (`Kürk Mantolu Madonna/Ek` is part of
-`Kürk Mantolu Madonna`). The author comes from the work's header template (`Eser başlığı`, its
-`yazar`, `eser sahibi` or `esersahibi` parameter); it decides which works belong to the two
-authors listed with all their works. A listed work or author that matches no page is reported in the log ("listed works not
-found in the files of this task"), so that a misspelt entry does not go unnoticed.
+`Kürk Mantolu Madonna`). The author comes from the work's header template (`Eser başlığı` or
+`Eser`, its `yazar`, `eser sahibi` or `esersahibi` parameter); it decides which works belong to
+the two authors listed with all their works. Both header templates are in use: `{{eser}}` heads
+990 pages of the 2026-12-13 dump, Orhan Veli Kanık's poems among them. A translator is read from
+`çevirmen`, `çeviren`, `tercüme`, `mütercim` or `bağsızçevirmen`. A listed work or author that
+matches no page is reported in the log ("listed works not found in the files of this task"), so
+that a misspelt entry does not go unnoticed.
 
 Redirects and pages of other namespaces (author pages, index pages, ...) are not documents and are
 only counted (`skipped_not_article`).
@@ -99,11 +110,18 @@ The text is extracted with Wikipedia's A+ method (`wikipedia.md`), with two Wiki
 - **Layout templates.** Templates that only place or size text (`Orta`, `Center`, `Block center`,
   `Sola hizala`, `Smaller`, `Larger`, `Büyük`, `Küçük`, `Serif`, ...) show their text, so a
   centred heading or verse stays in the text.
-- **Header and footer.** `Eser başlığı` and `Eser son` (the work's header and navigation footer)
-  are cut out of the text.
+- **Header and footer.** `Eser başlığı`, `Eser` and `Eser son` (the work's header and navigation
+  footer) are cut out of the text.
 
 Poems (`<poem>`) keep their lines; stanzas are paragraphs. A page with no text left is rejected as
-`empty_text`; one that cannot be parsed, as `extraction_error`.
+`empty_text`; one that cannot be parsed, as `extraction_error`. The parser-function form of the
+scan tag, `{{#tag:pages||index=...}}`, is not expanded: 9 of Orhan Veli Kanık's poems and his
+article Ezan Üstüne show their scan that way and, with no text of their own, are rejected as
+`empty_text`.
+
+On the 2026-12-13 dump the reader keeps 150 pages (740,249 characters): the pages of the listed
+works except İstanbul'da Semai Kahveleri ve Meydan Şairleri, which is held, 135 of Orhan Veli
+Kanık's poems and 4 of Rüştü Onur's.
 
 ## Documents
 

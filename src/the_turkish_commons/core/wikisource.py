@@ -5,7 +5,10 @@ Only works on the reviewed list are kept (``WORKS`` and ``ALL_WORKS_OF``): Turki
 works whose author died long enough ago for the work to be in the public domain, and that
 were first published in the Latin script (1928 or later), so that the text is not a
 transcription from the Ottoman script. The list was reviewed work by work on the
-2026-12-13 dump; anything not on it is left out.
+2026-12-13 dump; anything not on it is left out. A listed work whose text was transcribed from
+an edition printed after the author's death that is not its first edition is held
+(``later_edition``): such an edition can carry an editor's changes, which are not in the
+public domain.
 
 A work's page is named ``<work>`` and its chapters ``<work>/<chapter>``. Large works keep
 their text on the pages of a scanned book (the ``Sayfa`` namespace) and show them with a
@@ -39,6 +42,15 @@ COPYRIGHT_YEARS = 70
 
 
 @dataclass(frozen=True, slots=True)
+class Edition:
+    """The printed edition a work's text was transcribed from, as the index page of its scan
+    (``Dizin``) names it."""
+
+    year: int
+    publisher: str
+
+
+@dataclass(frozen=True, slots=True)
 class Work:
     """A work on the reviewed list, with the evidence that it may be kept."""
 
@@ -51,6 +63,9 @@ class Work:
     """The year the work was first published, in the Latin script."""
     evidence: str
     """Where the dates come from."""
+    edition: Edition | None = None
+    """The edition the text was transcribed from. None where the text is not from a scan or
+    the scan's index page names no year."""
 
 
 WORKS: tuple[Work, ...] = (
@@ -62,6 +77,7 @@ WORKS: tuple[Work, ...] = (
         1943,
         "Remzi Kitabevi edition of 1943 (the page's yıl and yayıncı); serialized in Hakikat "
         "in 1940-41",
+        Edition(1943, "Remzi Kitabevi"),
     ),
     Work(
         "İstiklâl Harbimizin Esasları",
@@ -70,6 +86,7 @@ WORKS: tuple[Work, ...] = (
         1948,
         1951,
         "The 1933 printing was confiscated at the press; the book was published in 1951",
+        Edition(1951, "Sinan Yayınları"),
     ),
     Work(
         "İstanbul'da Semai Kahveleri ve Meydan Şairleri",
@@ -78,6 +95,7 @@ WORKS: tuple[Work, ...] = (
         1945,
         1937,
         "Published in 1937 (Türk Ansiklopedisi, biographies of the author)",
+        Edition(2007, "Merkez Kitapçılık"),
     ),
     Work(
         "Aksak Timur'un Devlet Politikası",
@@ -103,6 +121,7 @@ WORKS: tuple[Work, ...] = (
         1949,
         1944,
         "The page's yıl: 1944",
+        Edition(1944, "Ankara Üniversitesi Hukuk Fakültesi Dergisi"),
     ),
     Work(
         "Birdenbire Sönen Kandilin Hikâyesi",
@@ -121,7 +140,10 @@ WORKS: tuple[Work, ...] = (
         "Kültür Bakanlığı publication, 1936-37 (partial text)",
     ),
 )
-"""Works kept by title (rows 1-7, 10 and 11 of the review of 2026-12-15)."""
+"""Works listed by title (rows 1-7, 10 and 11 of the review of 2026-12-15). The editions are
+the year and publisher of each scan's index page in the 2026-12-13 dump; the index pages of
+Kamâlizm and Birdenbire Sönen Kandilin Hikâyesi name none. İstanbul'da Semai Kahveleri ve
+Meydan Şairleri is held: its scan is the Merkez Kitapçılık edition of 2007."""
 
 
 ALL_WORKS_OF: tuple[Work, ...] = (
@@ -139,11 +161,13 @@ ALL_WORKS_OF: tuple[Work, ...] = (
 review): poets whose whole published work is from after 1928. ``title`` is empty."""
 
 
-HEADER_TEMPLATES = frozenset({"Eser başlığı"})
-"""The box at the top of a work's page, with its title, author and notes."""
+HEADER_TEMPLATES = frozenset({"Eser başlığı", "Eser"})
+"""The box at the top of a work's page, with its title, author and notes. Both templates are
+in use: ``{{eser|başlık=...|yazar=...}}`` heads 990 pages of the 2026-12-13 dump, Orhan Veli
+Kanık's poems among them."""
 
 AUTHOR_PARAMETERS = ("eser sahibi", "esersahibi", "yazar")
-TRANSLATOR_PARAMETERS = ("çevirmen", "çeviren", "tercüme", "mütercim")
+TRANSLATOR_PARAMETERS = ("çevirmen", "çeviren", "tercüme", "mütercim", "bağsızçevirmen")
 
 WIKISOURCE_OPTIONS = WikitextOptions(
     layout=MappingProxyType(
@@ -180,8 +204,27 @@ class Exclusion(NamedTuple):
 
 
 def public_domain_until(year: int) -> int:
-    """The last year of death whose works are in the public domain in ``year``."""
+    """The last year of death (``term_start``: of publication, for a work published after the
+    author's death) whose works are in the public domain in ``year``."""
     return year - COPYRIGHT_YEARS - 1
+
+
+def term_start(work: Work) -> int:
+    """The year from which the work's term is counted, read cautiously: the later of the
+    author's death and the first publication. FSEK article 27/2 counts the term of a work
+    published after the author's death from the death; article 26 starts no term before the
+    work is published."""
+    return max(work.died, work.first_published)
+
+
+def later_edition(work: Work) -> Edition | None:
+    """The edition the work was transcribed from, if it was printed after the author's death
+    and is not the first edition. A first edition, or one printed in the author's lifetime,
+    is the author's text; a later edition can carry an editor's changes (notes, modernized
+    spelling or wording), which are not in the public domain."""
+    if work.edition is not None and work.edition.year > term_start(work):
+        return work.edition
+    return None
 
 
 def work_root(title: str) -> str:
@@ -234,15 +277,20 @@ def exclusion(work: Work | None, header_of_work: Header, snapshot_year: int) -> 
     """Why a page is left out, if it is.
 
     ``not_selected``: its work is not on the reviewed list. ``translation``: its work's header
-    names a translator. ``not_public_domain``: the author died too recently for the year of
-    the dump (a safeguard; every author on the list died in 1955 or earlier).
+    names a translator. ``not_public_domain``: the term has not ended in the year of the dump,
+    counted from ``term_start`` (a safeguard; every author on the list died in 1955 or
+    earlier). ``later_edition``: the work is held because its text was transcribed from a
+    later edition (``later_edition``), until that edition is checked against the author's text.
     """
     if work is None:
         return Exclusion("not_selected", None)
     if header_of_work.translator is not None:
         return Exclusion("translation", header_of_work.translator)
-    if work.died > public_domain_until(snapshot_year):
+    if term_start(work) > public_domain_until(snapshot_year):
         return Exclusion("not_public_domain", work.author)
+    edition = later_edition(work)
+    if edition is not None:
+        return Exclusion("later_edition", f"{edition.publisher}, {edition.year}")
     return None
 
 
