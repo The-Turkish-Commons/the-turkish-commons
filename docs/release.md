@@ -77,6 +77,9 @@ under `provenance/` (decision F2-13), are not touched. `--delete "*"` would remo
 After the first upload in a new layout, load each configuration and one source with `data_dir`
 from the Hub.
 
+The records of the runs behind the release go to `provenance/<name>/`: gather them with
+`ttc provenance` and upload the folder as `provenance.md` describes. The card points to them.
+
 ## Measurements (2026-12-15)
 
 The release of the v0.1 test outputs in the workspace covered Wikipedia, Wiktionary and Tatoeba:

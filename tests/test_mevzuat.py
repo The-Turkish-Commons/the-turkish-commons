@@ -49,6 +49,7 @@ from the_turkish_commons.sources.mevzuat_fetch import (
     read_list,
     record_path,
 )
+from the_turkish_commons.sources.registry import SourceInputs
 
 # Invented laws and names.
 LAW_HTML = """<html><head><style>p {margin: 0}</style><script>var x = 1;</script></head><body>
@@ -366,8 +367,13 @@ def test_list_fetch_pack_and_run(
         "run_id": "test-run",
         "version": "v0.0",
         "data_dir": str(tmp_path / "data"),
-        "inputs": [{"path": str(packed)}, *snapshot_inputs(packed.parent)],
+        "inputs": [
+            {"path": str(packed)},
+            {"path": str(record_path(packed))},
+            *snapshot_inputs(packed.parent),
+        ],
         "license_snapshot": "license.html",
+        "source_options": {"pack": packed.name},
     }
     site.stop()  # no server thread while the run forks its workers
     result = run_source(parse_config(data, tmp_path))
@@ -463,6 +469,30 @@ def test_reader_rejections(tmp_path: Path, record: dict[str, Any], reason: str |
     assert rejection.get("reason") == reason
     if reason is None:
         assert document.text.startswith("Bu Tebliğ")
+
+
+def test_the_pack_is_checked_against_its_record(tmp_path: Path) -> None:
+    packed = tmp_path / "mevzuat-2026-12-15.jsonl.gz"
+    packed.write_bytes(b"pack")
+    record_path(packed).write_text(
+        json.dumps({"sha256": hashlib.sha256(b"pack").hexdigest()}), encoding="utf-8"
+    )
+    inputs = SourceInputs(tmp_path, (packed.name,), tmp_path / "inputs.txt", "2026-12-15")
+    options = {"pack": packed.name}
+    assert SOURCE.side_inputs(options) == {f"{packed.name}.json"}
+    SOURCE.build_reader(inputs, options)
+    packed.write_bytes(b"another pack")
+    with pytest.raises(ValueError, match="does not match the SHA-256 in its record"):
+        SOURCE.build_reader(inputs, options)
+    record_path(packed).unlink()
+    with pytest.raises(ValueError, match="cannot read the record"):
+        SOURCE.build_reader(inputs, options)
+    with pytest.raises(ValueError, match=r"from the pack 'mevzuat-2026-12-16\.jsonl\.gz' alone"):
+        SOURCE.build_reader(inputs, {"pack": "mevzuat-2026-12-16.jsonl.gz"})
+    with pytest.raises(ValueError, match="pack must be the file name"):
+        SOURCE.side_inputs({"pack": "list.jsonl"})
+    with pytest.raises(ValueError, match="missing"):
+        SOURCE.check_options({})
 
 
 def test_reader_needs_the_page_digest(tmp_path: Path) -> None:

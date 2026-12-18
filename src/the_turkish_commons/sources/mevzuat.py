@@ -1,8 +1,10 @@
 """Group A legislation from mevzuat.gov.tr (``docs/mevzuat.md``).
 
-Input: the ``.jsonl.gz`` file written by ``ttc mevzuat-pack`` (one line per
+Inputs: the ``.jsonl.gz`` file written by ``ttc mevzuat-pack`` (one line per
 listed document: its list fields and its page HTML or PDF text), after
-``ttc mevzuat-list`` and ``ttc mevzuat-fetch``.
+``ttc mevzuat-list`` and ``ttc mevzuat-fetch``, and the pack's record
+(``<pack>.json``: list hash, counts, pack hash), a side input. The option
+``pack`` names the pack; the reader checks it against its record.
 
 Each line becomes a document in ``pd_official`` (FSEK Article 31), or a reader
 rejection: ``out_of_scope`` (a type that Article 31 does not name),
@@ -16,6 +18,7 @@ lines at their start (the release writes the title as a heading) are removed.
 
 from __future__ import annotations
 
+import json
 import re
 from collections.abc import Iterator, Mapping
 from pathlib import Path
@@ -41,6 +44,7 @@ from the_turkish_commons.core.mevzuat import (
     strip_index_header,
     tidy_text,
 )
+from the_turkish_commons.download import file_digest
 from the_turkish_commons.dt.steps import READER_STEP, mark_rejected
 from the_turkish_commons.sources.registry import LicensePage, SourceInputs, SourceSpec
 
@@ -167,10 +171,37 @@ class MevzuatReader(JsonlReader):
         return document
 
 
+def _pack_file(options: Mapping[str, Any]) -> str:
+    name = options["pack"]
+    if not isinstance(name, str) or not _PACK_FILE.match(name):
+        raise ValueError(
+            f"pack must be the file name of a mevzuat-<date>.jsonl.gz input, got {name!r}"
+        )
+    return name
+
+
+def _side_inputs(options: Mapping[str, Any]) -> frozenset[str]:
+    return frozenset({f"{_pack_file(options)}.json"})
+
+
+def check_pack(path: Path) -> dict[str, Any]:
+    """The record ``ttc mevzuat-pack`` wrote next to ``path``, once the pack matches it."""
+    try:
+        record = json.loads(path.with_name(path.name + ".json").read_text(encoding="utf-8"))
+    except (OSError, ValueError) as error:
+        raise ValueError(f"cannot read the record of {path.name}: {error}") from None
+    if not isinstance(record, dict) or record.get("sha256") != file_digest(path, "sha256"):
+        raise ValueError(f"{path.name} does not match the SHA-256 in its record")
+    return record
+
+
 def _build_reader(inputs: SourceInputs, options: Mapping[str, Any]) -> MevzuatReader:
-    for name in inputs.files:
-        if not _PACK_FILE.match(name):
-            raise ValueError(f"{name!r} is not a mevzuat-<date>.jsonl.gz pack")
+    pack = _pack_file(options)
+    if inputs.files != (pack,):
+        raise ValueError(
+            f"the documents must come from the pack {pack!r} alone, got {list(inputs.files)}"
+        )
+    check_pack(inputs.raw_dir / pack)
     return MevzuatReader(inputs.raw_dir, inputs.paths_file, inputs.snapshot)
 
 
@@ -179,5 +210,7 @@ SOURCE = SourceSpec(
     description="Group A legislation from mevzuat.gov.tr (laws, regulations, communiqués)",
     source_id=lambda options: SOURCE_ID,
     build_reader=_build_reader,
+    required_options=frozenset({"pack"}),
+    side_inputs=_side_inputs,
     license_page=LicensePage(LICENSE_EVIDENCE, copy_from=LICENSE_TEXT),
 )
