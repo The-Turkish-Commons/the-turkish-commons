@@ -187,7 +187,7 @@ class TatoebaReader(JsonlReader):
         modified = (self.raw_dir / filepath).stat().st_mtime
         fetch_date = datetime.fromtimestamp(modified, UTC).date().isoformat()
         with self.data_folder.open(filepath, "r", compression=self.compression) as handle:
-            for line_number, line in enumerate(handle):
+            for line_number, line in enumerate(handle, start=1):
                 with self.track_time():
                     fields = line.rstrip("\n").split("\t")
                     if len(fields) != 6 or not fields[0].isdigit():

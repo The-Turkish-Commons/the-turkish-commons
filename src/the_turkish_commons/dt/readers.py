@@ -38,8 +38,8 @@ class ShardReader(JsonlReader):
                     try:
                         data = orjson.loads(line)
                     except orjson.JSONDecodeError as error:
-                        raise ValueError(f"{filepath}:{line_number}: invalid JSON") from error
+                        raise ValueError(f"{filepath}:{line_number + 1}: invalid JSON") from error
                     document = self.get_document_from_dict(data, filepath, line_number)
                     if document is None:
-                        raise ValueError(f"{filepath}:{line_number}: document has no text")
+                        raise ValueError(f"{filepath}:{line_number + 1}: document has no text")
                 yield document

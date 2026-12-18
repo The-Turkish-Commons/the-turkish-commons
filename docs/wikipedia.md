@@ -33,8 +33,8 @@ checks each record against the fields it reads before it reads them:
 
 `wikibase_item` is not required: a page with no Wikidata item has none. A record that breaks the
 contract is not read; it is counted as `contract_violation` and `contract_violation_<field>`, and
-the first five are named (line number and fields) in a warning at the end of the dump file, or
-in the error. The run stops with an error when:
+the first five are named (line number, counted from 1 as in an editor or `sed -n`, and fields)
+in a warning at the end of the dump file, or in the error. The run stops with an error when:
 
 - more than 0.1% of a dump file's page records break the contract
   (`MAX_CONTRACT_VIOLATION_RATE`);
