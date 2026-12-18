@@ -59,16 +59,20 @@ more under "Licenses and attribution". The addresses come from the license allow
 ## Publishing
 
 A release is uploaded to [the-turkish-commons/the-turkish-commons](https://huggingface.co/datasets/the-turkish-commons/the-turkish-commons)
-as a full replacement of its data files: a file that is not in the release must not stay in the
-repository, because a configuration's `data_files` pattern would still read it.
+as a full replacement of its data files: a Parquet file that is not in the release must not stay
+in the repository, because a configuration's `data_files` pattern would still read it.
 
 ```
 hf upload the-turkish-commons/the-turkish-commons data/release/<name> . --repo-type dataset \
-  --delete "*" --commit-message "Release <name>"
+  --delete "*.parquet" --commit-message "Release <name>"
 ```
 
-`--delete "*"` removes the files of the repository that the upload does not hold. After the first
-upload in a new layout, load each configuration and one source with `data_dir` from the Hub.
+`--delete "*.parquet"` removes every Parquet file of the repository that the upload does not
+replace; the pattern also matches files in folders. The upload replaces `README.md`,
+`release.json` and `rejections/`, and files kept apart from releases, such as license evidence
+under `provenance/` (decision F2-13), are not touched. `--delete "*"` would remove those too.
+After the first upload in a new layout, load each configuration and one source with `data_dir`
+from the Hub.
 
 ## Measurements (2026-12-15)
 
