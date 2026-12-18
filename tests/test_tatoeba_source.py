@@ -109,7 +109,7 @@ def test_reader(raw_dir: Path) -> None:
 
 def test_reader_rejects_malformed_lines(raw_dir: Path) -> None:
     write_export(raw_dir / EXPORT, ["101\ttur\tEksik alanlar"])
-    with pytest.raises(ValueError, match="not a sentences_detailed line"):
+    with pytest.raises(ValueError, match=":1: not a sentences_detailed line"):
         read_documents(raw_dir)
 
 
