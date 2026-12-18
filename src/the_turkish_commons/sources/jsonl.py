@@ -1,7 +1,8 @@
 """Generic source: JSONL files of documents that already carry their provenance.
 
 Each line is ``{"id", "text", "metadata"}``, with the metadata fields described
-in ``docs/schema.md``. Useful for small hand-curated inputs and for tests.
+in ``docs/schema.md``. Useful for small hand-curated inputs and for tests. A record
+without ``content_sha256`` gets the SHA-256 of its text as given.
 
 Options:
 - ``source_id`` (required): every record must carry this ``source_id``; records
@@ -17,6 +18,7 @@ from typing import Any
 from datatrove.data import Document
 
 from the_turkish_commons.core.decision import is_valid_label
+from the_turkish_commons.core.ids import content_sha256
 from the_turkish_commons.dt.readers import ShardReader
 from the_turkish_commons.dt.steps import READER_STEP, mark_rejected
 from the_turkish_commons.sources.registry import SourceInputs, SourceSpec
@@ -33,6 +35,7 @@ class JsonlSourceReader(ShardReader):
 
     def read_file(self, filepath: str) -> Iterator[Document]:  # type: ignore[override]
         for document in super().read_file(filepath):
+            document.metadata.setdefault("content_sha256", content_sha256(document.text))
             found = document.metadata.get("source_id")
             if found != self.source_id:
                 mark_rejected(

@@ -5,8 +5,10 @@ its split and process stages (see ``docs/pipeline.md``). ``ttc sources`` lists
 the sources that can be run. ``ttc wikidata-humans OUTPUT`` saves the Wikidata
 list that the Wikipedia source needs (see ``docs/wikipedia.md``), and
 ``ttc tatoeba-licenses OUTPUT`` the license exceptions that the Tatoeba source
-needs (see ``docs/tatoeba.md``). ``ttc release PROCESSED OUTPUT --name NAME`` builds a
-release from a processed version (see ``docs/release.md``).
+needs (see ``docs/tatoeba.md``). ``ttc license-snapshot SOURCE OUTPUT`` saves a dated
+copy of the page a source's license rests on (see ``docs/provenance.md``).
+``ttc release PROCESSED OUTPUT --name NAME`` builds a release from a processed version
+(see ``docs/release.md``).
 
 Exit codes: 0 success, 1 run error, 2 invalid configuration or usage.
 """
@@ -22,6 +24,7 @@ from typing import Any
 
 from the_turkish_commons.config import ConfigError, load_config
 from the_turkish_commons.download import DownloadError
+from the_turkish_commons.license_snapshot import fetch_license_snapshot
 from the_turkish_commons.log import configure_logging
 from the_turkish_commons.provenance import ManifestMismatchError
 from the_turkish_commons.release import ReleaseError, build_release
@@ -56,6 +59,11 @@ def _parser() -> argparse.ArgumentParser:
         help="save the Turkish Tatoeba sentences that are not CC BY 2.0 FR (Tatoeba input)",
     )
     licenses.add_argument("output", type=Path, help="TSV file to write (with OUTPUT.json)")
+    snapshot = commands.add_parser(
+        "license-snapshot", help="save a dated copy of the page a source's license rests on"
+    )
+    snapshot.add_argument("source", help="source name, e.g. wikipedia (see 'ttc sources')")
+    snapshot.add_argument("output", type=Path, help="file to write (with OUTPUT.json)")
     mevzuat_list = commands.add_parser(
         "mevzuat-list", help="save the group A documents listed on mevzuat.gov.tr"
     )
@@ -142,6 +150,20 @@ def _tatoeba_licenses(output: Path) -> int:
     return 0
 
 
+def _license_snapshot(source: str, output: Path) -> int:
+    configure_logging()
+    try:
+        page = get_source(source).license_page
+        if page is None:
+            raise ValueError(f"the license of source {source!r} does not rest on a web page")
+        record = fetch_license_snapshot(page, output)
+    except (FileExistsError, ValueError, DownloadError) as error:
+        print(f"ttc: error: {error}", file=sys.stderr)
+        return 1
+    print(json.dumps({"output": str(output), **record}, indent=2))
+    return 0
+
+
 def _wikidata_humans(output: Path, endpoint: str) -> int:
     configure_logging()
     try:
@@ -165,6 +187,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         return _wikidata_humans(args.output, args.endpoint)
     if args.command == "tatoeba-licenses":
         return _tatoeba_licenses(args.output)
+    if args.command == "license-snapshot":
+        return _license_snapshot(args.source, args.output)
     if args.command in ("mevzuat-list", "mevzuat-fetch", "mevzuat-pack"):
         return _mevzuat(args)
     if args.command == "release":

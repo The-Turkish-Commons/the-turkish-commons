@@ -2,7 +2,8 @@
 
 A source is described by a ``SourceSpec``: how to read its raw files, which
 filters its documents go through (and which of them only flag), which options
-its configuration may set and which inputs are side data rather than documents.
+its configuration may set, which inputs are side data rather than documents and
+which web page its license rests on.
 Built-in sources are listed in ``BUILTIN_SOURCES`` and imported on first use.
 """
 
@@ -43,6 +44,24 @@ class SourceInputs:
     """The run's snapshot (the source's own date or version, from the configuration)."""
 
 
+@dataclass(frozen=True, slots=True)
+class LicensePage:
+    """The web page a source's ``license_evidence`` names (``docs/provenance.md``).
+
+    Each run keeps a dated copy of it, made with ``ttc license-snapshot``.
+    """
+
+    evidence: str
+    """The address every document of the source carries as ``license_evidence``."""
+    copy_from: str | None = None
+    """The address to copy, if not ``evidence``: e.g. the frame that holds a law's text."""
+
+    @property
+    def url(self) -> str:
+        """The address that is copied."""
+        return self.copy_from or self.evidence
+
+
 def _no_filters(options: Mapping[str, Any]) -> Sequence[tuple[str, TextRule]]:
     return ()
 
@@ -67,6 +86,9 @@ class SourceSpec:
     manifest) but are left out of ``SourceInputs.files``."""
     required_options: frozenset[str] = frozenset()
     optional_options: frozenset[str] = frozenset()
+    license_page: LicensePage | None = None
+    """The page the source's license rests on, if it is a web page. A run of the source
+    then needs a copy of it (``license_snapshot`` in the configuration)."""
 
     def check_options(self, options: Mapping[str, Any]) -> None:
         missing = sorted(self.required_options - options.keys())

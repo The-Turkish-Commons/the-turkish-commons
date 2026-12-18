@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import bz2
+import hashlib
 import json
 import logging
 import os
@@ -471,6 +472,17 @@ def test_run(tmp_path: Path, raw_dir: Path) -> None:
         "Galata Köprüsü",
     }
     assert {row["license"] for row in rows.values()} == {"LicenseRef-Public-Domain"}
+    # The evidence is the reviewed list in this repository: no page to copy, no license text.
+    assert {(row["license_url"], row["license_snapshot_sha256"]) for row in rows.values()} == {
+        (None, None)
+    }
+    assert rows["Gün Olur"]["content_sha256"] == hashlib.sha256(POEM_SOURCE.encode()).hexdigest()
+    # A page that shows scan pages: the digest is of the wikitext with the scans in place.
+    scans = {r["title"]: r["source_text"] for r in PAGES if r["title"].startswith("Roman.pdf/")}
+    expanded = expand_pages(NOVEL_SOURCE, scans, lambda index: [1, 2, 3], skip_front_matter=True)
+    assert "Akşam olunca küçük bir hana vardım." in expanded
+    novel = rows["Kürk Mantolu Madonna"]["content_sha256"]
+    assert novel == hashlib.sha256(expanded.encode()).hexdigest()
     rejections = read_jsonl_gz(sorted((result.interim_dir / "rejections").rglob("*.jsonl.gz")))
     assert sorted((r["step"], r["reason"], r["id"]) for r in rejections) == sorted(
         [

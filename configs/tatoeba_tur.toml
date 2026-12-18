@@ -5,6 +5,10 @@
 #
 #   ttc tatoeba-licenses data/tatoeba/tur-licenses-2026-12-14.tsv
 #
+# and copy the downloads page, which gives the license of the exports:
+#
+#   ttc license-snapshot tatoeba data/license-pages/tatoeba-downloads-2026-12-14.html
+#
 # The export is replaced every week and has no published checksum; the run's manifest records
 # the SHA-256 of the copy that was used. Set snapshot to the export date shown on the downloads
 # page.
@@ -14,6 +18,7 @@ snapshot = "2026-12-12"
 run_id = "2026-12-14-a"
 version = "v0.1-dev"
 data_dir = "../data"
+license_snapshot = "tatoeba-downloads-2026-12-14.html"
 
 [[inputs]]
 url = "https://downloads.tatoeba.org/exports/per_language/tur/tur_sentences_detailed.tsv.bz2"
@@ -23,6 +28,12 @@ path = "../data/tatoeba/tur-licenses-2026-12-14.tsv"
 
 [[inputs]]
 path = "../data/tatoeba/tur-licenses-2026-12-14.tsv.json"
+
+[[inputs]]
+path = "../data/license-pages/tatoeba-downloads-2026-12-14.html"
+
+[[inputs]]
+path = "../data/license-pages/tatoeba-downloads-2026-12-14.html.json"
 
 [source_options]
 licenses = "tur-licenses-2026-12-14.tsv"

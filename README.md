@@ -53,7 +53,7 @@ src/the_turkish_commons/
 ├── download.py
 └── runner.py  # inputs -> split -> process for one source
 tests/         # unit and architecture tests
-docs/          # content policy, schema, pipeline, sources, takedown process
+docs/          # content policy, schema, provenance, pipeline, sources, takedown process
 configs/       # run configurations (e.g. wikipedia_tr.toml)
 ```
 
@@ -74,11 +74,13 @@ uv run pytest              # tests
 
 Run a source with `uv run ttc run path/to/config.toml`; see
 [docs/pipeline.md](docs/pipeline.md#running-a-source-ttc-run) for the configuration format.
+Sources whose license rests on a web page (all but Wikisource) need a dated copy of that page
+first (`uv run ttc license-snapshot SOURCE OUTPUT`); see [docs/provenance.md](docs/provenance.md).
 Turkish Wikipedia also needs a Wikidata list first (`uv run ttc wikidata-humans OUTPUT.tsv`); see
 [docs/wikipedia.md](docs/wikipedia.md#running) and `configs/wikipedia_tr.toml`. Tatoeba needs its
 license exceptions (`uv run ttc tatoeba-licenses OUTPUT.tsv`); see [docs/tatoeba.md](docs/tatoeba.md).
 Legislation is collected with `ttc mevzuat-list`, `mevzuat-fetch` and `mevzuat-pack`; see
-[docs/mevzuat.md](docs/mevzuat.md). Turkish Wiktionary needs only its dump; see
+[docs/mevzuat.md](docs/mevzuat.md). Turkish Wiktionary needs its dump; see
 [docs/wiktionary.md](docs/wiktionary.md) and `configs/wiktionary_tr.toml`. Turkish Wikibooks needs
 its dump and the list of excluded books; see [docs/wikibooks.md](docs/wikibooks.md) and
 `configs/wikibooks_tr.toml`. Turkish Wikisource needs only its dump and keeps a reviewed list of

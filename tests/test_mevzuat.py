@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import http.cookiejar
 import io
 import json
@@ -18,7 +19,12 @@ import pyarrow.parquet as pq
 import pytest
 from pypdf import PdfWriter
 
-from synthetic import read_jsonl_gz
+from synthetic import (
+    LICENSE_PAGE_SHA256,
+    read_jsonl_gz,
+    snapshot_inputs,
+    write_license_snapshot,
+)
 from the_turkish_commons.config import parse_config
 from the_turkish_commons.core.mevzuat import (
     body_length,
@@ -34,7 +40,7 @@ from the_turkish_commons.download import Downloader
 from the_turkish_commons.dt.steps import REJECTION_KEY
 from the_turkish_commons.runner import run_source
 from the_turkish_commons.sources import mevzuat_fetch
-from the_turkish_commons.sources.mevzuat import MevzuatReader
+from the_turkish_commons.sources.mevzuat import SOURCE, MevzuatReader
 from the_turkish_commons.sources.mevzuat_fetch import (
     document_key,
     fetch_list,
@@ -353,13 +359,15 @@ def test_list_fetch_pack_and_run(
     assert pack(listed, pages, packed)["out_of_scope"] == 1
     assert json.loads(record_path(packed).read_text(encoding="utf-8"))["documents"] == 5
 
+    write_license_snapshot(packed.parent, SOURCE.license_page)
     data = {
         "source": "mevzuat",
         "snapshot": "2026-12-15",
         "run_id": "test-run",
         "version": "v0.0",
         "data_dir": str(tmp_path / "data"),
-        "inputs": [{"path": str(packed)}],
+        "inputs": [{"path": str(packed)}, *snapshot_inputs(packed.parent)],
+        "license_snapshot": "license.html",
     }
     site.stop()  # no server thread while the run forks its workers
     result = run_source(parse_config(data, tmp_path))
@@ -376,6 +384,9 @@ def test_list_fetch_pack_and_run(
         "official_text",
     )
     assert law["url"].endswith("/mevzuat?MevzuatNo=9999&MevzuatTur=1&MevzuatTertip=5")
+    page = pages / "1.5.9999.html"
+    assert law["content_sha256"] == hashlib.sha256(page.read_bytes()).hexdigest()
+    assert (law["license_url"], law["license_snapshot_sha256"]) == (None, LICENSE_PAGE_SHA256)
     assert (law["snapshot"], law["attribution"]) == (
         "2026-12-15",
         "T.C. Cumhurbaşkanlığı Mevzuat Bilgi Sistemi (mevzuat.gov.tr)",
@@ -421,6 +432,9 @@ def test_expired_token_is_renewed(tmp_path: Path, site: Site) -> None:
     assert (record["documents"], Expiring.failures) == (5, 0)
 
 
+PAGE_SHA256 = hashlib.sha256(b"synthetic page").hexdigest()
+
+
 @pytest.mark.parametrize(
     ("record", "reason"),
     [
@@ -437,7 +451,13 @@ def test_reader_rejections(tmp_path: Path, record: dict[str, Any], reason: str |
     paths = tmp_path / "paths.txt"
     paths.write_text("x\n")
     reader = MevzuatReader(tmp_path, paths, "2026-12-15")
-    base = {"key": "9.5.1", "mevzuat_tur": "9", "mevzuat_no": "1", "mevzuat_tertip": "5"}
+    base = {
+        "key": "9.5.1",
+        "mevzuat_tur": "9",
+        "mevzuat_no": "1",
+        "mevzuat_tertip": "5",
+        "page_sha256": PAGE_SHA256,
+    }
     document = reader._document({**base, "title": "ÖRNEK TEBLİĞ", **record})
     rejection = document.metadata.get(REJECTION_KEY) or {}
     assert rejection.get("reason") == reason
@@ -445,11 +465,29 @@ def test_reader_rejections(tmp_path: Path, record: dict[str, Any], reason: str |
         assert document.text.startswith("Bu Tebliğ")
 
 
+def test_reader_needs_the_page_digest(tmp_path: Path) -> None:
+    paths = tmp_path / "paths.txt"
+    paths.write_text("x\n")
+    reader = MevzuatReader(tmp_path, paths, "2026-12-15")
+    record = {"key": "9.5.1", "mevzuat_tur": "9", "mevzuat_no": "1", "mevzuat_tertip": "5"}
+    with pytest.raises(ValueError, match="pack the list and the pages again"):
+        reader._document({**record, "title": "ÖRNEK TEBLİĞ", "html": "<p>Metin.</p>"})
+    # Out-of-scope rows have no page, so they need no digest.
+    out_of_scope = reader._document({**record, "mevzuat_tur": "17", "key": "17.5.1"})
+    assert out_of_scope.metadata[REJECTION_KEY]["reason"] == "out_of_scope"
+
+
 def test_reader_title_on_one_line(tmp_path: Path) -> None:
     paths = tmp_path / "paths.txt"
     paths.write_text("x\n")
     reader = MevzuatReader(tmp_path, paths, "2026-12-15")
-    base = {"key": "9.5.1", "mevzuat_tur": "9", "mevzuat_no": "1", "mevzuat_tertip": "5"}
+    base = {
+        "key": "9.5.1",
+        "mevzuat_tur": "9",
+        "mevzuat_no": "1",
+        "mevzuat_tertip": "5",
+        "page_sha256": PAGE_SHA256,
+    }
     body = "<p>ÖRNEK</p><p>TEBLİĞ</p><p>" + "Bu Tebliğ bir örnektir. " * 6 + "</p>"
     document = reader._document({**base, "title": "ÖRNEK\r\nTEBLİĞ", "html": body})
     assert document.metadata["title"] == "ÖRNEK TEBLİĞ"

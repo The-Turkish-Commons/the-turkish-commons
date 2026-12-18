@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import gzip
+import hashlib
 import json
 from collections.abc import Iterable
 from dataclasses import dataclass
@@ -10,9 +11,10 @@ from pathlib import Path
 from typing import Any
 
 from the_turkish_commons.core.decision import KEEP, Decision, reject
-from the_turkish_commons.core.ids import document_id
+from the_turkish_commons.core.ids import content_sha256, document_id
 from the_turkish_commons.core.language import LanguagePrediction
 from the_turkish_commons.core.licenses import license_rule
+from the_turkish_commons.sources.registry import LicensePage
 
 SOURCE_ID = "fixture_src"
 
@@ -39,6 +41,7 @@ def make_metadata(
         "title": f"Örnek {source_doc_id}",
         "snapshot": "2026-12-01",
         "fetch_date": "2026-12-14",
+        "content_sha256": content_sha256(f"content of {source_doc_id}"),
         "rights_basis": rule.rights_basis.value if rule else "open_license",
         "license": license_id,
         "license_evidence": "https://example.org/license",
@@ -56,6 +59,46 @@ def make_metadata(
         metadata["non_latin_ratio"] = 0.0
         metadata["quality_flags"] = []
     return metadata
+
+
+LICENSE_PAGE_BODY = b"<html><body><p>Synthetic license page.</p></body></html>\n"
+LICENSE_PAGE_SHA256 = hashlib.sha256(LICENSE_PAGE_BODY).hexdigest()
+
+
+def write_license_snapshot(
+    directory: Path, page: LicensePage | None, name: str = "license.html", **record: Any
+) -> str:
+    """A copy of ``page`` and its record as ``ttc license-snapshot`` writes them; returns
+    the copy's file name. ``record`` overrides fields of the record."""
+    assert page is not None, "the source has no license page"
+    directory.mkdir(parents=True, exist_ok=True)
+    (directory / name).write_bytes(LICENSE_PAGE_BODY)
+    fields = {
+        "evidence": page.evidence,
+        "url": page.url,
+        "final_url": page.url,
+        "status": 200,
+        "content_type": "text/html; charset=utf-8",
+        "retrieved_at": "2026-12-18T09:00:00Z",
+        "size": len(LICENSE_PAGE_BODY),
+        "sha256": LICENSE_PAGE_SHA256,
+        **record,
+    }
+    (directory / f"{name}.json").write_text(json.dumps(fields, indent=2), encoding="utf-8")
+    return name
+
+
+def snapshot_inputs(directory: Path, name: str = "license.html") -> list[dict[str, str]]:
+    """``[[inputs]]`` entries for a copy written by ``write_license_snapshot``."""
+    return [{"path": str(directory / name)}, {"path": str(directory / f"{name}.json")}]
+
+
+def as_validated(metadata: dict[str, Any]) -> dict[str, Any]:
+    """``metadata`` with the fields ``SchemaValidator`` stamps before it validates
+    (values already in ``metadata`` are kept)."""
+    rule = license_rule(str(metadata.get("license")))
+    stamped = {"pipeline_version": "test", "license_url": rule.license_url if rule else None}
+    return stamped | metadata
 
 
 def clean_text(index: int, *, email: bool = False, spam: bool = False) -> str:
