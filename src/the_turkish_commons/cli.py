@@ -8,7 +8,8 @@ list that the Wikipedia source needs (see ``docs/wikipedia.md``), and
 needs (see ``docs/tatoeba.md``). ``ttc license-snapshot SOURCE OUTPUT`` saves a dated
 copy of the page a source's license rests on (see ``docs/provenance.md``).
 ``ttc release PROCESSED OUTPUT --name NAME`` builds a release from a processed version
-(see ``docs/release.md``).
+(see ``docs/release.md``), and ``ttc provenance RELEASE OUTPUT --run DIR ...`` gathers the
+records of the runs behind it (see ``docs/provenance.md``).
 
 Exit codes: 0 success, 1 run error, 2 invalid configuration or usage.
 """
@@ -27,6 +28,7 @@ from the_turkish_commons.download import DownloadError
 from the_turkish_commons.license_snapshot import fetch_license_snapshot
 from the_turkish_commons.log import configure_logging
 from the_turkish_commons.provenance import ManifestMismatchError
+from the_turkish_commons.provenance_records import ProvenanceError, build_provenance
 from the_turkish_commons.release import ReleaseError, build_release
 from the_turkish_commons.review import DEFAULT_SIZE, ReviewError, build_review_sample
 from the_turkish_commons.runner import InputError, ModelError, OutputExistsError, run_source
@@ -86,6 +88,22 @@ def _parser() -> argparse.ArgumentParser:
     release.add_argument("processed", type=Path, help="processed version, data/processed/<version>")
     release.add_argument("output", type=Path, help="release directory to create")
     release.add_argument("--name", required=True, help="release name, e.g. v0.1")
+    records = commands.add_parser(
+        "provenance", help="gather the records of the runs behind a release, for publishing"
+    )
+    records.add_argument("release", type=Path, help="release directory, with release.json")
+    records.add_argument("output", type=Path, help="directory to create, e.g. provenance/v0.2")
+    records.add_argument(
+        "--run",
+        dest="runs",
+        type=Path,
+        action="append",
+        required=True,
+        help="a run directory, data/interim/<source>/<run_id>; one per source of the release",
+    )
+    records.add_argument(
+        "--withheld", type=Path, help="directory to create for the files that are not published"
+    )
     review = commands.add_parser(
         "review-sample", help="pick documents of each source to read by hand before a release"
     )
@@ -109,6 +127,16 @@ def _release(args: argparse.Namespace) -> int:
         return 1
     summary = {"output": str(result.output_dir), "subsets": result.record["subsets"]}
     print(json.dumps(summary, indent=2))
+    return 0
+
+
+def _provenance(args: argparse.Namespace) -> int:
+    try:
+        result = build_provenance(args.release, args.output, args.runs, withheld_dir=args.withheld)
+    except (ProvenanceError, OSError) as error:
+        print(f"ttc: error: {error}", file=sys.stderr)
+        return 1
+    print(json.dumps({"output": str(result.output_dir), **result.record}, indent=2))
     return 0
 
 
@@ -195,6 +223,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         return _release(args)
     if args.command == "review-sample":
         return _review_sample(args)
+    if args.command == "provenance":
+        return _provenance(args)
     if args.workers is not None and args.workers < 1:
         parser.error("--workers must be at least 1")
     configure_logging()

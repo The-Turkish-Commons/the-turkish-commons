@@ -26,7 +26,10 @@ Three commands write the input of a run:
 3. `ttc mevzuat-pack LIST PAGES_DIR data/mevzuat/mevzuat-<date>.jsonl.gz` writes the list and the
    pages (or the text layer of the PDFs) into one file with a record. Each line keeps the SHA-256
    of its downloaded page (`page_sha256`), which documents carry as `content_sha256`; a pack
-   without it is refused. That file is the input of `ttc run` (see `configs/mevzuat.toml`).
+   without it is refused. That file is the input of `ttc run` (see `configs/mevzuat.toml`):
+   `source_options.pack` names it, and its record (`<pack>.json`: list file and hash, counts,
+   pack hash) must be an input too. The record is a side input; the reader checks the pack
+   against it, and `ttc provenance` publishes it.
 4. `ttc license-snapshot mevzuat FILE` copies the text of Law No. 5846, whose article 31 the
    license of these documents rests on: the frame that holds the text, since the law's page only
    frames it. `license_snapshot` names the copy; documents carry its SHA-256 as
