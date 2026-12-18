@@ -17,6 +17,7 @@ written into code or configuration files.
 
 from __future__ import annotations
 
+import dataclasses
 import hashlib
 import http.client
 import logging
@@ -130,6 +131,22 @@ class DownloadResult:
     """Bytes transferred by this call; 0 if ``path`` was already complete."""
     resumed: bool
     """True if an earlier partial download was continued."""
+    final_url: str | None = None
+    """The address of the last response, after redirects; None if nothing was requested."""
+    status: int | None = None
+    """HTTP status of the last response (200, or 206 for a resumed download)."""
+    content_type: str | None = None
+    """``Content-Type`` of the last response, if it had one."""
+
+
+@dataclass(frozen=True)
+class _Transfer:
+    """What one request wrote and how the server answered it."""
+
+    written: int
+    final_url: str | None = None
+    status: int | None = None
+    content_type: str | None = None
 
 
 def _range_start(content_range: str | None) -> int | None:
@@ -207,7 +224,8 @@ class Downloader:
         failures = 0
         while True:
             try:
-                transferred += self._transfer(url, part)
+                last = self._transfer(url, part)
+                transferred += last.written
                 break
             except urllib.error.HTTPError as error:
                 if error.code < 500 and error.code != 429:
@@ -241,7 +259,17 @@ class Downloader:
             "downloaded",
             extra={"url": url, "path": str(dest), "bytes": transferred, "resumed": resumed},
         )
-        return DownloadResult(url, dest, dest.stat().st_size, sha256, transferred, resumed)
+        return DownloadResult(
+            url,
+            dest,
+            dest.stat().st_size,
+            sha256,
+            transferred,
+            resumed,
+            final_url=last.final_url,
+            status=last.status,
+            content_type=last.content_type,
+        )
 
     def _verify(self, path: Path, checksum: Checksum | None, sha256: str) -> None:
         if checksum is None:
@@ -296,8 +324,8 @@ class Downloader:
         parser.parse(text.splitlines())
         return parser
 
-    def _transfer(self, url: str, part: Path) -> int:
-        """Append the rest of ``url`` to ``part``; return the number of bytes written."""
+    def _transfer(self, url: str, part: Path) -> _Transfer:
+        """Append the rest of ``url`` to ``part``; return the bytes written and the response."""
         offset = part.stat().st_size if part.exists() else 0
         headers = {"Accept-Encoding": "identity"}
         if offset:
@@ -308,7 +336,7 @@ class Downloader:
             if error.code == 416 and offset:
                 total = _range_total(_header(error.headers, "Content-Range"))
                 if total == offset:
-                    return 0  # the partial file was already complete
+                    return _Transfer(0)  # the partial file was already complete
                 part.unlink()
                 raise _TransientError("range not satisfiable; restarting") from error
             raise
@@ -322,6 +350,9 @@ class Downloader:
             elif offset:
                 logger.info("server ignored the range request; restarting", extra={"url": url})
             expected = _header(response.headers, "Content-Length")
+            answer = _Transfer(
+                0, response.geturl(), response.status, _header(response.headers, "Content-Type")
+            )
             written = 0
             with part.open(mode) as handle:
                 while chunk := response.read(self.chunk_size):
@@ -329,7 +360,7 @@ class Downloader:
                     written += len(chunk)
         if expected is not None and expected.isdigit() and written != int(expected):
             raise _TransientError(f"short read: {written} of {expected} bytes")
-        return written
+        return dataclasses.replace(answer, written=written)
 
 
 def _header(headers: Message | None, name: str) -> str | None:

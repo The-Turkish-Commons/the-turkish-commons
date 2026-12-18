@@ -7,7 +7,7 @@ from typing import Any
 import pytest
 from datatrove.data import Document
 
-from synthetic import FakeLanguageIdentifier, make_record, toy_spam_rule
+from synthetic import FakeLanguageIdentifier, as_validated, make_record, toy_spam_rule
 from the_turkish_commons.core.language import LanguagePrediction
 from the_turkish_commons.core.script import (
     NON_LATIN_PARAGRAPH,
@@ -155,11 +155,11 @@ class TestSchemaV2:
         return make_record(8, pii_checked=True)
 
     def test_version(self) -> None:
-        assert SCHEMA_VERSION == "0.2.0"
+        assert SCHEMA_VERSION == "0.3.0"
 
     def test_valid_record(self) -> None:
         record = self.valid()
-        metadata = {**record["metadata"], "pipeline_version": "test"}
+        metadata = as_validated(record["metadata"])
         metadata.update(lid_score=0.97, non_latin_ratio=0.0312, quality_flags=["ascii_turkish"])
         assert validate_document(record["id"], record["text"], metadata) == []
         row = to_row(record["id"], record["text"], metadata)
@@ -183,13 +183,13 @@ class TestSchemaV2:
     )
     def test_invalid_values(self, change: dict[str, Any], error: str) -> None:
         record = self.valid()
-        metadata = {**record["metadata"], "pipeline_version": "test", **change}
+        metadata = as_validated(record["metadata"]) | change
         errors = [str(e) for e in validate_document(record["id"], record["text"], metadata)]
         assert error in errors
 
     def test_missing_flags(self) -> None:
         record = self.valid()
-        metadata = {**record["metadata"], "pipeline_version": "test"}
+        metadata = as_validated(record["metadata"])
         del metadata["quality_flags"]
         errors = [str(e) for e in validate_document(record["id"], record["text"], metadata)]
         assert "quality_flags:missing" in errors

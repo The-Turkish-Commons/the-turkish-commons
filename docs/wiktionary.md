@@ -90,8 +90,10 @@ v0.1-dev3 release had 785 such pages.
 `source_id = "wiktionary_tr"`; `source_doc_id` is the page ID; `url` is the entry page; `snapshot`
 is the dump name (`trwiktionary_content-<YYYYMMDD>`); `fetch_date` is the date the dump file was
 last written; `license = "CC-BY-SA-4.0"`, `rights_basis = "open_license"` (subset `cc_by_sa`);
-`attribution` is "Wiktionary contributors" with the page address. The interim shards also keep
-the page revision and the extraction counts.
+`attribution` is "Wiktionary contributors" with the page address; `license_evidence` is the
+[dump license page](https://dumps.wikimedia.org/legal.html). Each run needs a dated copy of that page, made with `ttc license-snapshot wiktionary` (`license_snapshot`
+in the configuration; `provenance.md`); documents carry its SHA-256 as `license_snapshot_sha256`
+and the SHA-256 of the page's wikitext as `content_sha256`. The interim shards also keep the page revision and the extraction counts.
 
 ## Running
 

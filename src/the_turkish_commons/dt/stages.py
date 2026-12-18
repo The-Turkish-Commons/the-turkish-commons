@@ -6,7 +6,8 @@ A source run has two stages:
    distributes whole files to tasks, so a single large dump would otherwise be
    one task; small shards let the next stage run in parallel and resume at a
    fine granularity. Documents the reader marked as rejected are dropped here,
-   with rejection records under the ``reader`` step.
+   with rejection records under the ``reader`` step. If the run has a copy of the
+   source's license page, every document gets its SHA-256.
 2. ``process``: shards go through the standard transforms (mojibake repair,
    normalization, PII masking), foreign-script marking, the source's filters
    (each dropping or only flagging), optional language identification and
@@ -49,6 +50,7 @@ from the_turkish_commons.dt.steps import (
     CoreFilter,
     CoreTransform,
     LanguageFilter,
+    LicenseSnapshotStamp,
     PiiMasker,
     ReaderRejections,
     SchemaValidator,
@@ -61,6 +63,7 @@ from the_turkish_commons.dt.writers import (
     rejection_writer,
     shard_writer,
 )
+from the_turkish_commons.license_snapshot import LicenseSnapshot
 from the_turkish_commons.provenance import (
     InputFile,
     RunManifest,
@@ -169,18 +172,24 @@ def build_split_stage(
     workers: int = 1,
     shard_size: int = DEFAULT_SHARD_SIZE,
     reader_config: dict[str, Any] | None = None,
+    license_snapshot: LicenseSnapshot | None = None,
 ) -> Stage:
-    """Stage 1: ``reader`` -> reader rejections -> JSONL shards in ``layout.shards_dir``.
+    """Stage 1: ``reader`` -> reader rejections -> [license page SHA-256] -> JSONL shards.
 
     ``reader_config`` should describe the reader's settings; it is recorded in
-    the manifest so that a resumed run cannot silently use different ones.
+    the manifest so that a resumed run cannot silently use different ones. With
+    ``license_snapshot``, every kept document gets the copy's SHA-256 as
+    ``license_snapshot_sha256``; its ``license_evidence`` must be the copied page.
     """
+    pipeline: list[PipelineStep | Callable[..., Any]] = [
+        reader,
+        ReaderRejections(rejection_writer(layout.rejections_dir, READER_STEP)),
+    ]
+    if license_snapshot is not None:
+        pipeline.append(LicenseSnapshotStamp(license_snapshot.evidence, license_snapshot.sha256))
+    pipeline.append(shard_writer(layout.shards_dir, max_file_size=shard_size))
     executor = LocalPipelineExecutor(
-        pipeline=[
-            reader,
-            ReaderRejections(rejection_writer(layout.rejections_dir, READER_STEP)),
-            shard_writer(layout.shards_dir, max_file_size=shard_size),
-        ],
+        pipeline=pipeline,
         tasks=tasks,
         workers=workers,
         logging_dir=str(layout.logs_dir(SPLIT_STAGE)),

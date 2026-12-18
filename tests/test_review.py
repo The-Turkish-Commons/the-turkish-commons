@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 import random
 from datetime import date
@@ -27,9 +28,12 @@ def row(doc_id: str, source_id: str, text: str, **fields: Any) -> dict[str, Any]
         "title": fields.pop("title", None),
         "snapshot": "2026-12-13",
         "fetch_date": date(2026, 12, 14),
+        "content_sha256": hashlib.sha256(text.encode()).hexdigest(),
         "rights_basis": "open_license",
         "license": "CC-BY-SA-4.0",
+        "license_url": fields.pop("license_url", None),
         "license_evidence": "https://example.org/license",
+        "license_snapshot_sha256": None,
         "attribution": None,
         "doc_type": fields.pop("doc_type", None),
         "rg_section": None,

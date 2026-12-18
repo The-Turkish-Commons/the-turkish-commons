@@ -5,7 +5,7 @@ from typing import Any
 import pyarrow as pa
 import pytest
 
-from synthetic import make_record
+from synthetic import as_validated, make_record
 from the_turkish_commons.schema import (
     ARROW_SCHEMA,
     FIELD_NAMES,
@@ -19,7 +19,7 @@ DOCS_SCHEMA = Path(__file__).resolve().parents[1] / "docs" / "schema.md"
 
 def valid_parts(**metadata_overrides: Any) -> tuple[str, str, dict[str, Any]]:
     record = make_record(1, pii_checked=True)
-    metadata = record["metadata"] | {"pipeline_version": "test"} | metadata_overrides
+    metadata = as_validated(record["metadata"] | metadata_overrides)
     return record["id"], record["text"], metadata
 
 
@@ -39,6 +39,14 @@ def test_valid_document_has_no_errors() -> None:
         ({"source_doc_id": "other"}, "id:mismatch"),
         ({"url": "ftp://example.org/x"}, "url:bad_scheme"),
         ({"url": None}, "url:missing"),
+        ({"content_sha256": None}, "content_sha256:missing"),
+        ({"content_sha256": "ABC"}, "content_sha256:bad_format"),
+        ({"content_sha256": "A" * 64}, "content_sha256:bad_format"),
+        ({"license_url": None}, "license_url:license_mismatch"),
+        ({"license_url": "https://example.org/license"}, "license_url:license_mismatch"),
+        ({"license_url": ""}, "license_url:empty"),
+        ({"license_snapshot_sha256": "x" * 64}, "license_snapshot_sha256:bad_format"),
+        ({"license_snapshot_sha256": ""}, "license_snapshot_sha256:empty"),
         ({"title": ""}, "title:empty"),
         ({"title": 5}, "title:bad_type"),
         ({"snapshot": "  "}, "snapshot:empty"),

@@ -10,11 +10,14 @@ uv run ttc release data/processed/v0.1-dev data/release/v0.1 --name v0.1
 
 ## What it does
 
-1. **Places.** The processed files must be in the layout `<subset>/<source_id>/<file>.parquet`
-   (`pipeline.md`); a file anywhere else, such as `<subset>/<counter>_<source_id>_<rank>.parquet`
-   from before decision F2-14, or an unknown subset stops the release. Every document must be in
-   the folder of its `source_id`, under the subset of its license; otherwise the release stops,
-   naming the file and the document, before it writes anything.
+1. **Schema and places.** Every processed file must have the schema this code writes
+   (`ttc_schema_version`, `schema.md`), so that a release holds one schema version; files written
+   by older code are released with that code. The files must be in the layout
+   `<subset>/<source_id>/<file>.parquet` (`pipeline.md`); a file anywhere else, such as
+   `<subset>/<counter>_<source_id>_<rank>.parquet` from before decision F2-14, or an unknown subset
+   stops the release. Every document must be in the folder of its `source_id`, under the subset of
+   its license; otherwise the release stops, naming the file and the document, before it writes
+   anything.
 2. **Title headings.** A document with a title gets `# <title>` and a blank line before its text
    (`core.release.titled_text`). A text whose first line or lines are the title gets none, so the
    title is not repeated; legislation opens with its title, sometimes over several lines. A text

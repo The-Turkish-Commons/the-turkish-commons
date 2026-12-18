@@ -138,9 +138,11 @@ and 4 of Rüştü Onur's.
 is the page; `doc_type = "work"`; `snapshot` is the dump name (`trwikisource_content-<YYYYMMDD>`);
 `fetch_date` is the date the dump file was last written; `license = "LicenseRef-Public-Domain"`,
 `rights_basis = "public_domain"` (subset `pd_official`); `license_evidence` points to the works
-list above; `attribution` is the author and "Wikisource contributors" with the page address. The
-interim shards also keep the page revision, the author's year of death, the year of first
-publication, the extraction counts and the left-out sections.
+list above, so there is no web page to copy and `license_snapshot_sha256` is null
+(`provenance.md`); `content_sha256` is the SHA-256 of the wikitext the text was extracted from,
+with the scan pages it transcludes put in place; `attribution` is the author and "Wikisource
+contributors" with the page address. The interim shards also keep the page revision, the author's
+year of death, the year of first publication, the extraction counts and the left-out sections.
 
 ## Running
 

@@ -33,7 +33,7 @@ from urllib.parse import urlencode
 
 from datatrove.data import Document
 
-from the_turkish_commons.core.ids import document_id
+from the_turkish_commons.core.ids import content_sha256, document_id
 from the_turkish_commons.core.wiki_extract import extract_article, to_markdown
 from the_turkish_commons.core.wikipedia import (
     WIKIDATA_HUMANS_QUERY,
@@ -48,7 +48,7 @@ from the_turkish_commons.download import Downloader, file_digest
 from the_turkish_commons.dt.steps import READER_STEP, mark_rejected
 from the_turkish_commons.sources import cirrus
 from the_turkish_commons.sources.cirrus import CirrusDumpReader
-from the_turkish_commons.sources.registry import SourceInputs, SourceSpec
+from the_turkish_commons.sources.registry import LicensePage, SourceInputs, SourceSpec
 
 logger = logging.getLogger(__name__)
 
@@ -165,6 +165,7 @@ class CirrusWikipediaReader(CirrusDumpReader):
             "title": title,
             "snapshot": snapshot,
             "fetch_date": fetch_date,
+            "content_sha256": content_sha256(record["source_text"]),
             "rights_basis": "open_license",
             "license": LICENSE,
             "license_evidence": LICENSE_EVIDENCE,
@@ -233,4 +234,5 @@ SOURCE = SourceSpec(
     build_reader=_build_reader,
     required_options=frozenset({"wikidata_humans"}),
     side_inputs=_side_inputs,
+    license_page=LicensePage(LICENSE_EVIDENCE),
 )

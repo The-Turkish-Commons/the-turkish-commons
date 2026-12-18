@@ -17,6 +17,11 @@ subset (and `cc0` for sentences under CC0).
   API reported and the SHA-256 of the file. Existing files are never overwritten, and a list whose
   length differs from the reported total is an error. Both files are side inputs of the run.
 
+- A dated copy of the downloads page, made with `ttc license-snapshot tatoeba` (`provenance.md`):
+  `license_snapshot` names it; it and its record are side inputs too. Documents carry its SHA-256
+  as `license_snapshot_sha256`, and the SHA-256 of the sentence text as given in the export as
+  `content_sha256`.
+
 See `configs/tatoeba_tur.toml`; `source_options.licenses` names the exceptions file.
 
 ## Documents

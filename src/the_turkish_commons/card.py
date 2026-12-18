@@ -153,9 +153,12 @@ FIELDS: tuple[tuple[str, str], ...] = (
     ("title", "Title, if the source has one"),
     ("snapshot", "Dump or snapshot the document comes from"),
     ("fetch_date", "Download date"),
+    ("content_sha256", "SHA-256 of the source content the document was made from, as taken"),
     ("rights_basis", "`public_domain`, `official_text` or `open_license`"),
     ("license", "SPDX identifier or `LicenseRef-*`"),
+    ("license_url", "Address of the license's legal text; null if it has none"),
     ("license_evidence", "What the license claim rests on"),
+    ("license_snapshot_sha256", "SHA-256 of the dated copy of the `license_evidence` page"),
     ("attribution", "Attribution required by CC BY and CC BY-SA licenses"),
     ("doc_type", "Document type, e.g. legislation type or `inflected_form`"),
     ("rg_section", "Official Gazette section"),
@@ -304,11 +307,18 @@ def dataset_card(record: Mapping[str, Any]) -> str:
         "",
         "## Licenses and attribution",
         "",
-        "Every document carries its `license`, `license_evidence` and, where the license asks "
-        "for it, its `attribution`. When you redistribute documents of the `cc_by` or `cc_by_sa` "
+        "Every document carries its `license`, the address of the license's text "
+        "(`license_url`), `license_evidence` and, where the license asks for it, its "
+        "`attribution`. When you redistribute documents of the `cc_by` or `cc_by_sa` "
         "configurations, keep their attribution and URL and name the license; adaptations of "
         "`cc_by_sa` documents must be shared under the same license. The rules for what may "
         f"enter the dataset are in the [content policy]({DOCS}/content-policy.md).",
+        "",
+        "Where the license rests on a web page, the run that took the documents kept a dated "
+        "copy of the page: `license_snapshot_sha256` identifies the copy, and "
+        "`content_sha256` the source content each document was made from. The records of the "
+        "copies and of the runs are in the `provenance/` folder of this repository "
+        f"([provenance records]({DOCS}/provenance.md)).",
         "",
         "The documents differ from their sources: they were extracted from the source markup, "
         "normalized and had personal data masked, and some parts were left out, as the processing "

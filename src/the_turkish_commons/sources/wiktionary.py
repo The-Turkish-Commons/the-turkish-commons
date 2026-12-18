@@ -23,7 +23,7 @@ from typing import Any
 
 from datatrove.data import Document
 
-from the_turkish_commons.core.ids import document_id
+from the_turkish_commons.core.ids import content_sha256, document_id
 from the_turkish_commons.core.wiktionary import (
     INFLECTED_FORM,
     entry_markdown,
@@ -34,7 +34,7 @@ from the_turkish_commons.core.wiktionary import (
 from the_turkish_commons.dt.steps import READER_STEP, mark_rejected
 from the_turkish_commons.sources import cirrus
 from the_turkish_commons.sources.cirrus import CirrusDumpReader
-from the_turkish_commons.sources.registry import SourceInputs, SourceSpec
+from the_turkish_commons.sources.registry import LicensePage, SourceInputs, SourceSpec
 
 SOURCE_ID = "wiktionary_tr"
 WIKI = "trwiktionary"
@@ -68,6 +68,7 @@ class CirrusWiktionaryReader(CirrusDumpReader):
             "title": title,
             "snapshot": snapshot,
             "fetch_date": fetch_date,
+            "content_sha256": content_sha256(source_text),
             "rights_basis": "open_license",
             "license": LICENSE,
             "license_evidence": LICENSE_EVIDENCE,
@@ -117,4 +118,5 @@ SOURCE = SourceSpec(
     description="Turkish Wiktionary entries from a CirrusSearch index dump",
     source_id=lambda options: SOURCE_ID,
     build_reader=_build_reader,
+    license_page=LicensePage(LICENSE_EVIDENCE),
 )

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import gzip
+import hashlib
 import json
 from datetime import date
 from pathlib import Path
@@ -66,9 +67,12 @@ def row(doc_id: str, source_id: str, text: str, **fields: Any) -> dict[str, Any]
         "title": fields.pop("title", None),
         "snapshot": "2026-12-13",
         "fetch_date": date(2026, 12, 14),
+        "content_sha256": hashlib.sha256(text.encode()).hexdigest(),
         "rights_basis": basis,
         "license": license_id,
+        "license_url": fields.pop("license_url", None),
         "license_evidence": "https://example.org/license",
+        "license_snapshot_sha256": None,
         "attribution": None,
         "doc_type": None,
         "rg_section": None,

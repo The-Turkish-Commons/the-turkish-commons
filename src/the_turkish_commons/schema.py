@@ -16,11 +16,11 @@ from typing import Any, TypeGuard
 import pyarrow as pa
 
 from the_turkish_commons.core.decision import is_valid_label
-from the_turkish_commons.core.ids import document_id
+from the_turkish_commons.core.ids import document_id, is_sha256
 from the_turkish_commons.core.language import is_valid_lang_code
 from the_turkish_commons.core.licenses import RightsBasis, license_rule
 
-SCHEMA_VERSION = "0.2.0"
+SCHEMA_VERSION = "0.3.0"
 
 PII_REDACTION = pa.struct(
     [
@@ -39,9 +39,12 @@ ARROW_SCHEMA = pa.schema(
         pa.field("title", pa.string()),
         pa.field("snapshot", pa.string(), nullable=False),
         pa.field("fetch_date", pa.date32(), nullable=False),
+        pa.field("content_sha256", pa.string(), nullable=False),
         pa.field("rights_basis", pa.string(), nullable=False),
         pa.field("license", pa.string(), nullable=False),
+        pa.field("license_url", pa.string()),
         pa.field("license_evidence", pa.string(), nullable=False),
+        pa.field("license_snapshot_sha256", pa.string()),
         pa.field("attribution", pa.string()),
         pa.field("doc_type", pa.string()),
         pa.field("rg_section", pa.string()),
@@ -181,6 +184,9 @@ def validate_document(doc_id: str, text: str, metadata: Mapping[str, Any]) -> li
         check.error("fetch_date", "missing")
     elif _parse_date(metadata["fetch_date"]) is None:
         check.error("fetch_date", "bad_format")
+    content = check.required_str("content_sha256")
+    if content is not None and not is_sha256(content):
+        check.error("content_sha256", "bad_format")
 
     rights_basis = check.required_str("rights_basis")
     if rights_basis is not None and rights_basis not in {basis.value for basis in RightsBasis}:
@@ -191,7 +197,13 @@ def validate_document(doc_id: str, text: str, metadata: Mapping[str, Any]) -> li
         check.error("license", "not_allowed")
     if rule is not None and rights_basis is not None and rights_basis != rule.rights_basis:
         check.error("rights_basis", "license_mismatch")
+    license_url = check.optional_str("license_url")
+    if rule is not None and license_url != rule.license_url:
+        check.error("license_url", "license_mismatch")
     check.required_str("license_evidence")
+    snapshot = check.optional_str("license_snapshot_sha256")
+    if snapshot is not None and not is_sha256(snapshot):
+        check.error("license_snapshot_sha256", "bad_format")
     attribution = check.optional_str("attribution")
     if rule is not None and rule.requires_attribution and attribution is None:
         check.error("attribution", "required")

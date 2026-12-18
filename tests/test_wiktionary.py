@@ -12,7 +12,12 @@ import pyarrow.parquet as pq
 import pytest
 from datatrove.data import Document
 
-from synthetic import read_jsonl_gz
+from synthetic import (
+    LICENSE_PAGE_SHA256,
+    read_jsonl_gz,
+    snapshot_inputs,
+    write_license_snapshot,
+)
 from the_turkish_commons.config import parse_config
 from the_turkish_commons.core.ids import document_id
 from the_turkish_commons.core.wiktionary import (
@@ -315,13 +320,15 @@ def test_dump_names() -> None:
 
 
 def test_run(tmp_path: Path, raw_dir: Path) -> None:
+    write_license_snapshot(raw_dir, SOURCE.license_page)
     data = {
         "source": "wiktionary",
         "snapshot": "20261213",
         "run_id": "test-run",
         "version": "v0.0",
         "data_dir": str(tmp_path / "data"),
-        "inputs": [{"path": str(raw_dir / DUMP)}],
+        "inputs": [{"path": str(raw_dir / DUMP)}, *snapshot_inputs(raw_dir)],
+        "license_snapshot": "license.html",
     }
     result = run_source(parse_config(data, tmp_path))
     rows = {
@@ -332,6 +339,7 @@ def test_run(tmp_path: Path, raw_dir: Path) -> None:
     assert set(rows) == {"taşkuş", "gelmiyorlar"}
     assert rows["gelmiyorlar"]["text"].startswith("## Eylem\n\n1. gelmek sözcüğünün")
     assert (rows["taşkuş"]["doc_type"], rows["gelmiyorlar"]["doc_type"]) == (ENTRY, INFLECTED_FORM)
+    assert {row["license_snapshot_sha256"] for row in rows.values()} == {LICENSE_PAGE_SHA256}
     rejections = read_jsonl_gz(sorted((result.interim_dir / "rejections").rglob("*.jsonl.gz")))
     assert [(r["step"], r["reason"], r["id"]) for r in rejections] == [
         ("reader", "no_definitions", document_id("wiktionary_tr", "6"))
