@@ -111,10 +111,10 @@ class CirrusWikisourceReader(CirrusDumpReader):
         headers: dict[str, Header] = {}
         indexes_of: dict[str, set[str]] = {}
         for record in self._content_records(filepath):
-            if record.get("namespace") != 0:
+            if record["namespace"] != 0:
                 continue
-            title = str(record["title"])
-            source_text = str(record.get("source_text") or "")
+            title = record["title"]
+            source_text = record["source_text"]
             if "/" not in title:
                 headers[title] = header(source_text)
             indexes = referenced_indexes(source_text)
@@ -130,11 +130,11 @@ class CirrusWikisourceReader(CirrusDumpReader):
         numbers: dict[str, list[int]] = defaultdict(list)
         kept: list[dict[str, Any]] = []
         for record in self._content_records(filepath, count=True):
-            if record.get("namespace") == PAGE_NAMESPACE:
-                title = str(record["title"])
+            if record["namespace"] == PAGE_NAMESPACE:
+                title = record["title"]
                 index, _, number = title.rpartition("/")
                 if index in needed and number.isdigit():
-                    pages[title] = str(record.get("source_text") or "")
+                    pages[title] = record["source_text"]
                     numbers[index].append(int(number))
                 continue
             if self._work(record, headers) is None:
@@ -153,9 +153,13 @@ class CirrusWikisourceReader(CirrusDumpReader):
     def _content_records(self, filepath: str, *, count: bool = False) -> Iterator[dict[str, Any]]:
         """Primary pages of the main namespace (wikitext) and page namespace (proofread-page).
 
-        With ``count``, every other page (a redirect, another namespace) is counted as
-        ``skipped_not_article``; only the last pass counts, so each page counts once.
+        Records that break the input contract (``cirrus.InputContract``) are not
+        yielded. With ``count``, every other page (a redirect, another namespace) is
+        counted as ``skipped_not_article`` and the contract counts go to the stats; only
+        the last pass counts, so each page counts once. Either pass raises when the dump
+        format looks changed.
         """
+        contract = cirrus.InputContract(filepath)
         with self.data_folder.open(filepath, "r", compression=self.compression) as handle:
             for line_number, line in enumerate(handle):
                 try:
@@ -166,17 +170,30 @@ class CirrusWikisourceReader(CirrusDumpReader):
                     raise ValueError("a dump line is not a JSON object")
                 if set(record) == {"index"}:
                     continue
-                if record.get("page_type") != "primary" or record.get(
+                contract.pages += 1
+                if not contract.check(record, cirrus.PAGE_FIELDS, line_number):
+                    continue
+                if record["page_type"] == "primary":
+                    contract.primary += 1
+                    if not contract.check(record, cirrus.PRIMARY_FIELDS, line_number):
+                        continue
+                if record["page_type"] != "primary" or record[
                     "content_model"
-                ) != _CONTENT_MODEL.get(record.get("namespace")):
+                ] != _CONTENT_MODEL.get(record["namespace"]):
                     if count:
                         self.stat_update("skipped_not_article")
                     continue
+                if not contract.check(record, cirrus.CONTENT_FIELDS, line_number):
+                    continue
                 yield record
+        if count:
+            self.finish_contract(contract)
+        else:
+            contract.finish()
 
     @staticmethod
     def _work(record: Mapping[str, Any], headers: Mapping[str, Header]) -> Work | None:
-        title = str(record["title"])
+        title = record["title"]
         author = headers.get(work_root(title), Header(None, None)).author
         return selected_work(title, author)
 
@@ -205,7 +222,7 @@ class CirrusWikisourceReader(CirrusDumpReader):
         numbers: Mapping[str, list[int]],
         snapshot_year: int,
     ) -> Document:
-        title = str(record["title"])
+        title = record["title"]
         source_doc_id = str(record["page_id"])
         url = page_url(title)
         work = self._work(record, headers)
@@ -228,7 +245,7 @@ class CirrusWikisourceReader(CirrusDumpReader):
             "lang": None,
             "lang_score": None,
             "lid_score": None,
-            "revision": record.get("version"),
+            "revision": record["version"],
         }
         document = Document(text="", id=document_id(SOURCE_ID, source_doc_id), metadata=metadata)
         if work is not None:
@@ -252,7 +269,7 @@ class CirrusWikisourceReader(CirrusDumpReader):
             self.stat_update(excluded.reason)
             mark_rejected(document, READER_STEP, excluded.reason, excluded.detail)
             return document
-        source_text = str(record.get("source_text") or "")
+        source_text = record["source_text"]
         if is_contents_page(source_text, title):
             self.stat_update("contents_page")
             mark_rejected(document, READER_STEP, "contents_page", None)
@@ -272,7 +289,7 @@ class CirrusWikisourceReader(CirrusDumpReader):
             self.stat_update("pages_expanded")
         try:
             extraction = extract_article(
-                str(record.get("text") or ""), indented_paragraphs(expanded), WIKISOURCE_OPTIONS
+                record["text"], indented_paragraphs(expanded), WIKISOURCE_OPTIONS
             )
         except Exception as error:  # one unparsable page must not stop the dump
             mark_rejected(document, READER_STEP, "extraction_error", type(error).__name__)

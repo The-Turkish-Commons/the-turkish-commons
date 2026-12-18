@@ -9,7 +9,9 @@ MediaWiki rendered it, with every template expanded, on one line (`text`).
 The code is `the_turkish_commons.core.wikibooks` (page rules) and the `wikibooks` source
 (`the_turkish_commons.sources.wikibooks`), which runs them on a dump with `ttc run`. The text is
 extracted like a Wikipedia article's (`the_turkish_commons.core.wiki_extract`), and the reading of
-CirrusSearch dumps is shared with Wikipedia and Wiktionary (`the_turkish_commons.sources.cirrus`).
+CirrusSearch dumps is shared with Wikipedia and Wiktionary (`the_turkish_commons.sources.cirrus`). Its
+records are checked against the [input contract](wikipedia.md#input-contract) before they are
+read.
 
 ## Pages
 
