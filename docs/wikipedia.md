@@ -320,9 +320,13 @@ Pages are excluded (and recorded as rejections) when they are:
     means kept. With several birth dates, the latest one counts.
 
 The Wikidata part needs the humans with a Turkish Wikipedia article and no date of death, with
-their dates of birth: the result of `WIKIDATA_HUMANS_QUERY` in
+the years of their dates of birth: the result of `WIKIDATA_HUMANS_QUERY` in
 `the_turkish_commons.core.wikipedia`, run on a QLever Wikidata endpoint and saved as TSV
-(`?item`, `?birth`) by `ttc wikidata-humans` (below).
+(`?item`, `?birth`) by `ttc wikidata-humans` (below). The query asks for the year alone
+(`YEAR(?date)`): the rule needs nothing more, and the list is published with the release's
+records (`provenance.md`), so it holds the QID and birth year of people who may be alive, and no
+full dates. A birth value that is not a year, such as a full date from the query used for v0.1,
+is an error. An unknown date of birth has no year and counts as no date of birth.
 
 ## Running
 

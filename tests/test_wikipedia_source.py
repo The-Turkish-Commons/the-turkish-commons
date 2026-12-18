@@ -47,10 +47,10 @@ MODIFIED = 1_797_242_400  # 2026-12-14T10:00:00Z
 # Invented pages and people; QIDs are synthetic.
 HUMANS_TSV = (
     f"{WIKIDATA_HUMANS_HEADER}\n"
-    "<http://www.wikidata.org/entity/Q901>\t1980-01-01T00:00:00Z\n"
-    "<http://www.wikidata.org/entity/Q902>\t1950-05-05T00:00:00Z\n"
-    "<http://www.wikidata.org/entity/Q903>\t1850-01-01T00:00:00Z\n"
-    "<http://www.wikidata.org/entity/Q904>\t1940-01-01T00:00:00Z\n"
+    "<http://www.wikidata.org/entity/Q901>\t1980\n"
+    "<http://www.wikidata.org/entity/Q902>\t1950\n"
+    "<http://www.wikidata.org/entity/Q903>\t1850\n"
+    "<http://www.wikidata.org/entity/Q904>\t1940\n"
 )
 
 
