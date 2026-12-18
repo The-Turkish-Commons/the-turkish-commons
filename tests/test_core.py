@@ -85,3 +85,18 @@ class TestLicenses:
     def test_attribution_required_exactly_for_by_licenses(self) -> None:
         for license_id, rule in ALLOWED_LICENSES.items():
             assert rule.requires_attribution == ("CC-BY" in license_id)
+
+    def test_open_licenses_have_their_legal_text(self) -> None:
+        for rule in ALLOWED_LICENSES.values():
+            if rule.rights_basis is RightsBasis.OPEN_LICENSE:
+                assert rule.license_url is not None
+                assert rule.license_url.startswith("https://creativecommons.org/")
+                assert rule.license_url.endswith("/legalcode")
+            else:
+                assert rule.license_url is None
+        tatoeba = license_rule(CC_BY_2_0_FR)
+        assert tatoeba is not None
+        assert tatoeba.license_url == "https://creativecommons.org/licenses/by/2.0/fr/legalcode"
+        by_sa = license_rule("CC-BY-SA-4.0")
+        assert by_sa is not None
+        assert by_sa.license_url == "https://creativecommons.org/licenses/by-sa/4.0/legalcode"

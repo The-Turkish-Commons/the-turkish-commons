@@ -8,8 +8,9 @@ The goal is to give the community a Turkish corpus that can be used for language
 tokenizer research and NLP research without uncertainty about where the text came from or under
 which terms it can be reused.
 
-> **Status: pre-alpha.** We are building the shared pipeline infrastructure (Phase 0). No dataset
-> has been released yet.
+> **Status:** v0.1 is published on Hugging Face as
+> [the-turkish-commons/the-turkish-commons](https://huggingface.co/datasets/the-turkish-commons/the-turkish-commons).
+> The pipelines are under active development.
 
 ## Principles
 
@@ -29,16 +30,16 @@ See [docs/content-policy.md](docs/content-policy.md) for the full inclusion rule
 for how pipelines run and resume, and [docs/wikipedia.md](docs/wikipedia.md) for how Wikipedia
 articles are extracted.
 
-## Planned v0.1 sources
+## v0.1 sources
 
 | Source | Basis | Subset |
 |---|---|---|
-| Turkish Wikipedia (articles only, excluding living-person biographies) | CC BY-SA 4.0 | `cc_by_sa` |
+| Turkish Wikipedia (articles only, excluding living-person biographies) | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/legalcode) | `cc_by_sa` |
 | Turkish legislation named in FSEK Art. 31 (kanun, tüzük, yönetmelik, tebliğ, genelge) | Official text | `pd_official` |
-| Turkish Wiktionary (definitions and editor examples; quotations removed) | CC BY-SA | `cc_by_sa` |
-| Turkish Wikibooks | CC BY-SA | `cc_by_sa` |
-| Tatoeba Turkish sentences (per-sentence attribution) | CC BY 2.0 FR | `cc_by` |
-| Turkish Wikisource (original Turkish works by authors who died in 1955 or earlier) | Public domain, served under CC BY-SA | `cc_by_sa` |
+| Turkish Wiktionary (definitions and editor examples; quotations removed) | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/legalcode) | `cc_by_sa` |
+| Turkish Wikibooks | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/legalcode) | `cc_by_sa` |
+| Tatoeba Turkish sentences (per-sentence attribution) | [CC BY 2.0 FR](https://creativecommons.org/licenses/by/2.0/fr/legalcode) | `cc_by` |
+| Turkish Wikisource (original Turkish works by authors who died in 1955 or earlier) | Public domain | `pd_official` |
 
 ## Repository layout
 
