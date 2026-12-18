@@ -114,14 +114,31 @@ chapters, beside its header box, is a table of contents and is rejected as `cont
 
 ## Text
 
-The text is extracted with Wikipedia's A+ method (`wikipedia.md`), with two Wikisource options
+The text is extracted with Wikipedia's A+ method (`wikipedia.md`), with four Wikisource options
 (`WIKISOURCE_OPTIONS`):
 
-- **Layout templates.** Templates that only place or size text (`Orta`, `Center`, `Block center`,
-  `Sola hizala`, `Smaller`, `Larger`, `Büyük`, `Küçük`, `Serif`, ...) show their text, so a
-  centred heading or verse stays in the text.
+- **Layout templates.** Templates that only place, size or style text show their text, so a
+  centred heading, a right-aligned dateline or signature and an indented passage stay in the
+  text: `Orta`, `Center`, `Block center`, `Sola hizala`, `Sağa hizala`, `Right`,
+  `Sağda yüzen metin`, the size templates (`Smaller` to `Xxxx-larger`, `Büyük`, `Küçük`),
+  `Kısa-büyük harfler`, `Paragraf başı büyük harf`, `El Yazısı` and `Serif` show their first
+  parameter; `Metin girintisi` (`{{metin girintisi|1em|...}}`) shows its second, after the
+  indent.
+- **Columns.** `Rh`, `RunningHeader` and `Rh/5` set out one line in columns (telegram headers,
+  rows of signatures); they show all their columns, left to right.
+- **Spacers.** `Gap` and `Bb` only add blank space (an empty `<span>`), so the search text runs
+  the words on either side together (`Ali{{gap|3em}}Fuat` is `AliFuat` there). They leave
+  nothing, so the line is found in the search text; read as a template, they hid such lines
+  from it, and the text around them came out twice (once from each text). The run-together
+  words stay as the search text has them (`KumandanıKâzım`): 58 gaps in İstiklâl Harbimizin
+  Esasları on the 2026-12-13 dump.
 - **Header and footer.** `Eser başlığı`, `Eser` and `Eser son` (the work's header and navigation
   footer) are cut out of the text.
+
+Footnotes (`<ref>`) are left out, as in Wikipedia: a transcription's footnote may be the
+author's, the edition's editor's or a Wikisource contributor's, and only the author's text is
+in the public domain. On the 2026-12-13 dump this leaves out the notes of 3 kept documents
+(the two chapters of Aksak Timur'un Devlet Politikası and İstiklâl Harbimizin Esasları).
 
 Poems (`<poem>`) keep their lines; stanzas are paragraphs. A page with no text left is rejected as
 `empty_text`; one that cannot be parsed, as `extraction_error`. The scan tag can also be written
@@ -131,7 +148,7 @@ their text in place. An index that is a single image (`Ahmetler.png`) has one pa
 number, which the reader does not read yet; on the 2026-12-13 dump every listed page that shows
 such an image is held as `scan_not_reviewed` (above), so nothing is lost.
 
-On the 2026-12-13 dump the reader keeps 147 pages (737,115 characters): 11 pages of the listed
+On the 2026-12-13 dump the reader keeps 147 pages (734,561 characters): 11 pages of the listed
 works (İstanbul'da Semai Kahveleri ve Meydan Şairleri is held), 132 of Orhan Veli Kanık's poems
 and 4 of Rüştü Onur's.
 
