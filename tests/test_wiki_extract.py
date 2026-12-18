@@ -23,6 +23,7 @@ from the_turkish_commons.core.wikitext import (
     Code,
     Line,
     SectionHeading,
+    WikitextOptions,
     heading_key,
     page_structure,
 )
@@ -172,6 +173,53 @@ def test_inline_template_output_is_kept() -> None:
     wikitext = "Dağın yüksekliği {{convert|3000|m}} olarak ölçülmüştür."
     search_text = "Dağın yüksekliği 3.000 metre (9.800 ft) olarak ölçülmüştür."
     assert to_markdown(extract_article(search_text, wikitext).blocks) == search_text
+
+
+def test_unclosed_paragraph_tags_are_spaces() -> None:
+    # mwparserfromhell leaves an unclosed <p> as text; MediaWiki starts a paragraph there.
+    wikitext = "Telgraf şöyle başlıyordu: Erzurum<p>20/6/335</p>, gayet müstaceldir.<P>Son.\n"
+    search_text = "Telgraf şöyle başlıyordu: Erzurum 20/6/335 , gayet müstaceldir. Son."
+    markdown = to_markdown(extract_article(search_text, wikitext).blocks)
+    assert "<" not in markdown
+    assert "Erzurum 20/6/335" in markdown and "müstaceldir. Son." in markdown
+    # At the start of a line the tag leaves nothing: a line that starts with a space
+    # would be preformatted text, which keeps its wrapped lines apart.
+    wikitext = (
+        "Giriş cümlesi burada.\n\n<p >2018-19 sezonunda oynadığı 26\nmaçta 13 galibiyet aldı.\n"
+    )
+    search_text = "Giriş cümlesi burada. 2018-19 sezonunda oynadığı 26 maçta 13 galibiyet aldı."
+    lines = [line for line in page_structure(wikitext).elements if isinstance(line, Line)]
+    assert [line.pieces for line in lines] == [(), ()]  # no preformatted parts
+    assert to_markdown(extract_article(search_text, wikitext).blocks) == (
+        "Giriş cümlesi burada.\n\n2018-19 sezonunda oynadığı 26 maçta 13 galibiyet aldı."
+    )
+
+
+def test_spacer_templates_leave_nothing() -> None:
+    # {{gap}} renders as an empty <span>: the search text runs the words together.
+    wikitext = (
+        "Altında imzalar vardı.\n\n15 K. Kumandanı{{gap|1em}}Kâzım Karabekir\n\n"
+        "Sadrazam Paristen kovulmuştu ve İstanbuldan geçen ricalı siyasiye beyanat verdi.\n"
+    )
+    search_text = (
+        "Altında imzalar vardı. 15 K. KumandanıKâzım Karabekir Sadrazam Paristen kovulmuştu "
+        "ve İstanbuldan geçen ricalı siyasiye beyanat verdi."
+    )
+    spacers = WikitextOptions(spacers=frozenset({"Gap"}))
+    lines = [
+        element.tokens
+        for element in page_structure(wikitext, spacers).elements
+        if isinstance(element, Line)
+    ]
+    assert list(lines[1]) == ["15", "K", "KumandanıKâzım", "Karabekir"]
+    extraction = extract_article(search_text, wikitext, spacers)
+    assert extraction.stats.lines_located == 3
+    markdown = to_markdown(extraction.blocks)
+    assert markdown.count("Sadrazam Paristen kovulmuştu") == 1
+    assert markdown.count("Karabekir") == 1
+    # Without the option, each spacer is a template mark in the line's tokens.
+    default = [line for line in page_structure(wikitext).elements if isinstance(line, Line)]
+    assert TEMPLATE_MARK in default[1].tokens
 
 
 def test_gallery_captions_are_cut() -> None:

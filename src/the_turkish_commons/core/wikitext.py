@@ -64,6 +64,8 @@ _REMOVED_TAGS = frozenset(
 )
 # Code blocks, kept verbatim as fenced Markdown; ``inline`` ones are kept as text.
 _CODE_TAGS = frozenset({"syntaxhighlight", "source", "pre"})
+# An unclosed paragraph tag, which the parser leaves as text: <p>, </p>, <p class="x">.
+_PARAGRAPH_TAG = re.compile(r"</?p(?:\s[^<>]*)?/?>", re.IGNORECASE)
 # Tags whose rendered output is in the search text: they leave a mark like templates.
 _MARKED_TAGS = frozenset(
     {
@@ -289,6 +291,14 @@ class WikitextOptions:
     blocks: frozenset[str] = frozenset()
     """Layout templates whose text is a paragraph of its own (a quotation), not part of
     the line around it."""
+    columns: frozenset[str] = frozenset()
+    """Templates that set out text in columns on one line (``{{rh|left|center|right}}``):
+    they show all their parameters, the positional ones and then ``left``, ``center`` and
+    ``right``, separated by spaces."""
+    spacers: frozenset[str] = frozenset()
+    """Templates that only add blank space (``{{gap|1em}}``, an empty ``<span>``): they
+    leave nothing, as in the search text, which runs the words on either side together
+    (``Ali{{gap|3em}}Fuat`` is ``AliFuat`` there), so the line can be found in it."""
 
 
 DEFAULT_OPTIONS = WikitextOptions()
@@ -770,6 +780,24 @@ def _scrub(code: Wikicode, tables: list[_Collected] | None, options: WikitextOpt
                 _scrub(node.text, tables, options)
         elif isinstance(node, ExternalLink) and node.title is not None:
             _scrub(node.title, tables, options)
+        elif isinstance(node, Text) and "<" in node.value:
+            index = code.index(node)
+            line_start = index == 0 or str(code.nodes[index - 1]).endswith("\n")
+            node.value = _paragraph_tags_as_spaces(node.value, line_start)
+
+
+def _paragraph_tags_as_spaces(text: str, line_start: bool) -> str:
+    """An unclosed ``<p>`` or ``</p>``, which mwparserfromhell leaves as text (MediaWiki
+    starts a paragraph there, ``Erzurum<p>20/6/335``), as a space, like ``<br>``; at the
+    start of a line (``line_start`` for the start of ``text``), as nothing, because a
+    line that starts with a space is preformatted text."""
+
+    def replace(match: re.Match[str]) -> str:
+        start = match.start()
+        at_line_start = text[start - 1] == "\n" if start else line_start
+        return "" if at_line_start else " "
+
+    return _PARAGRAPH_TAG.sub(replace, text)
 
 
 def template_key(name: object) -> str:
@@ -782,10 +810,17 @@ def template_key(name: object) -> str:
 def _scrub_template(
     code: Wikicode, node: Template, tables: list[_Collected] | None, options: WikitextOptions
 ) -> None:
-    key = template_key(node.name) if options.layout or options.cut else ""
+    named = options.layout or options.cut or options.columns or options.spacers
+    key = template_key(node.name) if named else ""
     parameter = _shown_parameter(node, options.layout.get(key, ()))
     if key in options.cut:
         code.replace(node, Text(f"\n\n{_CUT}\n\n"), recursive=False)
+    elif key in options.spacers:
+        code.remove(node, recursive=False)
+    elif key in options.columns:
+        shown = mwparserfromhell.parse(" ".join(_column_texts(node)))
+        _scrub(shown, tables, options)
+        code.replace(node, shown, recursive=False)
     elif parameter is not None:
         shown = node.get(parameter).value
         _scrub(shown, tables, options)
@@ -795,6 +830,18 @@ def _scrub_template(
         code.replace(node, shown, recursive=False)
     else:
         code.replace(node, Text(TEMPLATE_MARK), recursive=False)
+
+
+def _column_texts(node: Template) -> list[str]:
+    """The non-empty parameters of a column template: positional ones in order, then
+    ``left``, ``center`` and ``right``."""
+    positional = sorted(
+        (param for param in node.params if str(param.name).strip().isdigit()),
+        key=lambda param: int(str(param.name).strip()),
+    )
+    named = [node.get(name) for name in ("left", "center", "right") if node.has(name)]
+    texts = (str(param.value).strip() for param in (*positional, *named))
+    return [text for text in texts if text]
 
 
 def _shown_parameter(node: Template, names: str | tuple[str, ...]) -> str | None:
