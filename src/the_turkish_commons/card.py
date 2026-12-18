@@ -8,6 +8,7 @@ are kept in ``SOURCES``; counts come from the record.
 
 from __future__ import annotations
 
+import re
 from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Any
@@ -231,15 +232,16 @@ def dataset_card(record: Mapping[str, Any]) -> str:
         "",
         "## Sources",
         "",
-        "| Source | Configuration | Documents | Words | Characters | License |",
-        "|---|---|---|---|---|---|",
+        "| Source | Configuration | Snapshot | Documents | Words | Characters | License |",
+        "|---|---|---|---|---|---|---|",
     ]
     for entry in sources:
         info = SOURCES.get(entry["source_id"])
         name = f"[{info.name}]({info.home})" if info else f"`{entry['source_id']}`"
         license_text = _linked_license(info) if info else ""
+        snapshot = ", ".join(f"`{value}`" for value in entry.get("snapshots", []))
         lines.append(
-            f"| {name} | `{entry['subset']}` | {entry['documents']:,} | "
+            f"| {name} | `{entry['subset']}` | {snapshot} | {entry['documents']:,} | "
             f"{_count(entry, 'words')} | {entry['characters']:,} | {license_text} |"
         )
     lines += _loading(subsets, sources)
@@ -340,8 +342,33 @@ def dataset_card(record: Mapping[str, Any]) -> str:
         "people are left out of Wikipedia, but mistakes are possible. To ask for a document to "
         f"be removed, follow the [takedown process]({DOCS}/takedown.md).",
         "",
+        *_citation(record),
     ]
     return "\n".join(lines)
+
+
+def _citation(record: Mapping[str, Any]) -> list[str]:
+    """A BibTeX entry for the release; the sources are credited as their licenses ask."""
+    name = str(record["name"])
+    key = "the_turkish_commons_" + re.sub(r"[^0-9A-Za-z]+", "_", name).strip("_")
+    year = str(record.get("created_at", ""))[:4]
+    return [
+        "## Citation",
+        "",
+        "If you use this dataset, cite the release, and credit the sources as their licenses "
+        "require (see Licenses and attribution above):",
+        "",
+        "```bibtex",
+        f"@misc{{{key},",
+        "  title        = {The Turkish Commons},",
+        "  author       = {{The Turkish Commons contributors}},",
+        *([f"  year         = {{{year}}},"] if year.isdigit() else []),
+        f"  howpublished = {{\\url{{https://huggingface.co/datasets/{HUB_DATASET}}}}},",
+        f"  note         = {{Release {name}}}",
+        "}",
+        "```",
+        "",
+    ]
 
 
 def _published(subsets: Mapping[str, Mapping[str, int]]) -> list[str]:

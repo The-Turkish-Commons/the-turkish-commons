@@ -40,7 +40,8 @@ data/release/<name>/
   <subset>/<source_id>/<file>.parquet   the kept documents, same paths and schema as processed
   rejections/exact_duplicate.jsonl.gz   the copies left out
   release.json                          inputs and outputs with SHA-256, counts per subset and source,
-                                        documents per quality flag and source
+                                        the snapshots of each source's kept documents, documents per
+                                        quality flag and source
   README.md                             the dataset card
 ```
 
@@ -50,9 +51,10 @@ directory or `.partial` directory is never overwritten.
 The dataset card (`the_turkish_commons.card`) has YAML metadata with one configuration per subset
 that has documents (`config_name`, `data_files: <subset>/*/*.parquet`); there is no default
 configuration and no configuration per source, so no configuration crosses a license boundary. Then
-come the subsets and sources with their counts, how to load a configuration, one source
-(`data_dir="<subset>/<source_id>"`) or several configurations (a `data_files` list), the fields, the
-processing, known limitations per source, license obligations and the takedown process. Facts about
+come the subsets and sources with their counts and snapshots, how to load a configuration, one
+source (`data_dir="<subset>/<source_id>"`) or several configurations (a `data_files` list), the
+fields, the processing, known limitations per source, license obligations, the takedown process and
+a BibTeX entry for the release (no DOI: one is only minted by a decision of the project owner). Facts about
 each source are kept in `card.SOURCES`; a new source needs an entry there, with the ID of its
 license (`license_id`). CC licenses ask that a copy or the address of the license go with the
 documents, so the card links the legal text of every open license, in the sources table and once
