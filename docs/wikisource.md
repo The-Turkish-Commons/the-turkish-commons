@@ -61,9 +61,10 @@ rejected as `scan_not_reviewed`, with the index files in the detail, until the w
 of its own in `WORKS`. A scan can be a later edition, or print a work first published after the
 author's death, which counts its term from that publication. The magazine scan behind Orhan Veli
 Kanık's "Bayrak" says the poem was found in his handwriting and, it believes, never published
-before. On the 2026-12-13 dump three pages are held this way: "Bayrak" and "Orhan Veli" (both
-from `Papirüs dergisinden Orhan Veli şiirleri.pdf`) and "İstanbul'u Dinliyorum"; their index
-pages name no year.
+before. On the 2026-12-13 dump 13 pages are held this way: "Bayrak" and "Orhan Veli" (both
+from `Papirüs dergisinden Orhan Veli şiirleri.pdf`) and "İstanbul'u Dinliyorum", whose index
+pages name no year, and 10 pages that show a single image with the parser-function form of the
+tag (see Text below): 9 of Orhan Veli Kanık's poems and his article Ezan Üstüne.
 
 A page belongs to a work by its title up to the first `/` (`Kürk Mantolu Madonna/Ek` is part of
 `Kürk Mantolu Madonna`). The author comes from the work's header template (`Eser başlığı` or
@@ -123,10 +124,12 @@ The text is extracted with Wikipedia's A+ method (`wikipedia.md`), with two Wiki
   footer) are cut out of the text.
 
 Poems (`<poem>`) keep their lines; stanzas are paragraphs. A page with no text left is rejected as
-`empty_text`; one that cannot be parsed, as `extraction_error`. The parser-function form of the
-scan tag, `{{#tag:pages||index=...}}`, is not expanded: 9 of Orhan Veli Kanık's poems and his
-article Ezan Üstüne show their scan that way and, with no text of their own, are rejected as
-`empty_text`.
+`empty_text`; one that cannot be parsed, as `extraction_error`. The scan tag can also be written
+as a parser function, `{{#tag:pages||index=...|from=...|to=...}}`; it is read as the
+`<pages>` tag it stands for (`tag_pages_as_tags`), both to find the scans a page shows and to put
+their text in place. An index that is a single image (`Ahmetler.png`) has one page with no
+number, which the reader does not read yet; on the 2026-12-13 dump every listed page that shows
+such an image is held as `scan_not_reviewed` (above), so nothing is lost.
 
 On the 2026-12-13 dump the reader keeps 147 pages (737,115 characters): 11 pages of the listed
 works (İstanbul'da Semai Kahveleri ve Meydan Şairleri is held), 132 of Orhan Veli Kanık's poems

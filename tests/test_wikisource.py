@@ -37,6 +37,7 @@ from the_turkish_commons.core.wikisource import (
     public_domain_until,
     referenced_indexes,
     selected_work,
+    tag_pages_as_tags,
     term_start,
     transcluded_text,
 )
@@ -228,6 +229,22 @@ def test_expand_pages() -> None:
     assert expand_pages("Düz metin.", SCANS, available) == "Düz metin."
 
 
+def test_the_parser_function_form_is_read_as_the_tag() -> None:
+    source = (
+        "{{eser|başlık=Ahmetler|yazar=Orhan Veli Kanık}}\n"
+        '{{#tag:pages||index="Ahmetler.png" \n |from= Ahmetler.png\n |to= Ahmetler.png\n}}'
+    )
+    assert tag_pages_as_tags(source) == (
+        "{{eser|başlık=Ahmetler|yazar=Orhan Veli Kanık}}\n"
+        '<pages index="Ahmetler.png" from="Ahmetler.png" to="Ahmetler.png" />'
+    )
+    assert referenced_indexes(source) == {"Ahmetler.png"}
+    numbered = "{{ #Tag:Pages | | index=kitap.pdf|from=1|to=1}}"
+    assert referenced_indexes(numbered) == {"Kitap.pdf"}
+    assert expand_pages(numbered, SCANS, available).strip() == "Kapak sayfası."
+    assert tag_pages_as_tags("{{#tag:poem|Bir dize}}") == "{{#tag:poem|Bir dize}}"
+
+
 # --- reader -------------------------------------------------------------------------------
 
 
@@ -339,6 +356,14 @@ PAGES = [
     ),
     page(16, "Bayrak", MAGAZINE_POEM_SOURCE, "Bayrak Orhan Veli Kanık Ey kardeşim!"),
     scan(17, "Dergi.pdf/1", "Ey kardeşim!"),
+    # A scan shown with the parser function form: held like the tag (decision of #63).
+    page(
+        18,
+        "Ahmetler",
+        "{{eser|başlık=Ahmetler|yazar=Orhan Veli Kanık}}\n"
+        "{{#tag:pages||index=Ahmetler.png|from=Ahmetler.png|to=Ahmetler.png}}\n",
+        "Ahmetler Orhan Veli Kanık",
+    ),
 ]
 
 
@@ -381,6 +406,7 @@ def test_reader(raw_dir: Path, caplog: pytest.LogCaptureFixture) -> None:
         "Galata Köprüsü",
         SEMAI,
         "Bayrak",
+        "Ahmetler",
     }
     novel = documents["Kürk Mantolu Madonna"]
     assert novel.text == (
@@ -427,6 +453,7 @@ def test_reader(raw_dir: Path, caplog: pytest.LogCaptureFixture) -> None:
         "Geometri": {"step": "reader", "reason": "missing_page", "detail": "Geometri.pdf/2"},
         SEMAI: {"step": "reader", "reason": "later_edition", "detail": "Merkez Kitapçılık, 2007"},
         "Bayrak": {"step": "reader", "reason": "scan_not_reviewed", "detail": "Dergi.pdf"},
+        "Ahmetler": {"step": "reader", "reason": "scan_not_reviewed", "detail": "Ahmetler.png"},
     }
     assert reader.stats["kept"].total == 4
     assert reader.stats["later_edition"].total == 1
@@ -491,6 +518,7 @@ def test_run(tmp_path: Path, raw_dir: Path) -> None:
             ("reader", "missing_page", document_id("wikisource_tr", "9")),
             ("reader", "later_edition", document_id("wikisource_tr", "15")),
             ("reader", "scan_not_reviewed", document_id("wikisource_tr", "16")),
+            ("reader", "scan_not_reviewed", document_id("wikisource_tr", "18")),
         ]
     )
     assert all("text" not in record for record in rejections)

@@ -12,9 +12,10 @@ public domain.
 
 A work's page is named ``<work>`` and its chapters ``<work>/<chapter>``. Large works keep
 their text on the pages of a scanned book (the ``Sayfa`` namespace) and show them with a
-``<pages index=... from=... to=.../>`` tag; ``expand_pages`` puts those pages' wikitext in
-place of the tag so that the A+ extraction (``the_turkish_commons.core.wiki_extract``) has
-the structure of the text that the page shows.
+``<pages index=... from=... to=.../>`` tag, or with the same tag written as a parser
+function, ``{{#tag:pages||index=...|from=...|to=...}}``; ``expand_pages`` puts those pages'
+wikitext in place of the tag so that the A+ extraction
+(``the_turkish_commons.core.wiki_extract``) has the structure of the text that the page shows.
 """
 
 from __future__ import annotations
@@ -533,17 +534,48 @@ def indented_paragraphs(text: str) -> str:
     return _INDENTED_LINE.sub("\n\n", text)
 
 
+def _shows_pages(source_text: str) -> bool:
+    lowered = source_text.lower()
+    return "<pages" in lowered or "#tag:pages" in lowered
+
+
+def _attribute_text(value: str) -> str:
+    """A parser function argument as a tag attribute value: trimmed, outer quotes dropped."""
+    value = value.strip()
+    if len(value) > 1 and value[0] == value[-1] and value[0] in "\"'":
+        value = value[1:-1].strip()
+    return value.replace('"', "&quot;")
+
+
+def tag_pages_as_tags(source_text: str) -> str:
+    """``source_text`` with each ``{{#tag:pages||index=...|...}}`` parser function written as
+    the ``<pages index="..." ... />`` tag it stands for (MediaWiki's ``{{#tag:}}``)."""
+    if "#tag:pages" not in source_text.lower():
+        return source_text
+    code = mwparserfromhell.parse(source_text)
+    for template in code.filter_templates(recursive=False):
+        if re.sub(r"\s+", "", str(template.name)).lower() != "#tag:pages":
+            continue
+        attributes = [
+            f'{str(param.name).strip()}="{_attribute_text(str(param.value))}"'
+            for param in template.params
+            if param.showkey and str(param.name).strip()
+        ]
+        code.replace(template, Text("<pages " + " ".join(attributes) + " />"))
+    return str(code)
+
+
 def pages_tags(source_text: str) -> list[Tag]:
     return [
         node
-        for node in mwparserfromhell.parse(source_text).filter_tags()
+        for node in mwparserfromhell.parse(tag_pages_as_tags(source_text)).filter_tags()
         if str(node.tag).strip().lower() == "pages"
     ]
 
 
 def referenced_indexes(source_text: str) -> set[str]:
     """The index files whose pages a page shows (empty for most pages)."""
-    if "<pages" not in source_text.lower():
+    if not _shows_pages(source_text):
         return set()
     return {
         index_name(str(tag.get("index").value))
@@ -559,13 +591,14 @@ def expand_pages(
     *,
     skip_front_matter: bool = False,
 ) -> str:
-    """The page's wikitext with each ``<pages>`` tag replaced by the text it shows.
+    """The page's wikitext with each ``<pages>`` tag (or ``{{#tag:pages}}`` parser function)
+    replaced by the text it shows.
 
     With ``skip_front_matter`` (a work's main page, which shows the book from its cover),
     the first tag leaves out the cover, title and imprint pages."""
-    if "<pages" not in source_text.lower():
+    if not _shows_pages(source_text):
         return source_text
-    code = mwparserfromhell.parse(source_text)
+    code = mwparserfromhell.parse(tag_pages_as_tags(source_text))
     tags = [node for node in code.filter_tags() if str(node.tag).strip().lower() == "pages"]
     for position, tag in enumerate(tags):
         text = transcluded_text(
