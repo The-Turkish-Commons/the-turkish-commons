@@ -42,7 +42,11 @@ directory or `.partial` directory is never overwritten.
 The dataset card (`the_turkish_commons.card`) has YAML metadata with one configuration per subset
 (`config_name`, `data_files`), then the subsets and sources with their counts, the fields, the
 processing, known limitations per source, license obligations and the takedown process. Facts about
-each source are kept in `card.SOURCES`; a new source needs an entry there.
+each source are kept in `card.SOURCES`; a new source needs an entry there, with the ID of its
+license (`license_id`). CC licenses ask that a copy or the address of the license go with the
+documents, so the card links the legal text of every open license, in the sources table and once
+more under "Licenses and attribution". The addresses come from the license allow-list
+(`LicenseRule.license_url` in `core.licenses`); an open license cannot be added there without one.
 
 ## Measurements (2026-12-15)
 

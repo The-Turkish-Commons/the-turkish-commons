@@ -12,6 +12,8 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Any
 
+from the_turkish_commons.core.licenses import CC_BY_2_0_FR, FSEK_31, PUBLIC_DOMAIN, license_rule
+
 REPOSITORY = "https://github.com/The-Turkish-Commons/the-turkish-commons"
 DOCS = f"{REPOSITORY}/blob/main/docs"
 
@@ -21,6 +23,8 @@ class SourceInfo:
     name: str
     home: str
     license: str
+    license_id: str
+    """ID of the license in ``core.licenses``; the card links its legal text from there."""
     doc: str
     """File under ``docs/`` that describes the source's extraction."""
     notes: tuple[str, ...] = ()
@@ -32,6 +36,7 @@ SOURCES: Mapping[str, SourceInfo] = {
         name="Turkish Wikipedia",
         home="https://tr.wikipedia.org",
         license="CC BY-SA 4.0",
+        license_id="CC-BY-SA-4.0",
         doc="wikipedia.md",
         notes=(
             "Biographies of living people are left out.",
@@ -54,6 +59,7 @@ SOURCES: Mapping[str, SourceInfo] = {
         name="Turkish Wiktionary",
         home="https://tr.wiktionary.org",
         license="CC BY-SA 4.0",
+        license_id="CC-BY-SA-4.0",
         doc="wiktionary.md",
         notes=(
             "Only definitions and editor examples are kept: quotations from published works "
@@ -65,6 +71,7 @@ SOURCES: Mapping[str, SourceInfo] = {
         name="Tatoeba, Turkish sentences",
         home="https://tatoeba.org",
         license="CC BY 2.0 FR",
+        license_id=CC_BY_2_0_FR,
         doc="tatoeba.md",
         notes=(
             "One document per sentence; sentences flagged with a license problem are left out.",
@@ -74,6 +81,7 @@ SOURCES: Mapping[str, SourceInfo] = {
         name="Turkish Wikibooks",
         home="https://tr.wikibooks.org",
         license="CC BY-SA 4.0",
+        license_id="CC-BY-SA-4.0",
         doc="wikibooks.md",
         notes=(
             "Books, the cookbook and the children's books; printable copies, redirects and "
@@ -89,6 +97,7 @@ SOURCES: Mapping[str, SourceInfo] = {
         home="https://tr.wikisource.org",
         license="Public domain in Turkey: the author died 70 or more years before the "
         "snapshot year (FSEK article 27)",
+        license_id=PUBLIC_DOMAIN,
         doc="wikisource.md",
         notes=(
             "Only works on a reviewed list are included; each work's copyright status was "
@@ -101,6 +110,7 @@ SOURCES: Mapping[str, SourceInfo] = {
         name="Turkish legislation (mevzuat.gov.tr)",
         home="https://www.mevzuat.gov.tr",
         license="Official texts, free to use under Article 31 of the Turkish Copyright Law (FSEK)",
+        license_id=FSEK_31,
         doc="mevzuat.md",
         notes=(
             "Laws, regulations, communiqués and presidential circulars as consolidated on "
@@ -220,7 +230,7 @@ def dataset_card(record: Mapping[str, Any]) -> str:
     for entry in sources:
         info = SOURCES.get(entry["source_id"])
         name = f"[{info.name}]({info.home})" if info else f"`{entry['source_id']}`"
-        license_text = info.license if info else ""
+        license_text = _linked_license(info) if info else ""
         lines.append(
             f"| {name} | `{entry['subset']}` | {entry['documents']:,} | "
             f"{_count(entry, 'words')} | {entry['characters']:,} | {license_text} |"
@@ -295,6 +305,20 @@ def dataset_card(record: Mapping[str, Any]) -> str:
         "`cc_by_sa` documents must be shared under the same license. The rules for what may "
         f"enter the dataset are in the [content policy]({DOCS}/content-policy.md).",
         "",
+        "The documents differ from their sources: they were extracted from the source markup, "
+        "normalized and had personal data masked, and some parts were left out, as the processing "
+        "and known limitations above describe.",
+    ]
+    license_texts = _license_texts(sources)
+    if license_texts:
+        lines += [
+            "",
+            "License texts: "
+            + ", ".join(f"[{name}]({url})" for name, url in license_texts)
+            + ". Give the license, or its address, with the documents you share.",
+        ]
+    lines += [
+        "",
         "## Personal data and takedown",
         "",
         "Personal data is masked where the filters can find it, and biographies of living "
@@ -303,6 +327,30 @@ def dataset_card(record: Mapping[str, Any]) -> str:
         "",
     ]
     return "\n".join(lines)
+
+
+def _license_url(info: SourceInfo) -> str | None:
+    rule = license_rule(info.license_id)
+    return rule.license_url if rule is not None else None
+
+
+def _linked_license(info: SourceInfo) -> str:
+    """The source's license, linked to its legal text where it has one."""
+    url = _license_url(info)
+    return f"[{info.license}]({url})" if url else info.license
+
+
+def _license_texts(sources: list[Mapping[str, Any]]) -> list[tuple[str, str]]:
+    """Name and legal text address of each license of the release's sources, once each."""
+    texts: dict[str, tuple[str, str]] = {}
+    for entry in sources:
+        info = SOURCES.get(entry["source_id"])
+        if info is None or info.license_id in texts:
+            continue
+        url = _license_url(info)
+        if url:
+            texts[info.license_id] = (info.license, url)
+    return list(texts.values())
 
 
 def _count(entry: Mapping[str, Any], name: str) -> str:
