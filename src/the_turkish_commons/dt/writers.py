@@ -98,13 +98,15 @@ def processed_writer(
 ) -> ParquetWriter:
     """Writer for validated documents.
 
-    Files go to ``<output_dir>/<subset>/<counter>_<source_id>_<rank>.parquet`` with
-    exactly the columns of ``ARROW_SCHEMA``. Must come after ``SchemaValidator``,
-    which sets the subset.
+    Files go to ``<output_dir>/<subset>/<source_id>/<counter>_<rank>.parquet`` with
+    exactly the columns of ``ARROW_SCHEMA`` (decision F2-14): the license decides the top
+    folder, the source the one below it, so that one source can be read or downloaded
+    alone without crossing a license boundary. Must come after ``SchemaValidator``, which
+    sets the subset.
     """
     return _ParquetWriter(
         output_folder=str(output_dir),
-        output_filename="${subset}/${source_id}_${rank}.parquet",
+        output_filename="${subset}/${source_id}/${rank}.parquet",
         compression="zstd",
         adapter=_to_row_adapter,
         schema=ARROW_SCHEMA,

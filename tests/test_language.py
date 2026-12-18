@@ -171,7 +171,7 @@ def test_run(tmp_path: Path, model_file: Path, mode: str) -> None:
     result = run_source(config)
     rows = [
         row
-        for path in sorted(result.processed_dir.glob("*/*.parquet"))
+        for path in sorted(result.processed_dir.glob("*/*/*.parquet"))
         for row in pq.read_table(path).to_pylist()
     ]
     english = [row for row in rows if row["lang"] == "eng_Latn"]

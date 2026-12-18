@@ -10,7 +10,7 @@ uv run ttc review-sample data/processed/v0.1-dev data/review/v0.1-dev
 ```
 
 The input is a processed version (`data/processed/<version>`) or a release directory: any
-directory with Parquet files under `<subset>/`.
+directory with Parquet files under `<subset>/<source_id>/`.
 
 ## What it picks
 

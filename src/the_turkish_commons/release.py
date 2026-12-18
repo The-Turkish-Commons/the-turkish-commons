@@ -1,13 +1,17 @@
 """Build a release from the processed documents of one version (``docs/release.md``).
 
-``build_release`` reads every Parquet file under ``<processed>/<subset>/`` twice:
+``build_release`` reads every Parquet file under ``<processed>/<subset>/<source_id>/``
+(``the_turkish_commons.layout``) twice:
 
-1. It puts the ``# <title>`` heading on each text (``core.release.titled_text``) and
-   keeps, for each distinct text, the copy that sorts first by ``keep_order``.
+1. It checks that each document is in its place, the folder of its ``source_id`` under
+   the subset of its license, and stops before writing anything if one is not. It puts
+   the ``# <title>`` heading on each text (``core.release.titled_text``) and keeps, for
+   each distinct text, the copy that sorts first by ``keep_order``.
 2. It writes the kept documents, with their titled texts, to
-   ``<output>/<subset>/<same file name>``. Every other copy is left out and
-   recorded in ``<output>/rejections/exact_duplicate.jsonl.gz`` (ID, source, the kept
-   copy's ID; never the text).
+   ``<output>/<subset>/<source_id>/<same file name>``; a file with no document left is
+   not written. Every other copy is left out and recorded in
+   ``<output>/rejections/exact_duplicate.jsonl.gz`` (ID, source, the kept copy's ID;
+   never the text).
 
 The release is written to ``<output>.partial`` and renamed when complete. It also
 gets ``release.json`` (inputs and outputs with SHA-256, counts per subset and source)
@@ -30,8 +34,9 @@ import pyarrow as pa
 import pyarrow.parquet as pq
 
 from the_turkish_commons.card import dataset_card
-from the_turkish_commons.core.licenses import Subset
+from the_turkish_commons.core.licenses import license_rule
 from the_turkish_commons.core.release import keep_order, text_key, titled_text
+from the_turkish_commons.layout import LayoutError, parquet_files, source_of, subset_of
 from the_turkish_commons.provenance import get_pipeline_version, sha256_file, write_json_atomic
 from the_turkish_commons.schema import SCHEMA_VERSION
 
@@ -43,7 +48,8 @@ DUPLICATE_REASON = "exact_duplicate"
 
 
 class ReleaseError(RuntimeError):
-    """The release cannot be built: no input, an unknown subset, or an existing output."""
+    """The release cannot be built: no input, a file or document out of its place, or an
+    existing output."""
 
 
 @dataclass(frozen=True)
@@ -62,7 +68,9 @@ def build_release(processed_dir: Path, output_dir: Path, *, name: str) -> Releas
 
     keepers: dict[bytes, tuple[int, str]] = {}
     for path in inputs:
-        for row in _rows(path, ["id", "title", "text", "rights_basis"]):
+        columns = ["id", "title", "text", "rights_basis", "source_id", "license"]
+        for row in _rows(path, columns):
+            _check_place(path, row)
             key = text_key(titled_text(row["title"], row["text"]))
             order = keep_order(row["rights_basis"], row["id"])
             if key not in keepers or order < keepers[key]:
@@ -77,12 +85,12 @@ def build_release(processed_dir: Path, output_dir: Path, *, name: str) -> Releas
     (partial / "rejections").mkdir(parents=True)
     with gzip.open(partial / "rejections" / f"{DUPLICATE_REASON}.jsonl.gz", "wt") as rejections:
         for path in inputs:
-            subset = path.parent.name
-            target = partial / subset / path.name
-            target.parent.mkdir(parents=True, exist_ok=True)
+            subset = subset_of(path)
+            target = partial / subset / source_of(path) / path.name
             schema = pq.ParquetFile(path).schema_arrow
             kept_rows = 0
-            with pq.ParquetWriter(target, schema) as writer:
+            writer: pq.ParquetWriter | None = None
+            try:
                 for batch in pq.ParquetFile(path).iter_batches(batch_size=BATCH_ROWS):
                     kept = []
                     for row in batch.to_pylist():
@@ -112,8 +120,18 @@ def build_release(processed_dir: Path, output_dir: Path, *, name: str) -> Releas
                         characters[(subset, source)] += len(text)
                         counts[(subset, source, "words")] += len(text.split())
                     if kept:
+                        if writer is None:
+                            target.parent.mkdir(parents=True, exist_ok=True)
+                            writer = pq.ParquetWriter(target, schema)
                         writer.write_table(pa.Table.from_pylist(kept, schema=schema))
                     kept_rows += len(kept)
+            finally:
+                if writer is not None:
+                    writer.close()
+            if writer is None:
+                # Every document of the file was a copy: an empty file is not written.
+                log.info("no documents left", extra={"input": str(path.relative_to(processed_dir))})
+                continue
             outputs.append(
                 {
                     "path": str(target.relative_to(partial)),
@@ -149,14 +167,31 @@ def build_release(processed_dir: Path, output_dir: Path, *, name: str) -> Releas
 def _inputs(processed_dir: Path) -> list[Path]:
     if not processed_dir.is_dir():
         raise ReleaseError(f"{processed_dir} is not a directory")
-    inputs = sorted(processed_dir.glob("*/*.parquet"))
+    try:
+        inputs = parquet_files(processed_dir)
+    except LayoutError as error:
+        raise ReleaseError(str(error)) from error
     if not inputs:
-        raise ReleaseError(f"no Parquet files under {processed_dir}/<subset>/")
-    known = {subset.value for subset in Subset}
-    unknown = sorted({path.parent.name for path in inputs} - known)
-    if unknown:
-        raise ReleaseError(f"unknown subsets under {processed_dir}: {', '.join(unknown)}")
+        raise ReleaseError(f"no Parquet files under {processed_dir}/<subset>/<source_id>/")
     return inputs
+
+
+def _check_place(path: Path, row: dict[str, Any]) -> None:
+    """A document must be in the folder of its source, under the subset of its license."""
+    folder = source_of(path)
+    if row["source_id"] != folder:
+        raise ReleaseError(
+            f"{path}: document {row['id']} has source_id {row['source_id']!r}, "
+            f"but is in the folder of {folder!r}"
+        )
+    rule = license_rule(row["license"])
+    subset = subset_of(path)
+    if rule is None or rule.subset.value != subset:
+        belongs = f"belongs in {rule.subset.value!r}" if rule else "is not allowed"
+        raise ReleaseError(
+            f"{path}: document {row['id']} has license {row['license']!r}, which {belongs}, "
+            f"but is in {subset!r}"
+        )
 
 
 def _rows(path: Path, columns: list[str]) -> Iterator[dict[str, Any]]:

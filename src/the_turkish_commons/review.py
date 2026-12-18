@@ -1,7 +1,7 @@
 """Review samples: documents to read by hand before a release (``docs/review.md``).
 
-``build_review_sample`` reads every Parquet file under ``<processed>/<subset>/`` (a
-processed version or a release) and picks, for each source:
+``build_review_sample`` reads every Parquet file under ``<processed>/<subset>/<source_id>/``
+(a processed version or a release) and picks, for each source:
 
 - a random sample of ``size`` documents, for the hand check of the phase 2 plan
   (about 30 documents per source);
@@ -28,6 +28,7 @@ from typing import Any
 
 import pyarrow.parquet as pq
 
+from the_turkish_commons.layout import LayoutError, parquet_files
 from the_turkish_commons.provenance import write_json_atomic
 
 BATCH_ROWS = 10_000
@@ -181,9 +182,12 @@ def _longest_run(text: str, char: str) -> int:
 def _inputs(processed_dir: Path) -> list[Path]:
     if not processed_dir.is_dir():
         raise ReviewError(f"{processed_dir} is not a directory")
-    inputs = sorted(processed_dir.glob("*/*.parquet"))
+    try:
+        inputs = parquet_files(processed_dir)
+    except LayoutError as error:
+        raise ReviewError(str(error)) from error
     if not inputs:
-        raise ReviewError(f"no Parquet files under {processed_dir}/<subset>/")
+        raise ReviewError(f"no Parquet files under {processed_dir}/<subset>/<source_id>/")
     return inputs
 
 

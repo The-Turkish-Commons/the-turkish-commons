@@ -82,16 +82,6 @@ class RunResult:
     reports: dict[str, Path]
 
 
-def output_source_id(parquet_name: str) -> str:
-    """``<counter>_<source_id>_<rank>.parquet`` (counter optional) -> ``source_id``."""
-    parts = parquet_name.removesuffix(".parquet").split("_")
-    if parts and parts[-1].isdigit():
-        parts = parts[:-1]
-    if parts and parts[0].isdigit():
-        parts = parts[1:]
-    return "_".join(parts)
-
-
 def check_outputs(config: RunConfig, source_id: str, *, resume: bool) -> None:
     started = config.interim_dir.is_dir() and any(config.interim_dir.iterdir())
     if resume:
@@ -103,11 +93,7 @@ def check_outputs(config: RunConfig, source_id: str, *, resume: bool) -> None:
             f"{config.interim_dir} already exists; use --resume to continue that run, "
             "or choose a new run_id"
         )
-    existing = sorted(
-        path
-        for path in config.processed_dir.glob("*/*.parquet")
-        if output_source_id(path.name) == source_id
-    )
+    existing = sorted(config.processed_dir.glob(f"*/{source_id}/*.parquet"))
     if existing:
         raise OutputExistsError(
             f"{config.processed_dir} already holds output for source_id {source_id!r} "

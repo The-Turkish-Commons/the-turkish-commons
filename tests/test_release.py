@@ -93,13 +93,13 @@ def processed(tmp_path: Path) -> Path:
     root = tmp_path / "processed" / "v0.1-test"
     official = ("LicenseRef-TR-FSEK-31", "official_text")
     write(
-        root / "pd_official" / "000_mevzuat_00000.parquet",
+        root / "pd_official" / "mevzuat" / "000_00000.parquet",
         [
             row("m1", "mevzuat", LAW, title="ÖRNEK KANUNU", license=official),
         ],
     )
     write(
-        root / "cc_by_sa" / "000_wiktionary_tr_00000.parquet",
+        root / "cc_by_sa" / "wiktionary_tr" / "000_00000.parquet",
         [
             row("w1", "wiktionary_tr", "## Özel ad\n\n1. Bir soyadı.", title="Örnekoğlu"),
             row("w2", "wiktionary_tr", "## Özel ad\n\n1. Bir soyadı.", title="Denemeci"),
@@ -107,7 +107,7 @@ def processed(tmp_path: Path) -> Path:
         ],
     )
     write(
-        root / "cc_by_sa" / "000_wikipedia_tr_00000.parquet",
+        root / "cc_by_sa" / "wikipedia_tr" / "000_00000.parquet",
         [
             row("a1", "wikipedia_tr", LAW, title="ÖRNEK KANUNU"),  # a copy of the law
             row("a2", "wikipedia_tr", "Ankara, bir kenttir.", title="Ankara"),
@@ -115,7 +115,7 @@ def processed(tmp_path: Path) -> Path:
     )
     by = ("LicenseRef-CC-BY-2.0-FR", "open_license")
     write(
-        root / "cc_by" / "000_tatoeba_00000.parquet",
+        root / "cc_by" / "tatoeba" / "000_00000.parquet",
         [
             row("t2", "tatoeba", "Merhaba.", license=by),
             row("t1", "tatoeba", "Merhaba.", license=by),
@@ -136,19 +136,19 @@ def test_build_release(tmp_path: Path, processed: Path) -> None:
     assert result.output_dir == output and output.is_dir()
     assert not output.with_name("v0.1.partial").exists()
 
-    law = read(output / "pd_official" / "000_mevzuat_00000.parquet")
+    law = read(output / "pd_official" / "mevzuat" / "000_00000.parquet")
     assert [(r["id"], r["text"]) for r in law] == [("m1", LAW)]
-    wiktionary = read(output / "cc_by_sa" / "000_wiktionary_tr_00000.parquet")
+    wiktionary = read(output / "cc_by_sa" / "wiktionary_tr" / "000_00000.parquet")
     assert [r["text"] for r in wiktionary] == [
         "# Örnekoğlu\n\n## Özel ad\n\n1. Bir soyadı.",
         "# Denemeci\n\n## Özel ad\n\n1. Bir soyadı.",
         "# ev\n\n## Ad\n\n1. Konut.",
     ]
-    wikipedia = read(output / "cc_by_sa" / "000_wikipedia_tr_00000.parquet")
+    wikipedia = read(output / "cc_by_sa" / "wikipedia_tr" / "000_00000.parquet")
     assert [r["id"] for r in wikipedia] == ["a2"]  # the law is kept as the official text
-    tatoeba = read(output / "cc_by" / "000_tatoeba_00000.parquet")
+    tatoeba = read(output / "cc_by" / "tatoeba" / "000_00000.parquet")
     assert [r["id"] for r in tatoeba] == ["t1"]
-    assert pq.read_schema(output / "cc_by" / "000_tatoeba_00000.parquet") == ARROW_SCHEMA
+    assert pq.read_schema(output / "cc_by" / "tatoeba" / "000_00000.parquet") == ARROW_SCHEMA
 
     with gzip.open(output / "rejections" / "exact_duplicate.jsonl.gz", "rt") as handle:
         rejections = [json.loads(line) for line in handle]
@@ -174,11 +174,12 @@ def test_build_release(tmp_path: Path, processed: Path) -> None:
     wiktionary_counts = next(s for s in record["sources"] if s["source_id"] == "wiktionary_tr")
     assert (wiktionary_counts["documents"], wiktionary_counts["lid_scored"]) == (3, 1)
     assert [i["path"] for i in record["inputs"]] == [
-        "cc_by/000_tatoeba_00000.parquet",
-        "cc_by_sa/000_wikipedia_tr_00000.parquet",
-        "cc_by_sa/000_wiktionary_tr_00000.parquet",
-        "pd_official/000_mevzuat_00000.parquet",
+        "cc_by/tatoeba/000_00000.parquet",
+        "cc_by_sa/wikipedia_tr/000_00000.parquet",
+        "cc_by_sa/wiktionary_tr/000_00000.parquet",
+        "pd_official/mevzuat/000_00000.parquet",
     ]
+    assert [o["path"] for o in record["outputs"]] == [i["path"] for i in record["inputs"]]
     assert all(len(o["sha256"]) == 64 for o in record["outputs"])
     card = (output / "README.md").read_text(encoding="utf-8")
     assert card == dataset_card(record)
@@ -192,7 +193,7 @@ def test_dataset_card(tmp_path: Path, processed: Path) -> None:
     card = dataset_card(record)
     assert card.startswith("---\npretty_name: The Turkish Commons\n")
     for subset in ("pd_official", "cc_by", "cc_by_sa"):
-        assert f"- config_name: {subset}\n  data_files: {subset}/*.parquet" in card
+        assert f"- config_name: {subset}\n  data_files: {subset}/*/*.parquet" in card
     assert "size_categories:\n- n<1K" in card
     assert "This release has 6 documents" in card
     assert "[Turkish Wikipedia](https://tr.wikipedia.org)" in card
@@ -241,6 +242,23 @@ def test_dataset_card_links_the_license_texts(tmp_path: Path, processed: Path) -
     assert "The documents differ from their sources" in card
 
 
+def test_dataset_card_loading(tmp_path: Path, processed: Path) -> None:
+    record = build_release(processed, tmp_path / "out", name="v0.1").record
+    card = dataset_card(record)
+    repo = '"the-turkish-commons/the-turkish-commons"'
+    assert f'load_dataset({repo}, "cc_by", split="train")' in card
+    # One source alone: the source with the most characters (here Wiktionary).
+    assert f'load_dataset({repo}, data_dir="cc_by_sa/wiktionary_tr", split="train")' in card
+    together = 'data_files=["cc_by/*/*.parquet", "cc_by_sa/*/*.parquet"]'
+    assert f"load_dataset({repo}, {together}, split=" in card
+    # A subset without documents gets no configuration: its files would match nothing.
+    empty = {**record["subsets"]["cc_by"], "documents": 0}
+    without = dataset_card({**record, "subsets": {**record["subsets"], "cc_by": empty}})
+    assert "config_name: cc_by\n" not in without
+    assert "- config_name: cc_by_sa\n" in without
+    assert f'load_dataset({repo}, "cc_by_sa", split="train")' in without
+
+
 def test_card_sources_use_allowed_licenses() -> None:
     for info in SOURCES.values():
         assert license_rule(info.license_id) is not None, info.name
@@ -253,9 +271,51 @@ def test_release_errors(tmp_path: Path, processed: Path) -> None:
     empty.mkdir()
     with pytest.raises(ReleaseError, match="no Parquet files"):
         build_release(empty, tmp_path / "out", name="x")
-    write(processed / "other" / "x.parquet", [row("x", "x", "Metin.")])
-    with pytest.raises(ReleaseError, match="unknown subsets"):
+    # The layout before decision F2-14: <subset>/<counter>_<source_id>_<rank>.parquet
+    old = processed / "cc_by" / "000_tatoeba_00000.parquet"
+    write(old, [row("x", "tatoeba", "Metin.")])
+    with pytest.raises(ReleaseError, match=r"not in <subset>/<source_id>/ \(e.g. cc_by/000_"):
         build_release(processed, tmp_path / "out", name="x")
+    old.unlink()
+    write(processed / "other" / "x" / "x.parquet", [row("x", "x", "Metin.")])
+    with pytest.raises(ReleaseError, match=r"unknown subsets under .*: other"):
+        build_release(processed, tmp_path / "out", name="x")
+
+
+@pytest.mark.parametrize(
+    ("path", "fields", "message"),
+    [
+        (("cc_by_sa", "wiktionary_tr"), {}, "source_id 'wikipedia_tr', but is in the folder of"),
+        (("cc_by", "wikipedia_tr"), {}, "'CC-BY-SA-4.0', which belongs in 'cc_by_sa', but is in"),
+        (("cc_by_sa", "wikipedia_tr"), {"license": ("CC-BY-NC-4.0", "open_license")}, "allowed"),
+    ],
+)
+def test_release_stops_on_a_document_out_of_place(
+    tmp_path: Path, processed: Path, path: tuple[str, str], fields: dict[str, Any], message: str
+) -> None:
+    write(
+        processed.joinpath(*path, "001_00000.parquet"), [row("z", "wikipedia_tr", "Z.", **fields)]
+    )
+    output = tmp_path / "out"
+    with pytest.raises(ReleaseError, match=message):
+        build_release(processed, output, name="x")
+    # The check comes before anything is written.
+    assert not output.exists() and not output.with_name("out.partial").exists()
+
+
+def test_a_file_left_without_documents_is_not_written(tmp_path: Path, processed: Path) -> None:
+    # A copy of a Wikipedia article in a source of its own: the article (smaller ID) stays.
+    write(
+        processed / "cc_by_sa" / "wikibooks_tr" / "000_00000.parquet",
+        [row("b1", "wikibooks_tr", "Ankara, bir kenttir.", title="Ankara")],
+    )
+    output = tmp_path / "out"
+    record = build_release(processed, output, name="x").record
+    assert not (output / "cc_by_sa" / "wikibooks_tr").exists()
+    assert "cc_by_sa/wikibooks_tr/000_00000.parquet" in [i["path"] for i in record["inputs"]]
+    assert "cc_by_sa/wikibooks_tr/000_00000.parquet" not in [o["path"] for o in record["outputs"]]
+    wikibooks = next(s for s in record["sources"] if s["source_id"] == "wikibooks_tr")
+    assert (wikibooks["documents_in"], wikibooks["duplicates"], wikibooks["documents"]) == (1, 1, 0)
 
 
 def test_cli(tmp_path: Path, processed: Path, capsys: pytest.CaptureFixture[str]) -> None:

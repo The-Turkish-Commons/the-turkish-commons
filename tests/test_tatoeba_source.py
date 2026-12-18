@@ -146,11 +146,14 @@ def test_run(tmp_path: Path) -> None:
         "source_options": {"licenses": LICENSES},
     }
     result = run_source(parse_config(data, tmp_path))
-    subsets = {
-        path.parent.name: {row["source_doc_id"] for row in pq.read_table(path).to_pylist()}
+    # One source with two licenses is written under both subsets (decision F2-14).
+    folders = {
+        path.relative_to(result.processed_dir).parent.as_posix(): {
+            row["source_doc_id"] for row in pq.read_table(path).to_pylist()
+        }
         for path in result.processed_dir.rglob("*.parquet")
     }
-    assert subsets == {"cc_by": {"101", "104"}, "cc0": {"102"}}
+    assert folders == {"cc_by/tatoeba": {"101", "104"}, "cc0/tatoeba": {"102"}}
     rejections = read_jsonl_gz(sorted((result.interim_dir / "rejections").rglob("*.jsonl.gz")))
     assert sorted(r["reason"] for r in rejections) == ["empty_text", "license_issue"]
 
