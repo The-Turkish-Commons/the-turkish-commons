@@ -98,8 +98,9 @@ SOURCES: Mapping[str, SourceInfo] = {
     "wikisource_tr": SourceInfo(
         name="Turkish Wikisource",
         home="https://tr.wikisource.org",
-        license="Public domain in Turkey: the author died 70 or more years before the "
-        "snapshot year (FSEK article 27)",
+        license="Public domain in Turkey: the term of FSEK article 27, 70 years from the end of "
+        "the year of the author's death (or of first publication, if later), ended before the "
+        "snapshot year",
         license_id=PUBLIC_DOMAIN,
         doc="wikisource.md",
         notes=(
@@ -107,6 +108,8 @@ SOURCES: Mapping[str, SourceInfo] = {
             "checked by hand. Translations are left out.",
             "Text running over a page break is joined; a suffix printed alone on the next page "
             "can stay a separate word (`sıraların da`).",
+            "Footnotes are left out: a transcription's notes may be an editor's or a "
+            "contributor's rather than the author's.",
         ),
     ),
     "mevzuat": SourceInfo(
