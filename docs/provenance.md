@@ -113,8 +113,19 @@ complete; nothing is overwritten.
 
 The copies of license pages are withheld: redistributing a site's page may be a copyright question
 of its own, so only their records (`<copy>.json`) are published, the README lists the copies with
-their SHA-256, and `--withheld` puts the copies (and `withheld.json`) in a directory of their own,
-to be kept in the project's own storage. Raw dumps and unmasked text are never published.
+their SHA-256, and `--withheld` puts the copies (and `withheld.json`) in a directory of their own.
+That directory is kept in the organization's private dataset repository
+`the-turkish-commons/provenance-withheld`, in a `<name>/` folder like the published one:
+
+```
+hf upload the-turkish-commons/provenance-withheld data/withheld/<name> <name> \
+  --repo-type dataset --private --commit-message "Add <name> withheld files"
+```
+
+`--private` creates the repository as private if it does not exist yet; it has no effect on an
+existing one. The published records hold the SHA-256 of every withheld copy, with the time of the
+commit that published them, so a copy shown later can be checked against them without the page
+itself ever being redistributed. Raw dumps and unmasked text are never published.
 
 Upload the folder with the release (see `release.md`):
 
