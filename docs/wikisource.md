@@ -32,7 +32,8 @@ A listed work is kept only if all of these hold:
 - **No translation.** The work is not a translation. A page whose header names a translator is
   rejected as `translation` even if the work is listed.
 - **The author's text.** A work proofread from a scan was transcribed from the edition that the
-  scan's index page (`Dizin`) names with its year and publisher. That edition must be the first
+  scan's index page (`Dizin`) names with its year and publisher, or, where the index page names
+  none, that the scan itself shows on its title page or page headers. That edition must be the first
   edition or one printed in the author's lifetime, since a later edition can carry an editor's
   changes (notes, modernized spelling or wording), which are not in the public domain. A work
   transcribed from a later edition is held: its pages are rejected as `later_edition`, with the
@@ -45,14 +46,22 @@ reviewed on the 2026-12-13 dump:
 | Work | Author | Died | First published | Edition of the scan |
 |---|---|---|---|---|
 | Kürk Mantolu Madonna | Sabahattin Ali | 1948 | 1943 | Remzi Kitabevi, 1943 |
-| Birdenbire Sönen Kandilin Hikâyesi | Sabahattin Ali | 1948 | 1935 | not named on the index page |
+| Birdenbire Sönen Kandilin Hikâyesi | Sabahattin Ali | 1948 | 1931 | Atsız Mecmua, no. 1, 1931 (the scan's page headers; the first publication) |
 | İstiklâl Harbimizin Esasları | Kâzım Karabekir | 1948 | 1951 | Sinan Yayınları, 1951 (the first edition) |
 | İstanbul'da Semai Kahveleri ve Meydan Şairleri | Osman Cemal Kaygılı | 1945 | 1937 | Merkez Kitapçılık, 2007: **held** (`later_edition`) |
 | Aksak Timur'un Devlet Politikası | Mahmut Esat Bozkurt | 1943 | 1943 | no scan |
 | Mahmut Esat Bozkurt'un Sosyalizmin ve Sosyal Mücadelelerin Tarihi kitabına yazdığı ön söz | Mahmut Esat Bozkurt | 1943 | 1941 | no scan |
-| Kamâlizm | Şeref Aykut | 1939 | 1936 | not named on the index page |
+| Kamâlizm | Şeref Aykut | 1939 | 1936 | Muallim Ahmet Halit Kitap Evi, 1936 (the scan's title page) |
 | İkinciteşrin ve Mahmut Esat Bozkurt | Cemil Bilsel | 1949 | 1944 | Ankara Üniversitesi Hukuk Fakültesi Dergisi, 1944 |
 | Geometri | Mustafa Kemal Atatürk | 1938 | 1937 | no scan |
+
+The index pages of Kamâlizm and Birdenbire Sönen Kandilin Hikâyesi name no edition; the scans
+do, and both were printed in the author's lifetime. The Kamâlizm scan's title page reads
+"İstanbul, Muallim Ahmet Halit Kitap Evi, 1936" (the preface is dated November 1935; the author
+died in 1939). The Birdenbire Sönen Kandilin Hikâyesi scan's page headers read "Atsız Mecmua,
+Sayı: 1": the story was printed in the first issue of that magazine in 1931, four years before it
+was collected in Değirmen (1935). The scan covers a poem by Nihal Atsız (still in copyright)
+printed on the same pages; the transcription, and so the text, holds only the story.
 
 Two authors are listed with all their works (`ALL_WORKS_OF`), because every page under their name
 meets the rules: Orhan Veli Kanık (1914–1950, first poems 1936) and Rüştü Onur (1920–1944).
