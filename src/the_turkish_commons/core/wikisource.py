@@ -114,7 +114,15 @@ WORKS: tuple[Work, ...] = (
         1941,
         "The page's yıl: 1941",
     ),
-    Work("Kamâlizm", "Şeref Aykut", 1874, 1939, 1936, "Published in 1936"),
+    Work(
+        "Kamâlizm",
+        "Şeref Aykut",
+        1874,
+        1939,
+        1936,
+        "Title page of the scan: İstanbul, Muallim Ahmet Halit Kitap Evi, 1936",
+        Edition(1936, "Muallim Ahmet Halit Kitap Evi"),
+    ),
     Work(
         "İkinciteşrin ve Mahmut Esat Bozkurt",
         "Cemil Bilsel",
@@ -129,8 +137,10 @@ WORKS: tuple[Work, ...] = (
         "Sabahattin Ali",
         1907,
         1948,
-        1935,
-        "In the author's first story collection, Değirmen (1935)",
+        1931,
+        "Printed in Atsız Mecmua, no. 1 (1931), the issue the scan's page headers name; "
+        "collected in Değirmen (1935)",
+        Edition(1931, "Atsız Mecmua"),
     ),
     Work(
         "Geometri",
@@ -142,9 +152,10 @@ WORKS: tuple[Work, ...] = (
     ),
 )
 """Works listed by title (rows 1-7, 10 and 11 of the review of 2026-12-15). The editions are
-the year and publisher of each scan's index page in the 2026-12-13 dump; the index pages of
-Kamâlizm and Birdenbire Sönen Kandilin Hikâyesi name none. İstanbul'da Semai Kahveleri ve
-Meydan Şairleri is held: its scan is the Merkez Kitapçılık edition of 2007."""
+the year and publisher of each scan's index page in the 2026-12-13 dump; where the index page
+names none (Kamâlizm, Birdenbire Sönen Kandilin Hikâyesi), they are read from the scan itself:
+its title page or page headers. İstanbul'da Semai Kahveleri ve Meydan Şairleri is held: its scan
+is the Merkez Kitapçılık edition of 2007."""
 
 
 ALL_WORKS_OF: tuple[Work, ...] = (
