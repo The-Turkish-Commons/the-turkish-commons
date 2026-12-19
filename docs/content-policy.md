@@ -34,7 +34,49 @@ the `SchemaValidator` step before anything is written (see [schema.md](schema.md
 | Open license | CC0, CC BY, CC BY-SA and equivalent Open Definition licenses | Yes. CC BY-SA in a separate subset |
 | Restricted license | CC BY-NC\*, CC BY-ND\* | No |
 | Unlicensed / unclear | No license statement, or a statement that cannot be verified | No |
-| News | News sites or news-type content, whatever the license | No |
+| News | Every page of a news publisher, and news-type pages on other sites, whatever the license | No (see [News](#news)) |
+
+## News
+
+News is content that reports current events, or that is written to be passed on to the press and
+the public about them. A *news publisher* is a site whose main business is publishing it.
+
+- **News publishers:** no page of a newspaper, news site, news agency, TV or radio station, sports
+  or celebrity news site, local news site, press-release service or news aggregator is included,
+  whatever its license. This covers their opinion columns, interviews and supplements too.
+- **Other sites:** even where the site's license is verified, these pages are excluded:
+  - news-type pages: event reports, match results and match reports, transfer and celebrity news,
+    weather and market bulletins;
+  - press releases and press statements;
+  - the news, announcement and press sections of institutions ("Haberler", "Duyurular", "Basın",
+    "Basından");
+  - a piece that says it was first published by a news publisher, such as a newspaper column
+    copied to a blog.
+- **Included**, on a site whose license is verified and that is not a news publisher:
+  - opinion pieces and essays (a personal blog, an association, a think tank), even on a current
+    topic, if they were first published there;
+  - the lasting information pages of institutions: guides, reports, course notes, explanations of
+    legislation.
+- Openly licensed news is excluded as well, Wikinews included.
+- When in doubt, a page counts as news.
+- Wikipedia articles about current events are encyclopedic, not news, and are kept.
+- Public-domain historical newspapers are outside this rule and will be decided separately.
+
+Why:
+
+- News is among the most contested content in web corpora.
+- News sites carry agency copy and material from other outlets, which the site's own open license
+  cannot cover. This is also why openly licensed news is excluded.
+- News names private people, often with criminal or health details, which are special categories
+  of personal data under KVKK.
+- Announcements and press releases are short-lived, and announcements often carry lists of names
+  (exam results, appointments, grants). Drawing the line between an announcement and a news item
+  page by page would be costly and error-prone, and little is lost by leaving them out.
+
+Whether a site is a news publisher is decided during the domain-level manual verification that
+every web domain gets anyway. On other sites, page-level signals exclude news-type pages: schema.org
+`NewsArticle` markup, section names in the URL path, agency credits and a register classifier.
+Any one signal is enough.
 
 ## Source-specific rules
 
