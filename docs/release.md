@@ -81,6 +81,7 @@ from the Hub.
 
 The records of the runs behind the release go to `provenance/<name>/`: gather them with
 `ttc provenance` and upload the folder as `provenance.md` describes. The card points to them.
+The raw inputs of those runs go to the private repository (`provenance.md`, "Raw inputs").
 
 ## Measurements (2026-12-15)
 
