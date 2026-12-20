@@ -13,6 +13,7 @@ import pytest
 from synthetic import FakeLanguageIdentifier, read_jsonl_gz
 from the_turkish_commons.config import parse_config
 from the_turkish_commons.core.doc_markup import markdown_inline, rst_inline
+from the_turkish_commons.core.docbook import docbook_page, expand_entities, parse_entities
 from the_turkish_commons.core.ids import document_id
 from the_turkish_commons.core.mdx import mdx_page, turkish_blocks
 from the_turkish_commons.core.po import PoFormatError, parse_po, skip_reason, translated_pages
@@ -355,5 +356,139 @@ def test_tree_reader(tmp_path: Path) -> None:
     ],
 )
 def test_markup_per_format(changes: dict[str, Any], message: str) -> None:
+    with pytest.raises(ValueError, match=message):
+        check_options(options(**changes))
+
+
+ENTITIES = (
+    "<!ENTITY return.success 'Başarı durumunda &true;, başarısızlık durumunda &false; döner.'>\n"
+    '<!ENTITY example.outputs \'<para xmlns="http://docbook.org/ns/docbook">\n'
+    "Yukarıdaki örneğin çıktısı:</para>'>\n"
+)
+
+DOCBOOK = """<?xml version="1.0" encoding="utf-8"?>
+<!-- EN-Revision: abc Maintainer: ornek Status: ready -->
+<refentry xmlns="http://docbook.org/ns/docbook" xml:id="function.strlen">
+ <refnamediv>
+  <refname>strlen</refname>
+  <refpurpose>Dizge uzunluğunu döndürür</refpurpose>
+ </refnamediv>
+ <refsect1 role="description">
+  &reftitle.description;
+  <methodsynopsis><type>int</type><methodname>strlen</methodname></methodsynopsis>
+  <para>
+   Belirtilen <parameter>dizge</parameter> dizgesinin ğ uzunluğunu döndürür.
+   <variablelist>
+    <varlistentry>
+     <term><parameter>dizge</parameter></term>
+     <listitem><para>Uzunluğu ölçülecek dizge.</para></listitem>
+    </varlistentry>
+   </variablelist>
+  </para>
+ </refsect1>
+ <refsect1 role="returnvalues">
+  <title>Dönen Değerler</title>
+  <para>&return.success;</para>
+  <example>
+   <title>Bir <function>strlen</function> örneği</title>
+   <programlisting role="php"><![CDATA[<?php echo strlen('abc'); ?>]]></programlisting>
+   &example.outputs;
+   <screen>3</screen>
+  </example>
+  <informaltable>
+   <tgroup cols="2"><tbody>
+    <row><entry>7.1.0</entry><entry><para>Bir <literal>ğ</literal> eklendi.</para></entry></row>
+   </tbody></tgroup>
+  </informaltable>
+ </refsect1>
+</refentry>
+"""
+
+
+def test_docbook_page() -> None:
+    entities = parse_entities(ENTITIES)
+    assert set(entities) == {"return.success", "example.outputs"}
+    page = docbook_page(DOCBOOK, entities)
+    assert page.title == "strlen — Dizge uzunluğunu döndürür"
+    assert page.blocks == (
+        "Belirtilen `dizge` dizgesinin ğ uzunluğunu döndürür.",
+        "`dizge`",
+        "Uzunluğu ölçülecek dizge.",
+        "## Dönen Değerler",
+        "Başarı durumunda `true`, başarısızlık durumunda `false` döner.",
+        "## Bir `strlen` örneği",
+        "Yukarıdaki örneğin çıktısı:",
+        "7.1.0 | Bir `ğ` eklendi.",
+    )
+    assert page.unknown_entities == {"reftitle.description": 1}
+    expanded = expand_entities("&lt;&amp;&loop;", {"loop": "&loop;"})
+    assert expanded.text == "&lt;&amp;"
+    assert expanded.unknown == {"loop": 1}
+
+
+def test_docbook_section_title() -> None:
+    page = docbook_page(
+        '<sect1 xmlns="http://docbook.org/ns/docbook"><title>bool</title>'
+        "<simpara>Yalnızca iki değer &true; ve &false;.</simpara>"
+        "<sect2><title>Sözdizimi</title><para>Metin.</para></sect2></sect1>",
+        {},
+    )
+    assert page.title == "bool"
+    assert page.blocks == (
+        "Yalnızca iki değer `true` ve `false`.",
+        "## Sözdizimi",
+        "Metin.",
+    )
+
+
+def test_tree_reader_docbook(tmp_path: Path) -> None:
+    raw = tmp_path / "raw"
+    raw.mkdir()
+    _tar(
+        raw / "repo.tar",
+        {
+            "language-snippets.ent": ENTITIES,
+            "bookinfo.xml": (
+                "<info><simpara>Telif hakkı ve ğ lisans notu, kırk karakterden uzun."
+                "</simpara></info>"
+            ),
+            "reference/strlen.xml": DOCBOOK,
+            "reference/broken.xml": "<para>Kapanmayan ğ etiket",
+        },
+    )
+    paths = tmp_path / "paths.txt"
+    paths.write_text("repo.tar\n", encoding="utf-8")
+    tree = options(
+        format="tree",
+        markup="docbook",
+        translation_path=".",
+        entities="language-snippets.ent",
+        exclude=["bookinfo.xml"],
+    )
+    SOURCE.check_options(tree)
+    check_options(tree)
+    reader = SOURCE.build_reader(
+        SourceInputs(raw, ("repo.tar",), paths, identifier=FakeLanguageIdentifier()), tree
+    )
+    assert isinstance(reader, TreeDocsReader)
+    documents = {d.metadata["source_doc_id"]: d for d in reader.read_file("repo.tar")}
+    assert set(documents) == {"reference/strlen.xml", "reference/broken.xml"}
+    page = documents["reference/strlen.xml"]
+    assert page.metadata["title"] == "strlen — Dizge uzunluğunu döndürür"
+    assert page.text.startswith("Belirtilen `dizge` dizgesinin ğ uzunluğunu döndürür.")
+    assert "echo strlen" not in page.text
+    assert documents["reference/broken.xml"].metadata[REJECTION_KEY]["reason"] == "malformed"
+
+
+@pytest.mark.parametrize(
+    ("changes", "message"),
+    [
+        ({"entities": "../x.ent", "format": "tree", "markup": "docbook"}, "entities must"),
+        ({"entities": "x.ent"}, "entities is for format tree"),
+        ({"exclude": "bookinfo.xml"}, "exclude must"),
+        ({"translation_path": "."}, "relative path"),
+    ],
+)
+def test_tree_options(changes: dict[str, Any], message: str) -> None:
     with pytest.raises(ValueError, match=message):
         check_options(options(**changes))
