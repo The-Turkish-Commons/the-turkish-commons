@@ -10,8 +10,8 @@ copy of the page a source's license rests on (see ``docs/provenance.md``).
 ``ttc release PROCESSED OUTPUT --name NAME`` builds a release from a processed version
 (see ``docs/release.md``), and ``ttc provenance RELEASE OUTPUT --run DIR ...`` gathers the
 records of the runs behind it (see ``docs/provenance.md``). ``ttc cc-footers``, ``ttc cc-index``
-and ``ttc cc-record`` read Common Crawl's URL index and WARC records (see
-``docs/commoncrawl.md``).
+and ``ttc cc-record`` read Common Crawl's URL index and WARC records; ``ttc cc-sample`` and
+``ttc cc-measure`` draw and measure the phase 3 pilot's sample (see ``docs/commoncrawl.md``).
 
 Exit codes: 0 success, 1 run error, 2 invalid configuration or usage.
 """
@@ -27,7 +27,9 @@ from typing import Any
 
 from the_turkish_commons.commoncrawl.client import CommonCrawlClient, CommonCrawlError
 from the_turkish_commons.commoncrawl.index import ScanError, measure_footers, scan_turkish
+from the_turkish_commons.commoncrawl.measure import measure_sample, retry_errors
 from the_turkish_commons.commoncrawl.records import WarcLocation, describe, fetch_record
+from the_turkish_commons.commoncrawl.sample import draw_sample
 from the_turkish_commons.config import ConfigError, load_config
 from the_turkish_commons.core.warc import WarcFormatError
 from the_turkish_commons.download import DownloadError
@@ -138,6 +140,27 @@ def _parser() -> argparse.ArgumentParser:
     index.add_argument(
         "--time-budget", type=float, help="start no new file after this many seconds"
     )
+    sample = commands.add_parser(
+        "cc-sample", help="draw the pilot's random sample from a finished cc-index scan"
+    )
+    sample.add_argument("scan", type=Path, help="directory of a finished cc-index scan")
+    sample.add_argument("output", type=Path, help="directory to write the sample to")
+    sample.add_argument("--size", type=int, default=100_000, help="rows to draw (default 100000)")
+    measure = commands.add_parser(
+        "cc-measure", help="fetch the sampled records and measure them (resumable, no text kept)"
+    )
+    measure.add_argument("sample", type=Path, help="directory written by cc-sample")
+    measure.add_argument("output", type=Path, help="directory for the measurements")
+    measure.add_argument("--workers", type=int, default=4, help="records fetched at a time")
+    measure.add_argument("--limit", type=int, help="measure at most N more chunks")
+    measure.add_argument(
+        "--time-budget", type=float, help="start no new chunk after this many seconds"
+    )
+    measure.add_argument(
+        "--retry-errors",
+        action="store_true",
+        help="only measure again the rows of finished chunks that failed",
+    )
     record = commands.add_parser(
         "cc-record", help="fetch one Common Crawl WARC record; print its headers and checks"
     )
@@ -175,6 +198,21 @@ def _commoncrawl(args: argparse.Namespace) -> int:
                 "files": result.total,
                 "summary": result.record,
             }
+        elif args.command == "cc-sample":
+            summary = draw_sample(args.scan, args.output, args.size)
+        elif args.command == "cc-measure" and args.retry_errors:
+            summary = retry_errors(client, args.sample, args.output, workers=args.workers)
+        elif args.command == "cc-measure":
+            if args.workers < 1:
+                raise ValueError("--workers must be at least 1")
+            summary = measure_sample(
+                client,
+                args.sample,
+                args.output,
+                workers=args.workers,
+                limit=args.limit,
+                time_budget=args.time_budget,
+            )
         else:
             location = WarcLocation(args.filename, args.offset, args.length)
             summary = describe(fetch_record(client, location))
@@ -306,7 +344,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         return _review_sample(args)
     if args.command == "provenance":
         return _provenance(args)
-    if args.command in ("cc-footers", "cc-index", "cc-record"):
+    if args.command in ("cc-footers", "cc-index", "cc-sample", "cc-measure", "cc-record"):
         return _commoncrawl(args)
     if args.workers is not None and args.workers < 1:
         parser.error("--workers must be at least 1")

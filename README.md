@@ -94,7 +94,9 @@ its dump and the list of excluded books; see [docs/wikibooks.md](docs/wikibooks.
 works; see [docs/wikisource.md](docs/wikisource.md) and `configs/wikisource_tr.toml`. Language
 identification uses the GlotLID model, downloaded separately; see [docs/language.md](docs/language.md).
 Common Crawl's URL index and WARC records are read with `ttc cc-footers`, `cc-index` and
-`cc-record`; see [docs/commoncrawl.md](docs/commoncrawl.md).
+`cc-record`, and the phase 3 pilot's sample is drawn and measured with `ttc cc-sample` and
+`cc-measure`; see [docs/commoncrawl.md](docs/commoncrawl.md) and
+[docs/web-signals.md](docs/web-signals.md).
 Before a release, `uv run ttc review-sample` picks documents of each source to read by hand; see
 [docs/review.md](docs/review.md). After it, `uv run ttc provenance` gathers the records of the runs
 behind it for publishing; see [docs/provenance.md](docs/provenance.md#published-records).

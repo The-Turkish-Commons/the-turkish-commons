@@ -99,6 +99,47 @@ where runs happen stop work that outlives a session).
 Scan outputs are working data: they are never committed, and they can be made again from the
 archive at any time.
 
+## The pilot's sample: `ttc cc-sample` and `ttc cc-measure`
+
+```
+uv run ttc cc-sample data/cc/CC-MAIN-2026-51/index data/cc/CC-MAIN-2026-51/sample [--size 100000]
+uv run ttc cc-measure data/cc/CC-MAIN-2026-51/sample data/cc/CC-MAIN-2026-51/measure [--time-budget 3000]
+```
+
+`cc-sample` draws a simple random sample without replacement from the universe rows of a finished
+scan (phase 3 plan §5.2, decision F3-1). The seed is the SHA-256 of the crawl's ID; a row's place
+is the SHA-256 of the seed, the WARC file name and the record's offset, joined by U+001F; the rows
+with the smallest values are taken. The same scan and size always give the same sample. The
+sampling unit is the index row (a WARC record), so a URL fetched twice in a crawl has two chances.
+It writes `sample.parquet` (the scan's columns plus `sample_rank`, `sample_key` and `index_part`,
+in sample order) and `sample.json` (crawl, seed, size, universe, SHA-256 of the scan's summary and
+of the sample).
+
+`cc-measure` fetches each sampled record, checks its digests, decodes the page and runs the
+detectors of `web-signals.md`. It writes, in chunks of 1,000 rows, `measure-NNNNN.parquet` and
+its record `measure-NNNNN.json`, and resumes chunk by chunk; `--time-budget` starts no new chunk
+once it has run out. The table holds no page text:
+
+| Column | Notes |
+|---|---|
+| `sample_rank`, `url`, `url_surtkey`, `url_host_registered_domain`, `warc_filename`, `warc_record_offset`, `warc_record_length`, `content_truncated` | From the sample |
+| `error` | Why the record could not be fetched or read, or null |
+| `record_id`, `warc_date`, `digest_problems` | From the WARC record |
+| `http_status`, `content_type`, `payload_bytes`, `payload_sha256`, `charset` | The HTTP response and how it was decoded |
+| `parse_error`, `html_lang`, `generator`, `og_type`, `has_title`, `text_chars`, `main_chars` | Page facts (the title itself is not kept) |
+| `marks` | Every license mark: kind, license label, family, version, port, position, source |
+| `licenses`, `link_licenses`, `positions` | Licenses named by any mark; by links, badges and metadata only; where the marks are |
+| `other_license_links` | `rel="license"` links that are not Creative Commons deeds |
+| `robots_meta`, `opt_outs`, `tdm_policy` | Robots meta directives, page-level AI opt-out signals, the TDM policy address |
+| `schema_types`, `news_signals`, `news_sections`, `agency_credit` | schema.org types and the news signals that fired |
+| `broad_terms` | Which broad license words the text contains, for estimating missed marks |
+
+The measurement refuses to continue in a directory measured with another version of the code's
+measurement, another chunk size or another sample. A record that cannot be fetched or read is kept
+with its `error`; `ttc cc-measure SAMPLE OUTPUT --retry-errors` measures those rows again and
+rewrites their chunks, whose records then count the rows retried and name the code that retried
+them.
+
 ## Fetching a record: `ttc cc-record`
 
 ```
