@@ -9,7 +9,9 @@ needs (see ``docs/tatoeba.md``). ``ttc license-snapshot SOURCE OUTPUT`` saves a 
 copy of the page a source's license rests on (see ``docs/provenance.md``).
 ``ttc release PROCESSED OUTPUT --name NAME`` builds a release from a processed version
 (see ``docs/release.md``), and ``ttc provenance RELEASE OUTPUT --run DIR ...`` gathers the
-records of the runs behind it (see ``docs/provenance.md``).
+records of the runs behind it (see ``docs/provenance.md``). ``ttc cc-footers``, ``ttc cc-index``
+and ``ttc cc-record`` read Common Crawl's URL index and WARC records (see
+``docs/commoncrawl.md``).
 
 Exit codes: 0 success, 1 run error, 2 invalid configuration or usage.
 """
@@ -23,11 +25,15 @@ from collections.abc import Sequence
 from pathlib import Path
 from typing import Any
 
+from the_turkish_commons.commoncrawl.client import CommonCrawlClient, CommonCrawlError
+from the_turkish_commons.commoncrawl.index import ScanError, measure_footers, scan_turkish
+from the_turkish_commons.commoncrawl.records import WarcLocation, describe, fetch_record
 from the_turkish_commons.config import ConfigError, load_config
+from the_turkish_commons.core.warc import WarcFormatError
 from the_turkish_commons.download import DownloadError
 from the_turkish_commons.license_snapshot import fetch_license_snapshot
 from the_turkish_commons.log import configure_logging
-from the_turkish_commons.provenance import ManifestMismatchError
+from the_turkish_commons.provenance import ManifestMismatchError, write_json_atomic
 from the_turkish_commons.provenance_records import ProvenanceError, build_provenance
 from the_turkish_commons.release import ReleaseError, build_release
 from the_turkish_commons.review import DEFAULT_SIZE, ReviewError, build_review_sample
@@ -115,7 +121,82 @@ def _parser() -> argparse.ArgumentParser:
         "--size", type=int, default=DEFAULT_SIZE, help="documents per sample (default 30)"
     )
     review.add_argument("--seed", default="0", help="a different seed gives a different sample")
+    footers = commands.add_parser(
+        "cc-footers", help="measure a Common Crawl URL index from its Parquet footers"
+    )
+    footers.add_argument("crawl", help="crawl ID, e.g. CC-MAIN-2026-51")
+    footers.add_argument("output", type=Path, help="JSON file to write")
+    footers.add_argument("--subset", default="warc", help="index subset (default: warc)")
+    footers.add_argument("--limit", type=int, help="measure only the first N files")
+    index = commands.add_parser(
+        "cc-index", help="scan a crawl's URL index for Turkish HTML pages (resumable)"
+    )
+    index.add_argument("crawl", help="crawl ID, e.g. CC-MAIN-2026-51")
+    index.add_argument("output", type=Path, help="directory for the scan (resumed if present)")
+    index.add_argument("--workers", type=int, default=4, help="index files scanned at a time")
+    index.add_argument("--limit", type=int, help="scan at most N more files")
+    index.add_argument(
+        "--time-budget", type=float, help="start no new file after this many seconds"
+    )
+    record = commands.add_parser(
+        "cc-record", help="fetch one Common Crawl WARC record; print its headers and checks"
+    )
+    record.add_argument("filename", help="WARC file, relative to https://data.commoncrawl.org/")
+    record.add_argument("offset", type=int, help="byte offset of the record")
+    record.add_argument("length", type=int, help="length of the record in bytes")
     return parser
+
+
+def _commoncrawl(args: argparse.Namespace) -> int:
+    configure_logging()
+    client = CommonCrawlClient()
+    try:
+        if args.command == "cc-footers":
+            if args.output.exists():
+                raise FileExistsError(f"{args.output} already exists")
+            report = measure_footers(client, args.crawl, subset=args.subset, limit=args.limit)
+            args.output.parent.mkdir(parents=True, exist_ok=True)
+            write_json_atomic(args.output, report)
+            summary = {key: value for key, value in report.items() if key != "per_file"}
+        elif args.command == "cc-index":
+            if args.workers < 1:
+                raise ValueError("--workers must be at least 1")
+            result = scan_turkish(
+                client,
+                args.crawl,
+                args.output,
+                workers=args.workers,
+                limit=args.limit,
+                time_budget=args.time_budget,
+            )
+            summary = {
+                "output": str(result.output_dir),
+                "files_done": result.done,
+                "files": result.total,
+                "summary": result.record,
+            }
+        else:
+            location = WarcLocation(args.filename, args.offset, args.length)
+            summary = describe(fetch_record(client, location))
+    except (
+        CommonCrawlError,
+        ScanError,
+        WarcFormatError,
+        ValueError,
+        FileExistsError,
+        OSError,
+    ) as error:
+        print(f"ttc: error: {error}", file=sys.stderr)
+        return 1
+    stats = client.stats
+    summary["transfer"] = {
+        "requests": stats.requests,
+        "bytes": stats.bytes,
+        "retries": stats.retries,
+        "slow_downs": stats.slow_downs,
+    }
+    print(json.dumps(summary, indent=2, ensure_ascii=False))
+    return 0
 
 
 def _release(args: argparse.Namespace) -> int:
@@ -225,6 +306,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         return _review_sample(args)
     if args.command == "provenance":
         return _provenance(args)
+    if args.command in ("cc-footers", "cc-index", "cc-record"):
+        return _commoncrawl(args)
     if args.workers is not None and args.workers < 1:
         parser.error("--workers must be at least 1")
     configure_logging()

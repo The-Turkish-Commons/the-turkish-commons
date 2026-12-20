@@ -1,0 +1,118 @@
+# Common Crawl access
+
+TTC takes web pages from Common Crawl's archive only, never from the sites themselves: the crawl is
+both the source and the dated copy of each page (`content-policy.md`, web pages). This page covers
+how the archive is read; the web source that builds documents from it comes later (phase 3 plan,
+PR 15).
+
+All requests go to `https://data.commoncrawl.org/` (`the_turkish_commons.commoncrawl`).
+
+## Being polite
+
+Common Crawl serves its data from Amazon S3 through CloudFront and can take only a limited number
+of requests per second from all its users together. `CommonCrawlClient`:
+
+- sends the User-Agent `TTC/<version> (+<repository URL>)` (`TTC_CONTACT` appends contact
+  details, as for other downloads);
+- runs at most 4 requests at a time and starts at most 10 requests per second, over all threads;
+- retries `403`, `429`, `5xx`, cut-off transfers and connection failures up to 8 times with
+  exponential backoff (2, 4, 8, … seconds, at most 120), or longer when the answer says
+  `Retry-After`. After a `403`, `429` or `503 Slow Down`, every request waits, not only the one
+  that got it. Every file of the archive is public, so a `403` is a passing refusal: during the
+  phase 3 pilot, 27 records of one minute got it and all of them could be fetched again later;
+- asks for byte ranges and checks that the answer is the range asked for (status 206 and a matching
+  `Content-Range`). A server that sends the whole file instead is an error, so a file of a
+  gigabyte or more is never downloaded by mistake;
+- refuses paths that are not plain paths in the archive (absolute URLs, `..`), so that a path read
+  from an index cannot point it elsewhere.
+
+## Measuring an index: `ttc cc-footers`
+
+```
+uv run ttc cc-footers CC-MAIN-2026-51 data/cc/CC-MAIN-2026-51/footers.json
+```
+
+reads only the Parquet footers of the crawl's URL index (subset `warc` unless `--subset` says
+otherwise; `--limit N` reads the first N files) and writes the number of files, bytes, rows and row
+groups, the compressed and uncompressed bytes of each column, and the bytes the Turkish scan has to
+read at most (`scan_bytes`). The file list comes from `crawl-data/<crawl>/cc-index-table.paths.gz`.
+
+## Scanning the index for Turkish pages: `ttc cc-index`
+
+```
+uv run ttc cc-index CC-MAIN-2026-51 data/cc/CC-MAIN-2026-51/index [--workers 4] [--time-budget 3000]
+```
+
+scans every file of the crawl's `warc` subset and keeps the rows of the pilot's universe (phase 3
+plan §5.2):
+
+- `fetch_status` 200;
+- `content_mime_detected` `text/html` or `application/xhtml+xml`;
+- Turkish (`tur`) first in `content_languages` (the languages CLD2 found, most of the page first).
+
+For each row group it reads the three filter columns, and the location columns only if the row
+group has universe rows. Columns it does not need are never transferred; in particular
+`warc_record_id` (16 bytes a row, about a sixth of each file) is not read: a record's own
+`WARC-Record-ID` is read, and so checked, when the record is fetched.
+
+Output, one pair of files per index file, so that the scan resumes file by file:
+
+```
+scan.json              the scan's definition (crawl, subset, universe, columns, index files)
+part-NNNNN.parquet     the universe rows of index file part-NNNNN
+part-NNNNN.json        its counts, bytes and requests, time and the Parquet file's SHA-256
+summary.json           written once every file is done: the counts added up, and the code
+                       versions the files' records name
+domains.parquet        pages, WARC bytes and truncated pages per registered domain
+```
+
+| Column | Notes |
+|---|---|
+| `url_surtkey` | Common Crawl's canonical URL key (SURT) |
+| `url` | The URL fetched |
+| `url_host_registered_domain` | Registered domain (public suffix + 1), null for IP addresses |
+| `content_languages` | As in the index, e.g. `tur` or `tur,eng` |
+| `content_truncated` | Why the crawler truncated the payload (`length`, `time`, `disconnect`), or null |
+| `warc_filename`, `warc_record_offset`, `warc_record_length` | Where the record is (int64 here; int32 in the index) |
+| `index_row` | The row's position in its index file |
+
+Counts in `part-NNNNN.json` and `summary.json`:
+
+| Count | Rows |
+|---|---|
+| `rows` | All rows of the file |
+| `html_ok` | Status 200 and an HTML type |
+| `turkish_primary` | `html_ok` and Turkish first: the universe |
+| `turkish_secondary` | `html_ok` and Turkish second or third; counted, not kept |
+| `turkish_primary_not_html_ok` | Turkish first but not `html_ok` |
+| `turkish_primary_truncated` | Universe rows with `content_truncated` set |
+
+Each run of the command takes the code's version (`pipeline_version`, the git commit) once, when it
+starts, and writes it into the records of the files it scans: the working tree may change while a
+long scan runs. A file is done when its `.json` record exists; the Parquet file is checked against the SHA-256 in
+the record before it is trusted, and a stale `.partial` file is removed. Running the command again
+continues with the files not yet done. It refuses a directory that holds a scan of another crawl,
+subset, universe or file list. `--limit N` scans at most N more files; `--time-budget S` starts no
+new file after S seconds, so that a long scan can run in parts of bounded length (the workspaces
+where runs happen stop work that outlives a session).
+
+Scan outputs are working data: they are never committed, and they can be made again from the
+archive at any time.
+
+## Fetching a record: `ttc cc-record`
+
+```
+uv run ttc cc-record crawl-data/CC-MAIN-2026-51/segments/…/warc/….warc.gz 299428256 38486
+```
+
+fetches one record with a range request and prints its WARC headers, its HTTP status and headers,
+the payload's size and SHA-256, and the result of the digest checks, but not its content.
+
+Each record of a Common Crawl WARC file is a gzip member of its own. `core.warc` reads exactly one
+member, refuses anything else (a second member, a member cut short, a record without the empty
+line that ends it, more than 32 MiB once decompressed), and checks the `WARC-Block-Digest` and
+`WARC-Payload-Digest` the record declares (SHA-1 in base 32 as Common Crawl writes them; SHA-256
+and hexadecimal values are understood too). Common Crawl stores the payload after undoing transfer
+and content encodings and rewrites `Content-Length` to match (the original values are kept as
+`X-Crawler-*` headers); the payload digest is over the payload as stored. A record whose digests do
+not match is reported, not retried: the web source will reject it as `digest_mismatch`.
