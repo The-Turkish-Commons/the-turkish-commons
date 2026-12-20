@@ -166,4 +166,5 @@ were archived this way on 2026-12-20.
   (`web.archive.org`) and note the archive address in the release notes.
 - Schema 0.3.0 added these fields. Documents released under schema 0.2.0 (v0.1, v0.1.1, v0.1.2)
   do not have them. Their run records are in `provenance/v0.1/`; the Wikisource runs of v0.1.1
-  and v0.1.2 are in `provenance/v0.1.1/` and `provenance/v0.1.2/`.
+  and v0.1.2 are in `provenance/v0.1.1/` and `provenance/v0.1.2/`. The sources of v0.1 are run
+  again from fresh dumps for v0.2, so that every v0.2 document has them (decision F3-12).
