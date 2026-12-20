@@ -28,6 +28,23 @@ uv run ttc release data/processed/v0.1-dev data/release/v0.1 --name v0.1
    domain, then open license), then the one with the smallest document ID. The other copies are
    left out and recorded in `rejections/exact_duplicate.jsonl.gz`, with the kept copy's ID as the
    detail and never with the text. A file left with no document is not written.
+4. **Near-duplicates** (phase 3 plan §8, F3-9; `core.minhash`). Every kept text of at least 50
+   words gets a MinHash signature with FineWeb's settings: word 5-grams (lowercase `\w+` runs, so
+   punctuation and spacing do not matter), 112 hashes in 14 bands of 8. Texts that share a band
+   are clustered. In a cluster the kept copy is the one with the strongest rights basis, then
+   one from outside the web (a dump or a repository is a stronger origin), then the smallest
+   ID; the others are recorded in `rejections/near_duplicate.jsonl.gz` with the kept copy's ID.
+   `--exempt SOURCE_ID` keeps a source's near-duplicates within itself, for sources whose
+   documents share a template (plan §8.1); against other sources it is still checked. A source
+   that loses more than 10% of its documents gets its first 20 clusters listed under
+   `near_duplicates.review` in `release.json`, to be read before publishing. `--no-near-duplicates`
+   skips the step.
+5. **Negative index** (plan §8.3, F3-10). `--negative-index` names a file made by
+   `ttc negative-index OUTPUT LABEL=PATH ...` from texts that v0.1 left out on purpose (living
+   people's biographies, left-out Wikibooks, Wikiquote and Wikinews, the takedown list). It holds
+   only band hashes and labels, never text, and is a private working file. A web document that
+   shares a band with one of them is left out as `matches_excluded_text`, with the label as the
+   detail.
 
 The headings come first, so that dictionary entries with the same definition but different
 headwords stay. On the v0.1 test outputs, Wiktionary has 42,277 entries whose text, without the
@@ -39,6 +56,8 @@ title, repeats another's ("Bir soyadı." alone 1,766 times); with the headings, 
 data/release/<name>/
   <subset>/<source_id>/<file>.parquet   the kept documents, same paths and schema as processed
   rejections/exact_duplicate.jsonl.gz   the copies left out
+  rejections/near_duplicate.jsonl.gz    the near-duplicates left out
+  rejections/matches_excluded_text.jsonl.gz   web pages that match the negative index
   release.json                          inputs and outputs with SHA-256, counts per subset and source,
                                         the snapshots of each source's kept documents, documents per
                                         quality flag and source

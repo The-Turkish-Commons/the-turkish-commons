@@ -1,4 +1,5 @@
-"""Rules of the release step: the title heading and exact deduplication (``docs/release.md``)."""
+"""Rules of the release step: the title heading, exact and near-duplicate removal
+(``docs/release.md``)."""
 
 from __future__ import annotations
 
@@ -45,3 +46,20 @@ def keep_order(rights_basis: str, doc_id: str) -> tuple[int, str]:
     license) comes first, then the smallest document ID.
     """
     return RIGHTS_PRIORITY.get(rights_basis, len(RIGHTS_PRIORITY)), doc_id
+
+
+WEB_SOURCES = frozenset({"commoncrawl"})
+"""Sources of web pages: their copies give way to other sources' (plan §8.1), and only they are
+checked against the negative index (plan §8.3)."""
+
+
+def near_duplicate_order(rights_basis: str, source_id: str, doc_id: str) -> tuple[int, int, str]:
+    """Sort key of the members of a near-duplicate cluster: the smallest is kept (plan §8.1).
+
+    The strongest rights basis first, then documents from outside the web (a dump or a
+    repository is a stronger origin), then the smallest document ID."""
+    return (
+        RIGHTS_PRIORITY.get(rights_basis, len(RIGHTS_PRIORITY)),
+        int(source_id in WEB_SOURCES),
+        doc_id,
+    )
