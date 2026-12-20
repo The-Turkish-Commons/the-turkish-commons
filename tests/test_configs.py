@@ -9,7 +9,13 @@ import pytest
 from the_turkish_commons.config import load_config
 from the_turkish_commons.sources.registry import get_source
 
-CONFIGS = sorted((Path(__file__).resolve().parents[1] / "configs").glob("*.toml"))
+NOT_RUN_CONFIGS = {"commoncrawl_domains.toml"}
+"""Files in configs/ that are not run configurations (tested in test_domain_reviews.py)."""
+CONFIGS = sorted(
+    path
+    for path in (Path(__file__).resolve().parents[1] / "configs").glob("*.toml")
+    if path.name not in NOT_RUN_CONFIGS
+)
 
 
 def test_there_are_example_configs() -> None:

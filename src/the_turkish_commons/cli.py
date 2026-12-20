@@ -11,7 +11,8 @@ copy of the page a source's license rests on (see ``docs/provenance.md``).
 (see ``docs/release.md``), and ``ttc provenance RELEASE OUTPUT --run DIR ...`` gathers the
 records of the runs behind it (see ``docs/provenance.md``). ``ttc cc-footers``, ``ttc cc-index``
 and ``ttc cc-record`` read Common Crawl's URL index and WARC records; ``ttc cc-sample`` and
-``ttc cc-measure`` draw and measure the phase 3 pilot's sample (see ``docs/commoncrawl.md``).
+``ttc cc-measure`` draw and measure the phase 3 pilot's sample, and ``ttc cc-domains`` checks the
+domain review records (see ``docs/commoncrawl.md``).
 
 Exit codes: 0 success, 1 run error, 2 invalid configuration or usage.
 """
@@ -31,7 +32,11 @@ from the_turkish_commons.commoncrawl.measure import measure_sample, retry_errors
 from the_turkish_commons.commoncrawl.records import WarcLocation, describe, fetch_record
 from the_turkish_commons.commoncrawl.sample import draw_sample
 from the_turkish_commons.config import ConfigError, load_config
+from the_turkish_commons.core.domains import DomainReviewError
 from the_turkish_commons.core.warc import WarcFormatError
+from the_turkish_commons.domain_reviews import DEFAULT_PATH as DOMAIN_REVIEWS_PATH
+from the_turkish_commons.domain_reviews import export_reviews, load_domain_reviews
+from the_turkish_commons.domain_reviews import summary as domain_summary
 from the_turkish_commons.download import DownloadError
 from the_turkish_commons.license_snapshot import fetch_license_snapshot
 from the_turkish_commons.log import configure_logging
@@ -167,7 +172,37 @@ def _parser() -> argparse.ArgumentParser:
     record.add_argument("filename", help="WARC file, relative to https://data.commoncrawl.org/")
     record.add_argument("offset", type=int, help="byte offset of the record")
     record.add_argument("length", type=int, help="length of the record in bytes")
+    domains = commands.add_parser(
+        "cc-domains", help="check the Common Crawl domain review records; optionally export them"
+    )
+    domains.add_argument(
+        "path",
+        type=Path,
+        nargs="?",
+        default=DOMAIN_REVIEWS_PATH,
+        help=f"review records (default: {DOMAIN_REVIEWS_PATH})",
+    )
+    domains.add_argument(
+        "--export", type=Path, default=None, help="write the records as JSON for provenance"
+    )
     return parser
+
+
+def _cc_domains(args: argparse.Namespace) -> int:
+    try:
+        reviews = load_domain_reviews(args.path)
+        if args.export is not None:
+            report = export_reviews(reviews, args.export)
+        else:
+            report = domain_summary(reviews)
+    except DomainReviewError as error:
+        print(f"ttc: error: {error}", file=sys.stderr)
+        return 2
+    except FileExistsError as error:
+        print(f"ttc: error: {error}", file=sys.stderr)
+        return 1
+    print(json.dumps(report, indent=2, ensure_ascii=False))
+    return 0
 
 
 def _commoncrawl(args: argparse.Namespace) -> int:
@@ -344,6 +379,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         return _review_sample(args)
     if args.command == "provenance":
         return _provenance(args)
+    if args.command == "cc-domains":
+        return _cc_domains(args)
     if args.command in ("cc-footers", "cc-index", "cc-sample", "cc-measure", "cc-record"):
         return _commoncrawl(args)
     if args.workers is not None and args.workers < 1:

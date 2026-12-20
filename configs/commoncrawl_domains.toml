@@ -1,0 +1,55 @@
+# Common Crawl domain review records (phase 3 plan §5.6, §6; docs/commoncrawl.md#domain-reviews).
+#
+# TTC takes a web page only from a registered domain recorded here with decision = "accept".
+# Claude prepares each review from crawl evidence only (no request to the site); the user
+# approves every acceptance, and a "suspicious" recommendation is accepted only by an explicit
+# user decision. Check the file with:
+#
+#   uv run ttc cc-domains
+#
+# Fields (core/domains.py):
+#   domain          registered domain, lowercase (Common Crawl's url_host_registered_domain)
+#   decision        "accept", "reject" or "pending" (Claude's file, not yet decided)
+#   recommendation  Claude's: "accept", "reject" or "suspicious"
+#   reason          rejection code: news_publisher, ugc_platform, mirror, covered_elsewhere,
+#                   license_scope, license_not_allowed, machine_generated, ai_opt_out,
+#                   personal_data
+#   license         SPDX ID on the allow-list (core/licenses.py); required for "accept"
+#   hosts, include_paths, exclude_paths   scope; empty means the whole domain
+#   owner, attribution   as the site itself gives them; required for "accept"
+#   crawl           crawl the evidence comes from, e.g. "CC-MAIN-2026-51"
+#   reviewed        date of Claude's file; approved: date of the user's decision (unquoted dates)
+#   [[domains.license_evidence]], [[domains.owner_evidence]]   pages in the crawl: url,
+#                   warc_filename, warc_record_offset, warc_record_length, payload_sha256, position
+#   [[domains.robots]]   the crawl's robots.txt for each host: host, status, WARC location,
+#                   payload_sha256, ai_blocked, content_signals
+#   note
+#
+# An approval covers crawls from 12 months before to 12 months after the review date.
+# Records hold no page text. Example (not a real review):
+#
+# [[domains]]
+# domain = "example.org"
+# decision = "accept"
+# recommendation = "accept"
+# license = "CC-BY-4.0"
+# owner = "Example Association"
+# attribution = "Example Association, example.org, CC BY 4.0"
+# crawl = "CC-MAIN-2026-51"
+# reviewed = 2026-12-20
+# approved = 2026-12-21
+#
+# [[domains.license_evidence]]
+# url = "https://example.org/about/license"
+# warc_filename = "crawl-data/CC-MAIN-2026-51/segments/.../warc/....warc.gz"
+# warc_record_offset = 123
+# warc_record_length = 4567
+# payload_sha256 = "<64 hex digits>"
+# position = "footer"
+#
+# [[domains.robots]]
+# host = "example.org"
+# status = 200
+# ...
+
+domains = []
