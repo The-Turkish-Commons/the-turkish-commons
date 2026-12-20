@@ -1,0 +1,36 @@
+# Web pages of the accepted domains, CC-MAIN-2026-51 (phase 3 plan §7; docs/commoncrawl.md).
+# The inputs are made with:
+#   uv run ttc cc-inputs CC-MAIN-2026-51 data/cc/CC-MAIN-2026-51/web-inputs
+#   uv run ttc cc-fetch data/cc/CC-MAIN-2026-51/web-inputs
+#   cp configs/commoncrawl_domains.toml data/cc/CC-MAIN-2026-51/web-inputs/
+# K2 was "small" (pilot report §6g): only acikveri.bizizmir.com is accepted, from this crawl.
+
+source = "commoncrawl"
+snapshot = "CC-MAIN-2026-51"
+run_id = "commoncrawl-2026-12-20-a"
+version = "v0.2-dev"
+data_dir = "../data"
+
+[[inputs]]
+path = "../data/cc/CC-MAIN-2026-51/web-inputs/records.warc.gz"
+sha256 = "f2144b90d5b164106261b40bb4d5864bcc2ecbe7939b1b36fe657ee5d6715734"
+
+[[inputs]]
+path = "../data/cc/CC-MAIN-2026-51/web-inputs/fetched.parquet"
+sha256 = "ef3263d95c9a910bbd643a0b16c48e2ef65e9d4511991441fe5671c2442cb789"
+
+[[inputs]]
+path = "../data/cc/CC-MAIN-2026-51/web-inputs/commoncrawl_domains.toml"
+sha256 = "e8d469af08ef3375048e37556415613ad577cccc42c8030d3166db79d3cc99a2"
+
+[language]
+model = "../models/glotlid/model_v4.bin"
+sha256 = "8885cf6216d3da75aa684fd9f829737f54dc6f26ad865fd1eca85cdbc1358e3c"
+mode = "drop"
+min_score = 0.875
+min_chars = 1
+
+[source_options]
+crawl = "CC-MAIN-2026-51"
+fetched_file = "fetched.parquet"
+reviews_file = "commoncrawl_domains.toml"

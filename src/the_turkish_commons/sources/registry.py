@@ -21,6 +21,7 @@ from the_turkish_commons.core.decision import TextRule
 from the_turkish_commons.core.language import LanguageIdentifier
 
 BUILTIN_SOURCES: dict[str, str] = {
+    "commoncrawl": "the_turkish_commons.sources.commoncrawl",
     "jsonl": "the_turkish_commons.sources.jsonl",
     "mevzuat": "the_turkish_commons.sources.mevzuat",
     "oss_docs": "the_turkish_commons.sources.oss_docs",
