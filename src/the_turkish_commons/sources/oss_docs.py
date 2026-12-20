@@ -8,11 +8,14 @@ commit (a side input: the license evidence).
 Options (all required):
 
 - ``source_id``: e.g. ``godot_docs_tr``.
-- ``format``: ``po`` (a gettext file of the documentation's translation).
-- ``markup``: ``rst`` or ``markdown``, the inline markup of the original.
+- ``format``: ``po`` (a gettext file of the documentation's translation) or ``tree`` (a tar
+  of the repository at the commit, as ``git archive --format=tar <commit>`` makes it).
+- ``markup``: for ``po``, ``rst`` or ``markdown``, the inline markup of the original; for
+  ``tree``, ``mdx`` (the pages' format).
 - ``repo``: ``owner/name`` on GitHub; ``commit``: the 40-character commit the inputs come
   from; ``commit_date``: its date (``YYYY-MM-DD``), recorded as the fetch date.
-- ``translation_path``: the translation file's path in the repository.
+- ``translation_path``: the translation file's path in the repository; for ``tree``, the
+  directory whose pages are read.
 - ``license``: the documentation's license (an SPDX ID on the allow-list, ``core.licenses``);
   ``license_path``: the license file's path in the repository; ``license_file``: the name of
   that file among the run's inputs; ``attribution``: the credit line the project asks for.
@@ -22,11 +25,18 @@ Each page of the original with at least one usable translation becomes a documen
 file at the commit, ``snapshot`` ``<repo>@<commit>``, and ``is_translation`` is true. A page
 that is only a table of contents (``SUMMARY.md``) is rejected as ``table_of_contents``; one
 whose text is empty after markup removal as ``empty_text``.
+
+A ``tree`` run reads every ``.md`` file under ``translation_path`` in the tar (``core.mdx``):
+``source_doc_id`` is the file's path, ``title`` the page's title, ``url`` the file at the
+commit. Translations of this kind are partial, so only the blocks that the run's language model
+(its ``[language]`` section, required) reads as Turkish are kept; a page with none is rejected
+as ``untranslated``.
 """
 
 from __future__ import annotations
 
 import re
+import tarfile
 from collections.abc import Iterator, Mapping
 from pathlib import Path
 from typing import Any
@@ -37,14 +47,18 @@ from datatrove.pipeline.readers.jsonl import JsonlReader
 from the_turkish_commons.core.decision import is_valid_label
 from the_turkish_commons.core.doc_markup import markdown_inline, rst_inline
 from the_turkish_commons.core.ids import content_sha256, document_id
+from the_turkish_commons.core.language import LanguageIdentifier
 from the_turkish_commons.core.licenses import RightsBasis, license_rule
+from the_turkish_commons.core.mdx import mdx_page, turkish_blocks
 from the_turkish_commons.core.po import TOC_FILES, parse_po, translated_pages
 from the_turkish_commons.dt.steps import READER_STEP, mark_rejected
 from the_turkish_commons.sources.registry import SourceInputs, SourceSpec
 
 DOC_TYPE = "documentation"
-FORMATS = ("po",)
+FORMATS = ("po", "tree")
 MARKUPS = {"rst": rst_inline, "markdown": markdown_inline}
+TREE_MARKUPS = ("mdx",)
+TREE_SUFFIX = ".md"
 REQUIRED = frozenset(
     {
         "source_id",
@@ -88,43 +102,112 @@ class PoDocsReader(JsonlReader):
         clean = MARKUPS[options["markup"]]
         repo, commit = options["repo"], options["commit"]
         url = f"https://github.com/{repo}/blob/{commit}/{options['translation_path']}"
-        license_url = f"https://github.com/{repo}/blob/{commit}/{options['license_path']}"
         for page in pages:
             self.stat_update("entries_used", value=len(page.entries))
             paragraphs = [clean(entry.msgstr) for entry in page.entries]
             body = "\n\n".join(p for p in paragraphs if p)
-            metadata: dict[str, Any] = {
-                "source_id": options["source_id"],
-                "source_doc_id": page.source_file,
-                "url": url,
-                "title": page.source_file,
-                "snapshot": f"{repo}@{commit}",
-                "fetch_date": options["commit_date"],
-                "content_sha256": content_sha256(
-                    "\n\n".join(entry.msgstr for entry in page.entries)
-                ),
-                "rights_basis": "open_license",
-                "license": options["license"],
-                "license_evidence": license_url,
-                "attribution": options["attribution"],
-                "doc_type": DOC_TYPE,
-                "is_translation": True,
-                "rg_section": None,
-                "lang": None,
-                "lang_score": None,
-                "lid_score": None,
-            }
-            document = Document(
-                text=body,
-                id=document_id(options["source_id"], page.source_file),
-                metadata=metadata,
-            )
+            raw = "\n\n".join(entry.msgstr for entry in page.entries)
+            document = _document(options, page.source_file, page.source_file, url, raw, body)
             if page.source_file.rsplit("/", 1)[-1] in TOC_FILES:
                 self.stat_update("table_of_contents")
                 mark_rejected(document, READER_STEP, "table_of_contents", None)
             elif not body.strip():
                 mark_rejected(document, READER_STEP, "empty_text", None)
             yield document
+
+
+class TreeDocsReader(JsonlReader):
+    """Read the pages of a repository tar, keeping their Turkish blocks (module docstring)."""
+
+    name = "ttc:oss_docs_tree"
+
+    def __init__(
+        self,
+        raw_dir: str | Path,
+        paths_file: str | Path,
+        options: Mapping[str, Any],
+        identifier: LanguageIdentifier,
+    ):
+        super().__init__(
+            str(raw_dir), paths_file=str(paths_file), compression=None, add_file_path=False
+        )
+        self.options = dict(options)
+        self.identifier = identifier
+
+    def _turkish_score(self, block: str) -> float:
+        return self.identifier.predict(block).turkish_score or 0.0
+
+    def read_file(self, filepath: str) -> Iterator[Document]:  # type: ignore[override]
+        options = self.options
+        repo, commit = options["repo"], options["commit"]
+        root = options["translation_path"].rstrip("/") + "/"
+        with (
+            self.data_folder.open(filepath, "rb") as handle,
+            tarfile.open(fileobj=handle, mode="r:") as archive,
+        ):
+            members = sorted(
+                (m for m in archive if m.isfile() and _in_tree(m.name, root)),
+                key=lambda m: m.name,
+            )
+            for member in members:
+                extracted = archive.extractfile(member)
+                if extracted is None:  # pragma: no cover - isfile() members always extract
+                    continue
+                raw = extracted.read().decode("utf-8")
+                yield self._page(
+                    options,
+                    member.name,
+                    raw,
+                    f"https://github.com/{repo}/blob/{commit}/{member.name}",
+                )
+
+    def _page(self, options: Mapping[str, Any], path: str, raw: str, url: str) -> Document:
+        page = mdx_page(raw)
+        decisions = turkish_blocks(page.blocks, self._turkish_score)
+        self.stat_update("blocks", value=len(page.blocks))
+        self.stat_update("blocks_judged", value=decisions.judged)
+        self.stat_update("blocks_judged_turkish", value=decisions.judged_turkish)
+        self.stat_update("blocks_dropped", value=decisions.dropped)
+        body = "\n\n".join(decisions.kept)
+        document = _document(options, path, page.title or path, url, raw, body)
+        if not page.blocks:
+            mark_rejected(document, READER_STEP, "empty_text", None)
+        elif not decisions.kept:
+            self.stat_update("untranslated")
+            mark_rejected(document, READER_STEP, "untranslated", None)
+        return document
+
+
+def _in_tree(name: str, root: str) -> bool:
+    return name.startswith(root) and name.endswith(TREE_SUFFIX) and ".." not in name.split("/")
+
+
+def _document(
+    options: Mapping[str, Any], source_doc_id: str, title: str, url: str, raw: str, body: str
+) -> Document:
+    repo, commit = options["repo"], options["commit"]
+    metadata: dict[str, Any] = {
+        "source_id": options["source_id"],
+        "source_doc_id": source_doc_id,
+        "url": url,
+        "title": title,
+        "snapshot": f"{repo}@{commit}",
+        "fetch_date": options["commit_date"],
+        "content_sha256": content_sha256(raw),
+        "rights_basis": "open_license",
+        "license": options["license"],
+        "license_evidence": f"https://github.com/{repo}/blob/{commit}/{options['license_path']}",
+        "attribution": options["attribution"],
+        "doc_type": DOC_TYPE,
+        "is_translation": True,
+        "rg_section": None,
+        "lang": None,
+        "lang_score": None,
+        "lid_score": None,
+    }
+    return Document(
+        text=body, id=document_id(options["source_id"], source_doc_id), metadata=metadata
+    )
 
 
 def check_options(options: Mapping[str, Any]) -> None:
@@ -136,8 +219,9 @@ def check_options(options: Mapping[str, Any]) -> None:
         raise ValueError(f"source_id must be a snake_case label, got {options['source_id']!r}")
     if options["format"] not in FORMATS:
         raise ValueError(f"format must be one of {FORMATS}")
-    if options["markup"] not in MARKUPS:
-        raise ValueError(f"markup must be one of {sorted(MARKUPS)}")
+    markups = sorted(MARKUPS) if options["format"] == "po" else list(TREE_MARKUPS)
+    if options["markup"] not in markups:
+        raise ValueError(f"markup for format {options['format']} must be one of {markups}")
     if not _REPO.match(options["repo"]):
         raise ValueError("repo must be owner/name")
     if not _COMMIT.match(options["commit"]):
@@ -152,11 +236,17 @@ def check_options(options: Mapping[str, Any]) -> None:
         raise ValueError(f"license {options['license']!r} is not an allowed open license")
 
 
-def _build_reader(inputs: SourceInputs, options: Mapping[str, Any]) -> PoDocsReader:
+def _build_reader(
+    inputs: SourceInputs, options: Mapping[str, Any]
+) -> PoDocsReader | TreeDocsReader:
     check_options(options)
     if len(inputs.files) != 1:
         raise ValueError(f"expected one translation file among the inputs, got {inputs.files}")
-    return PoDocsReader(inputs.raw_dir, inputs.paths_file, options)
+    if options["format"] == "po":
+        return PoDocsReader(inputs.raw_dir, inputs.paths_file, options)
+    if inputs.identifier is None:
+        raise ValueError("format tree keeps the Turkish blocks: the run needs a [language] model")
+    return TreeDocsReader(inputs.raw_dir, inputs.paths_file, options, inputs.identifier)
 
 
 def _source_id(options: Mapping[str, Any]) -> str:

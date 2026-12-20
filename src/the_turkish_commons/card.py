@@ -130,6 +130,18 @@ SOURCES: Mapping[str, SourceInfo] = {
             "samples (comments, strings), which are Apache-2.0, is left out.",
         ),
     ),
+    "react_docs_tr": SourceInfo(
+        name="React documentation (Turkish translation)",
+        home="https://github.com/reactjs/tr.react.dev",
+        license="CC BY 4.0",
+        license_id="CC-BY-4.0",
+        doc="oss-docs.md",
+        notes=(
+            "Human translation of the English documentation (`is_translation`). The translation "
+            "is partial: only the blocks that GlotLID reads as Turkish are kept, and pages with "
+            "none are left out. Code blocks, sandboxes and team pages are removed.",
+        ),
+    ),
     "wikisource_tr": SourceInfo(
         name="Turkish Wikisource",
         home="https://tr.wikisource.org",
