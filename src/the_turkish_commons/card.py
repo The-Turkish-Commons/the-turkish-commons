@@ -34,6 +34,8 @@ class SourceInfo:
     """File under ``docs/`` that describes the source's extraction."""
     notes: tuple[str, ...] = ()
     """Known limitations."""
+    other_license_ids: tuple[str, ...] = ()
+    """Further licenses some of the source's documents carry (each in its ``license``)."""
 
 
 SOURCES: Mapping[str, SourceInfo] = {
@@ -143,6 +145,22 @@ SOURCES: Mapping[str, SourceInfo] = {
             "can remain.",
             "Names and postal addresses on web pages are not masked; only e-mail addresses, "
             "phone numbers, IBANs and Turkish ID numbers are.",
+        ),
+    ),
+    "fedora_docs_tr": SourceInfo(
+        name="Fedora guides (Turkish translation)",
+        home="https://docs.fedoraproject.org",
+        license="CC BY-SA 4.0 or 3.0 (per document)",
+        license_id="CC-BY-SA-4.0",
+        other_license_ids=("CC-BY-SA-3.0",),
+        doc="fedora-docs.md",
+        notes=(
+            "Human translation of the English Installation Guide and System Administrator's "
+            "Guide (`is_translation`). Each page comes from one guide version, the one with the "
+            "most translated text; code listings and image macros are left out. Project "
+            "attributes such as `{PRODUCT}` or `{MAJOROS}`, defined outside the translation, "
+            "stay as written. "
+            "Attribution: Fedora Project; licensed by Red Hat.",
         ),
     ),
     "react_docs_tr": SourceInfo(
@@ -666,12 +684,21 @@ def _license_texts(sources: list[Mapping[str, Any]]) -> list[tuple[str, str]]:
     texts: dict[str, tuple[str, str]] = {}
     for entry in sources:
         info = SOURCES.get(entry["source_id"])
-        if info is None or info.license_id in texts:
+        if info is None:
             continue
-        url = _license_url(info)
-        if url:
-            texts[info.license_id] = (info.license, url)
+        for license_id in (info.license_id, *info.other_license_ids):
+            rule = license_rule(license_id)
+            if license_id in texts or rule is None or not rule.license_url:
+                continue
+            name = _cc_name(license_id) if license_id.startswith("CC-") else info.license
+            texts[license_id] = (name, rule.license_url)
     return list(texts.values())
+
+
+def _cc_name(license_id: str) -> str:
+    """``CC-BY-SA-4.0`` -> ``CC BY-SA 4.0``."""
+    parts = license_id.split("-")
+    return f"CC {'-'.join(parts[1:-1])} {parts[-1]}"
 
 
 def _count(entry: Mapping[str, Any], name: str) -> str:
