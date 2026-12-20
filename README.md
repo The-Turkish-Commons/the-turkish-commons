@@ -64,7 +64,8 @@ configs/       # run configurations (e.g. wikipedia_tr.toml)
 ```
 
 Data never lives in this repository. On processing hosts it is kept under `data/raw/`,
-`data/interim/` and `data/processed/`, kept strictly separate.
+`data/interim/` and `data/processed/`, kept strictly separate. The raw inputs behind each release
+are archived in a private Hugging Face repository (`docs/provenance.md`).
 
 ## Development
 

@@ -134,10 +134,36 @@ hf upload the-turkish-commons/the-turkish-commons data/provenance/<name> provena
   --repo-type dataset --commit-message "Add <name> provenance records"
 ```
 
+## Raw inputs
+
+The raw inputs of the runs behind a release (the files under `data/raw/<source>/<snapshot>/`) are
+kept in the same private repository, under `raw/<source_id>/<snapshot>/`: the same path as on
+the processing host. Neither the sources nor the hosts keep them for long:
+
+- Wikimedia serves only the last four weekly CirrusSearch dumps.
+- Tatoeba replaces its exports every week.
+- A collected input, such as the mevzuat pack, cannot be collected again byte for byte.
+- The workspaces where runs happen keep files for about 30 days.
+
+Without its inputs a release cannot be built again. Once the runs of a release are final, check
+each input against the SHA-256 in its run's split manifest (published as
+`provenance/<name>/runs/<source_id>/<run_id>/manifest.split.json`) and upload it:
+
+```
+hf upload the-turkish-commons/provenance-withheld data/raw/<source>/<snapshot> \
+  raw/<source_id>/<snapshot> --repo-type dataset --private \
+  --commit-message "Add the raw inputs of <name>"
+```
+
+Raw inputs hold unmasked text and are never published. The inputs of v0.1, v0.1.1 and v0.1.2
+(the 2026-12-13 Wikimedia dumps, the 2026-12-15 mevzuat pack and the 2026-12-12 Tatoeba export)
+were archived this way on 2026-12-20.
+
 ## Limitations
 
 - The copy shows the page as it was served to the pipeline's client, not as a browser renders it.
 - No independent archive is made. Where possible, also save the page in the Wayback Machine
   (`web.archive.org`) and note the archive address in the release notes.
-- Schema 0.3.0 added these fields. Documents released under schema 0.2.0 (v0.1, v0.1.1) do not
-  have them; their run records are in `provenance/v0.1/`.
+- Schema 0.3.0 added these fields. Documents released under schema 0.2.0 (v0.1, v0.1.1, v0.1.2)
+  do not have them. Their run records are in `provenance/v0.1/`; the Wikisource runs of v0.1.1
+  and v0.1.2 are in `provenance/v0.1.1/` and `provenance/v0.1.2/`.
