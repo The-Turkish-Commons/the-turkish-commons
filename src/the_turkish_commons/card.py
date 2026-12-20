@@ -158,6 +158,11 @@ FIELDS: tuple[tuple[str, str], ...] = (
     ("snapshot", "Dump or snapshot the document comes from"),
     ("fetch_date", "Download date"),
     ("content_sha256", "SHA-256 of the source content the document was made from, as taken"),
+    (
+        "warc_record",
+        "Web documents: the Common Crawl WARC record they were made from (file, offset, length, "
+        "record ID); null for other sources",
+    ),
     ("rights_basis", "`public_domain`, `official_text` or `open_license`"),
     ("license", "SPDX identifier or `LicenseRef-*`"),
     ("license_url", "Address of the license's legal text; null if it has none"),
@@ -166,6 +171,10 @@ FIELDS: tuple[tuple[str, str], ...] = (
     ("attribution", "Attribution required by CC BY and CC BY-SA licenses"),
     ("doc_type", "Document type, e.g. legislation type or `inflected_form`"),
     ("rg_section", "Official Gazette section"),
+    (
+        "is_translation",
+        "`true` if the source says the document is a translation; null if it does not say",
+    ),
     ("lang", "Most likely language (e.g. `tur_Latn`); null if identification did not run"),
     ("lang_score", "Probability of `lang`"),
     ("lid_score", "Probability of Turkish (`tur_Latn`)"),
