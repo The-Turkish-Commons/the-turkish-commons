@@ -33,7 +33,7 @@ validation are rejected, not written.
 | `license_evidence` | string | no | What the license claim rests on (URL, template, legal article) |
 | `license_snapshot_sha256` | string | yes | Hex SHA-256 of the dated copy of the page `license_evidence` names, made with `ttc license-snapshot` (`provenance.md`); null when the evidence is not a web page (`wikisource_tr`: the reviewed list of works in this repository) |
 | `attribution` | string | yes | Required for CC BY and CC BY-SA licenses |
-| `doc_type` | string | yes | Kind of document within its source: legislation type for `mevzuat` (kanun, yönetmelik, ...); `entry` or `inflected_form` for `wiktionary_tr`; `book`, `cookbook` or `wikijunior` for `wikibooks_tr`; `work` for `wikisource_tr`; `travel_guide` for `wikivoyage_tr` |
+| `doc_type` | string | yes | Kind of document within its source: legislation type for `mevzuat` (kanun, yönetmelik, ...); `entry` or `inflected_form` for `wiktionary_tr`; `book`, `cookbook` or `wikijunior` for `wikibooks_tr`; `work` for `wikisource_tr`; `travel_guide` for `wikivoyage_tr`; `documentation` for the open-source documentation sources (`oss-docs.md`) |
 | `rg_section` | string | yes | Official Gazette section |
 | `is_translation` | bool | yes | `true` if the source says the document is a translation (open-source documentation translated from English); null if the source does not say, which does not mean that it is not one (Wikipedia, web pages, Tatoeba). Machine translations are not included (`content-policy.md`) |
 | `lang` | string | yes | ISO 639-3 code plus script, e.g. `tur_Latn`; null if language identification did not run |
