@@ -41,6 +41,8 @@ dependencies = [
     "pyarrow>=21",
     "pypdf>=5",
     "regex>=2024.11.6",
+    "spacy>=3.7",
+    "trafilatura>=2.0",
 ]
 
 [project.scripts]

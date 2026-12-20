@@ -11,8 +11,9 @@ copy of the page a source's license rests on (see ``docs/provenance.md``).
 (see ``docs/release.md``), and ``ttc provenance RELEASE OUTPUT --run DIR ...`` gathers the
 records of the runs behind it (see ``docs/provenance.md``). ``ttc cc-footers``, ``ttc cc-index``
 and ``ttc cc-record`` read Common Crawl's URL index and WARC records; ``ttc cc-sample`` and
-``ttc cc-measure`` draw and measure the phase 3 pilot's sample, and ``ttc cc-domains`` checks the
-domain review records (see ``docs/commoncrawl.md``).
+``ttc cc-measure`` draw and measure the phase 3 pilot's sample, ``ttc cc-domains`` checks the
+domain review records, and ``ttc cc-inputs`` and ``ttc cc-fetch`` make the inputs of the
+``commoncrawl`` source (see ``docs/commoncrawl.md``).
 
 Exit codes: 0 success, 1 run error, 2 invalid configuration or usage.
 """
@@ -28,6 +29,7 @@ from typing import Any
 
 from the_turkish_commons.commoncrawl.client import CommonCrawlClient, CommonCrawlError
 from the_turkish_commons.commoncrawl.index import ScanError, measure_footers, scan_turkish
+from the_turkish_commons.commoncrawl.inputs import fetch_records, write_inputs
 from the_turkish_commons.commoncrawl.measure import measure_sample, retry_errors
 from the_turkish_commons.commoncrawl.records import WarcLocation, describe, fetch_record
 from the_turkish_commons.commoncrawl.sample import draw_sample
@@ -172,6 +174,27 @@ def _parser() -> argparse.ArgumentParser:
     record.add_argument("filename", help="WARC file, relative to https://data.commoncrawl.org/")
     record.add_argument("offset", type=int, help="byte offset of the record")
     record.add_argument("length", type=int, help="length of the record in bytes")
+    inputs = commands.add_parser(
+        "cc-inputs",
+        help="list a crawl's pages of the accepted domains (input of the commoncrawl source)",
+    )
+    inputs.add_argument("crawl", help="crawl ID, e.g. CC-MAIN-2026-51")
+    inputs.add_argument("output", type=Path, help="directory to write inputs.parquet to")
+    inputs.add_argument(
+        "--domains",
+        type=Path,
+        default=DOMAIN_REVIEWS_PATH,
+        help=f"domain review records (default: {DOMAIN_REVIEWS_PATH})",
+    )
+    inputs.add_argument("--workers", type=int, default=4, help="index files read at a time")
+    fetch = commands.add_parser(
+        "cc-fetch", help="fetch the WARC records a cc-inputs list names (resumable)"
+    )
+    fetch.add_argument("directory", type=Path, help="directory written by cc-inputs")
+    fetch.add_argument("--workers", type=int, default=4, help="records fetched at a time")
+    fetch.add_argument(
+        "--time-budget", type=float, help="start no new batch after this many seconds"
+    )
     domains = commands.add_parser(
         "cc-domains", help="check the Common Crawl domain review records; optionally export them"
     )
@@ -248,6 +271,19 @@ def _commoncrawl(args: argparse.Namespace) -> int:
                 limit=args.limit,
                 time_budget=args.time_budget,
             )
+        elif args.command == "cc-inputs":
+            if args.workers < 1:
+                raise ValueError("--workers must be at least 1")
+            reviews = load_domain_reviews(args.domains)
+            summary = write_inputs(
+                client, args.crawl, reviews, args.domains, args.output, workers=args.workers
+            )
+        elif args.command == "cc-fetch":
+            if args.workers < 1:
+                raise ValueError("--workers must be at least 1")
+            summary = fetch_records(
+                client, args.directory, workers=args.workers, time_budget=args.time_budget
+            )
         else:
             location = WarcLocation(args.filename, args.offset, args.length)
             summary = describe(fetch_record(client, location))
@@ -255,6 +291,7 @@ def _commoncrawl(args: argparse.Namespace) -> int:
         CommonCrawlError,
         ScanError,
         WarcFormatError,
+        DomainReviewError,
         ValueError,
         FileExistsError,
         OSError,
@@ -381,7 +418,15 @@ def main(argv: Sequence[str] | None = None) -> int:
         return _provenance(args)
     if args.command == "cc-domains":
         return _cc_domains(args)
-    if args.command in ("cc-footers", "cc-index", "cc-sample", "cc-measure", "cc-record"):
+    if args.command in (
+        "cc-footers",
+        "cc-index",
+        "cc-sample",
+        "cc-measure",
+        "cc-record",
+        "cc-inputs",
+        "cc-fetch",
+    ):
         return _commoncrawl(args)
     if args.workers is not None and args.workers < 1:
         parser.error("--workers must be at least 1")

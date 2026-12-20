@@ -130,6 +130,19 @@ SOURCES: Mapping[str, SourceInfo] = {
             "samples (comments, strings), which are Apache-2.0, is left out.",
         ),
     ),
+    "commoncrawl": SourceInfo(
+        name="Web pages from Common Crawl (approved domains)",
+        home="https://commoncrawl.org",
+        license="Per domain: CC BY 4.0 (acikveri.bizizmir.com)",
+        license_id="CC-BY-4.0",
+        doc="commoncrawl.md",
+        notes=(
+            "Only domains whose license the user approved after a review of their Common Crawl "
+            "copies; each page must still carry the license mark itself. Pages with AI opt-out "
+            "signals and news pages are left out. Text extracted with trafilatura; leftovers "
+            "such as buttons and dates can remain.",
+        ),
+    ),
     "react_docs_tr": SourceInfo(
         name="React documentation (Turkish translation)",
         home="https://github.com/reactjs/tr.react.dev",
