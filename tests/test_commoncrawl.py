@@ -96,6 +96,13 @@ class TestClient:
         stats = client.stats
         assert (stats.requests, stats.retries, stats.slow_downs) == (3, 2, 2)
 
+    def test_forbidden_is_retried(self) -> None:
+        # The archive is public: a 403 is a passing refusal of the CDN.
+        server = FakeServer({PATH: DATA}, failures=[403, 403])
+        client = make_client(server)
+        assert client.get_range(PATH, 0, 10) == DATA[:10]
+        assert client.stats.slow_downs == 2
+
     def test_retry_after(self) -> None:
         server = FakeServer({PATH: DATA}, failures=[429], retry_after="30")
         time = FakeTime()

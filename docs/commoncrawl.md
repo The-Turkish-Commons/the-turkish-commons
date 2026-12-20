@@ -15,9 +15,11 @@ of requests per second from all its users together. `CommonCrawlClient`:
 - sends the User-Agent `TTC/<version> (+<repository URL>)` (`TTC_CONTACT` appends contact
   details, as for other downloads);
 - runs at most 4 requests at a time and starts at most 10 requests per second, over all threads;
-- retries `429`, `5xx`, cut-off transfers and connection failures up to 8 times with exponential
-  backoff (2, 4, 8, … seconds, at most 120), or longer when the answer says `Retry-After`. After a
-  `429` or `503 Slow Down`, every request waits, not only the one that got it;
+- retries `403`, `429`, `5xx`, cut-off transfers and connection failures up to 8 times with
+  exponential backoff (2, 4, 8, … seconds, at most 120), or longer when the answer says
+  `Retry-After`. After a `403`, `429` or `503 Slow Down`, every request waits, not only the one
+  that got it. Every file of the archive is public, so a `403` is a passing refusal: during the
+  phase 3 pilot, 27 records of one minute got it and all of them could be fetched again later;
 - asks for byte ranges and checks that the answer is the range asked for (status 206 and a matching
   `Content-Range`). A server that sends the whole file instead is an error, so a file of a
   gigabyte or more is never downloaded by mistake;

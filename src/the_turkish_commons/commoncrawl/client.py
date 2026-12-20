@@ -7,9 +7,10 @@ number of requests per second from all its users together; a ``503 Slow Down`` a
 - identifies TTC in the User-Agent (``download.default_user_agent``);
 - runs at most ``max_concurrency`` requests at a time (default 4) and starts at most
   ``max_rate`` requests per second (default 10), over all threads together;
-- retries ``429``, ``5xx`` answers, cut-off transfers and connection failures with exponential
-  backoff, honouring ``Retry-After``; after a ``429`` or ``503`` every thread waits, not only the
-  one that got it;
+- retries ``403``, ``429``, ``5xx`` answers, cut-off transfers and connection failures with
+  exponential backoff, honouring ``Retry-After``; after a ``403``, ``429`` or ``503`` every thread
+  waits, not only the one that got it. Every file of the archive is public, so a ``403`` is a
+  passing refusal of the CDN (seen in bursts during the phase 3 pilot), not a lack of access;
 - asks for byte ranges and checks that the answer is the range asked for. A server that sends the
   whole file instead is an error, never a silent download of a file of a gigabyte or more.
 
@@ -45,8 +46,8 @@ MAX_CONCURRENCY = 4
 MAX_RATE = 10.0
 """Requests started per second, over all threads (phase 3 plan §11)."""
 
-RETRY_STATUSES = frozenset({429, 500, 502, 503, 504})
-SLOW_DOWN_STATUSES = frozenset({429, 503})
+RETRY_STATUSES = frozenset({403, 429, 500, 502, 503, 504})
+SLOW_DOWN_STATUSES = frozenset({403, 429, 503})
 
 _CONTENT_RANGE = re.compile(r"bytes (\d+)-(\d+)/(\d+|\*)")
 _SAFE_PATH = re.compile(r"[A-Za-z0-9._~=/,+:%-]+")
