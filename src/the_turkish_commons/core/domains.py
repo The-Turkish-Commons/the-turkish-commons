@@ -45,9 +45,11 @@ REJECTION_CODES = frozenset(
         "machine_generated",
         "ai_opt_out",
         "personal_data",
+        "owner_request",
     }
 )
-"""Reasons a domain is left out (phase 3 plan §6)."""
+"""Reasons a domain is left out (phase 3 plan §6). ``owner_request``: the site owner asked for
+the site to be left out (``docs/takedown.md``)."""
 
 DECISIONS = ("accept", "reject", "pending")
 RECOMMENDATIONS = ("accept", "reject", "suspicious")
