@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import datetime as dt
 import gzip
 import json
 import random
@@ -10,8 +11,10 @@ from pathlib import Path
 import numpy as np
 import pytest
 
+from test_domain_reviews import accepted
 from test_release import read, row, write
 from the_turkish_commons.cli import main
+from the_turkish_commons.core.domains import DomainReviews, parse_reviews
 from the_turkish_commons.core.minhash import (
     BANDS,
     HASHES,
@@ -83,7 +86,6 @@ class TestMinHash:
 @pytest.fixture
 def near_processed(tmp_path: Path) -> Path:
     root = tmp_path / "processed" / "v0.2-test"
-    by = ("CC-BY-4.0", "open_license")
     write(
         root / "cc_by_sa" / "wikipedia_tr" / "000_00000.parquet",
         [row("w1", "wikipedia_tr", text(10)), row("w2", "wikipedia_tr", text(11))],
@@ -91,12 +93,57 @@ def near_processed(tmp_path: Path) -> Path:
     write(
         root / "cc_by" / "commoncrawl" / "000_00000.parquet",
         [
-            row("c1", "commoncrawl", edited(text(10), 100), license=by),  # copy of w1
-            row("c2", "commoncrawl", text(12), license=by),
-            row("c3", "commoncrawl", edited(text(13), 100), license=by),  # an excluded text
+            web_row("c1", edited(text(10), 100)),  # copy of w1
+            web_row("c2", text(12)),
+            web_row("c3", edited(text(13), 100)),  # an excluded text
         ],
     )
     return root
+
+
+def web_row(doc_id: str, body: str, host: str = "www.ornek.org") -> dict[str, object]:
+    return row(
+        doc_id,
+        "commoncrawl",
+        body,
+        license=("CC-BY-4.0", "open_license"),
+        url=f"https://{host}/{doc_id}",
+        snapshot="CC-MAIN-2026-51",
+        doc_type="web_page",
+    )
+
+
+@pytest.fixture
+def domains() -> DomainReviews:
+    return parse_reviews({"domains": [accepted()]})
+
+
+def domains_file(path: Path, reviews: list[dict[str, object]]) -> Path:
+    lines = []
+    for review in reviews:
+        lines.append("[[domains]]")
+        nested = {k: v for k, v in review.items() if isinstance(v, list)}
+        for key, value in review.items():
+            if key not in nested:
+                lines.append(f"{key} = {toml_value(value)}")
+        for key, items in nested.items():
+            for item in items:
+                lines.append(f"[[domains.{key}]]")
+                lines += [f"{k} = {toml_value(v)}" for k, v in item.items()]
+    path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    return path
+
+
+def toml_value(value: object) -> str:
+    if isinstance(value, bool):
+        return "true" if value else "false"
+    if isinstance(value, int):
+        return str(value)
+    if isinstance(value, list):
+        return "[" + ", ".join(toml_value(v) for v in value) + "]"
+    if isinstance(value, dt.date):
+        return value.isoformat()
+    return json.dumps(value, ensure_ascii=False)
 
 
 def rejections(output: Path, reason: str) -> list[dict[str, str]]:
@@ -105,9 +152,11 @@ def rejections(output: Path, reason: str) -> list[dict[str, str]]:
 
 
 class TestRelease:
-    def test_web_copy_gives_way(self, tmp_path: Path, near_processed: Path) -> None:
+    def test_web_copy_gives_way(
+        self, tmp_path: Path, near_processed: Path, domains: DomainReviews
+    ) -> None:
         output = tmp_path / "release"
-        result = build_release(near_processed, output, name="v0.2")
+        result = build_release(near_processed, output, name="v0.2", domains=domains)
         web = read(output / "cc_by" / "commoncrawl" / "000_00000.parquet")
         assert [r["id"] for r in web] == ["c2", "c3"]
         found = rejections(output, "near_duplicate")
@@ -121,13 +170,17 @@ class TestRelease:
         assert [r["source_id"] for r in review] == ["commoncrawl"]
         assert review[0]["clusters"] == [["w1", "c1"]]
 
-    def test_switched_off(self, tmp_path: Path, near_processed: Path) -> None:
+    def test_switched_off(
+        self, tmp_path: Path, near_processed: Path, domains: DomainReviews
+    ) -> None:
         output = tmp_path / "release"
-        build_release(near_processed, output, name="v0.2", near_duplicates=False)
+        build_release(near_processed, output, name="v0.2", near_duplicates=False, domains=domains)
         assert len(read(output / "cc_by" / "commoncrawl" / "000_00000.parquet")) == 3
         assert rejections(output, "near_duplicate") == []
 
-    def test_negative_index(self, tmp_path: Path, near_processed: Path) -> None:
+    def test_negative_index(
+        self, tmp_path: Path, near_processed: Path, domains: DomainReviews
+    ) -> None:
         excluded = tmp_path / "excluded.jsonl"
         excluded.write_text(json.dumps({"text": text(13)}) + "\n", encoding="utf-8")
         short = tmp_path / "short.jsonl.gz"
@@ -145,7 +198,9 @@ class TestRelease:
             build_negative_index([("x", excluded)], index)
 
         output = tmp_path / "release"
-        result = build_release(near_processed, output, name="v0.2", negative_index=index)
+        result = build_release(
+            near_processed, output, name="v0.2", negative_index=index, domains=domains
+        )
         web = read(output / "cc_by" / "commoncrawl" / "000_00000.parquet")
         assert [r["id"] for r in web] == ["c2"]
         assert [(r["id"], r["detail"]) for r in rejections(output, "matches_excluded_text")] == [
@@ -171,6 +226,8 @@ class TestRelease:
                 "wikipedia_tr",
                 "--negative-index",
                 str(index),
+                "--domains",
+                str(domains_file(tmp_path / "domains.toml", [accepted()])),
             ]
         )
         assert code == 0

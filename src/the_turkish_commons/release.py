@@ -23,7 +23,9 @@
 
 The release is written to ``<output>.partial`` and renamed when complete. It also
 gets ``release.json`` (inputs and outputs with SHA-256, counts per subset and source)
-and ``README.md``, the dataset card (``the_turkish_commons.card``).
+and ``README.md``, the dataset card (``the_turkish_commons.card``). Counts per source include the
+documents marked as translations (``is_translation``) and, for web documents, the accepted
+domains they come from.
 """
 
 from __future__ import annotations
@@ -44,6 +46,7 @@ import pyarrow as pa
 import pyarrow.parquet as pq
 
 from the_turkish_commons.card import dataset_card
+from the_turkish_commons.core.domains import DomainReviews
 from the_turkish_commons.core.licenses import license_rule
 from the_turkish_commons.core.minhash import BANDS, band_hashes, cluster, signature
 from the_turkish_commons.core.release import (
@@ -64,6 +67,7 @@ RELEASE_STEP = "release"
 DUPLICATE_REASON = "exact_duplicate"
 NEAR_DUPLICATE_REASON = "near_duplicate"
 EXCLUDED_REASON = "matches_excluded_text"
+NOT_APPROVED_REASON = "not_approved"
 REVIEW_SHARE = 0.10
 """A source that loses more than this share of its documents to near-duplicates gets 20 of
 its clusters listed for a hand check (plan §8.1)."""
@@ -89,6 +93,7 @@ def build_release(
     near_duplicates: bool = True,
     exempt_sources: frozenset[str] = frozenset(),
     negative_index: Path | None = None,
+    domains: DomainReviews | None = None,
 ) -> ReleaseResult:
     """Title, deduplicate and copy the processed documents into a release directory."""
     inputs = _inputs(processed_dir)
@@ -98,15 +103,29 @@ def build_release(
             raise ReleaseError(f"{path} already exists; remove it or choose another output")
 
     keepers: dict[bytes, tuple[int, str]] = {}
+    withdrawn: dict[str, str] = {}
+    """Web documents no accepted review covers any more: ``id -> registered domain``."""
     for path in inputs:
-        columns = ["id", "title", "text", "rights_basis", "source_id", "license"]
+        columns = ["id", "title", "text", "rights_basis", "source_id", "license", "url", "snapshot"]
         for row in _rows(path, columns):
             _check_place(path, row)
+            if row["source_id"] in WEB_SOURCES:
+                if domains is None:
+                    raise ReleaseError(
+                        f"{path}: web documents need the domain review records (--domains)"
+                    )
+                if domains.allows(row["url"], row["snapshot"]) is None:
+                    review = domains.for_url(row["url"])
+                    withdrawn[row["id"]] = review.domain if review is not None else ""
+                    continue
             key = text_key(titled_text(row["title"], row["text"]))
             order = keep_order(row["rights_basis"], row["id"])
             if key not in keepers or order < keepers[key]:
                 keepers[key] = order
-    log.info("texts read", extra={"files": len(inputs), "distinct": len(keepers)})
+    log.info(
+        "texts read",
+        extra={"files": len(inputs), "distinct": len(keepers), "not_approved": len(withdrawn)},
+    )
     dropped, clusters = _near_duplicates(
         inputs, keepers, near_duplicates, exempt_sources, negative_index
     )
@@ -114,6 +133,7 @@ def build_release(
     counts: Counter[tuple[str, str, str]] = Counter()
     characters: Counter[tuple[str, str]] = Counter()
     flags: Counter[tuple[str, str]] = Counter()
+    web_domains: Counter[str] = Counter()
     snapshots: dict[tuple[str, str], set[str]] = {}
     written: set[bytes] = set()
     outputs = []
@@ -123,7 +143,12 @@ def build_release(
             reason: stack.enter_context(
                 gzip.open(partial / "rejections" / f"{reason}.jsonl.gz", "wt")
             )
-            for reason in (DUPLICATE_REASON, NEAR_DUPLICATE_REASON, EXCLUDED_REASON)
+            for reason in (
+                DUPLICATE_REASON,
+                NEAR_DUPLICATE_REASON,
+                EXCLUDED_REASON,
+                NOT_APPROVED_REASON,
+            )
         }
         for path in inputs:
             subset = subset_of(path)
@@ -139,9 +164,12 @@ def build_release(
                         counts[(subset, source, "documents_in")] += 1
                         text = titled_text(row["title"], row["text"])
                         key = text_key(text)
-                        kept_id = keepers[key][1]
-                        if key in written or row["id"] != kept_id:
-                            reason, detail, counter = DUPLICATE_REASON, kept_id, "duplicates"
+                        if row["id"] in withdrawn:
+                            reason, detail = NOT_APPROVED_REASON, withdrawn[row["id"]]
+                            counter = "not_approved"
+                        elif key in written or row["id"] != keepers[key][1]:
+                            reason, detail = DUPLICATE_REASON, keepers[key][1]
+                            counter = "duplicates"
                         elif row["id"] in dropped:
                             reason, detail = dropped[row["id"]]
                             counter = (
@@ -168,6 +196,11 @@ def build_release(
                         snapshots.setdefault((subset, source), set()).add(row["snapshot"])
                         counts[(subset, source, "documents")] += 1
                         counts[(subset, source, "lid_scored")] += row["lid_score"] is not None
+                        counts[(subset, source, "translations")] += row["is_translation"] is True
+                        if source in WEB_SOURCES and domains is not None:
+                            review = domains.allows(row["url"], row["snapshot"])
+                            if review is not None:
+                                web_domains[review.domain] += 1
                         for flag in row["quality_flags"] or []:
                             flags[(source, flag)] += 1
                         characters[(subset, source)] += len(text)
@@ -210,6 +243,7 @@ def build_release(
             {"source_id": source, "flag": flag, "documents": value}
             for (source, flag), value in sorted(flags.items())
         ],
+        "web_domains": _web_domains(domains, web_domains),
         "near_duplicates": {
             "enabled": near_duplicates,
             "exempt_sources": sorted(exempt_sources),
@@ -223,6 +257,32 @@ def build_release(
     (partial / "README.md").write_text(dataset_card(record), encoding="utf-8")
     partial.rename(output_dir)
     return ReleaseResult(output_dir, record)
+
+
+def _web_domains(domains: DomainReviews | None, documents: Counter[str]) -> list[dict[str, Any]]:
+    """The accepted domain reviews the release's web documents come from, for the card."""
+    if domains is None:
+        return []
+    found = []
+    for domain, count in sorted(documents.items()):
+        review = domains.get(domain)
+        assert review is not None and review.approved is not None
+        found.append(
+            {
+                "domain": domain,
+                "hosts": list(review.hosts),
+                "include_paths": list(review.include_paths),
+                "exclude_paths": list(review.exclude_paths),
+                "license": review.license,
+                "owner": review.owner,
+                "attribution": review.attribution,
+                "crawl": review.crawl,
+                "reviewed": review.reviewed.isoformat(),
+                "approved": review.approved.isoformat(),
+                "documents": count,
+            }
+        )
+    return found
 
 
 def _near_duplicates(
@@ -442,7 +502,9 @@ def _source_counts(
             "duplicates": counts[(subset, source, "duplicates")],
             "near_duplicates": counts[(subset, source, "near_duplicates")],
             "excluded": counts[(subset, source, "excluded")],
+            "not_approved": counts[(subset, source, "not_approved")],
             "documents": counts[(subset, source, "documents")],
+            "translations": counts[(subset, source, "translations")],
             "lid_scored": counts[(subset, source, "lid_scored")],
             "characters": characters[(subset, source)],
             "words": counts[(subset, source, "words")],
@@ -464,7 +526,9 @@ def _subset_counts(
                 "duplicates": 0,
                 "near_duplicates": 0,
                 "excluded": 0,
+                "not_approved": 0,
                 "documents": 0,
+                "translations": 0,
                 "lid_scored": 0,
                 "words": 0,
                 "characters": 0,

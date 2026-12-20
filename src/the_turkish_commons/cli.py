@@ -120,6 +120,12 @@ def _parser() -> argparse.ArgumentParser:
         type=Path,
         help="band hashes of excluded texts (ttc negative-index); matching web pages are dropped",
     )
+    release.add_argument(
+        "--domains",
+        type=Path,
+        help="domain review records (configs/commoncrawl_domains.toml); needed for web documents, "
+        "which are kept only while an accepted review covers them",
+    )
     negative = commands.add_parser(
         "negative-index",
         help="hash texts that v0.1 left out on purpose, for the release's negative index",
@@ -340,6 +346,7 @@ def _commoncrawl(args: argparse.Namespace) -> int:
 def _release(args: argparse.Namespace) -> int:
     configure_logging()
     try:
+        domains = load_domain_reviews(args.domains) if args.domains is not None else None
         result = build_release(
             args.processed,
             args.output,
@@ -347,8 +354,9 @@ def _release(args: argparse.Namespace) -> int:
             near_duplicates=not args.no_near_duplicates,
             exempt_sources=frozenset(args.exempt),
             negative_index=args.negative_index,
+            domains=domains,
         )
-    except (ReleaseError, OSError) as error:
+    except (ReleaseError, DomainReviewError, OSError) as error:
         print(f"ttc: error: {error}", file=sys.stderr)
         return 1
     summary = {"output": str(result.output_dir), "subsets": result.record["subsets"]}

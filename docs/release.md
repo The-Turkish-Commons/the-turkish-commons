@@ -6,6 +6,8 @@ Before a release, read the review samples of each source (`review.md`).
 
 ```
 uv run ttc release data/processed/v0.1-dev data/release/v0.1 --name v0.1
+uv run ttc release data/processed/v0.2-dev data/release/v0.2 --name v0.2 \
+  --domains configs/commoncrawl_domains.toml --negative-index data/private/negative.parquet
 ```
 
 ## What it does
@@ -23,12 +25,19 @@ uv run ttc release data/processed/v0.1-dev data/release/v0.1 --name v0.1
    title is not repeated; legislation opens with its title, sometimes over several lines. A text
    that only starts with the title's words, such as "Ankara, Türkiye'nin başkentidir.", still gets
    the heading.
-3. **Exact deduplication** (decision F2-4). Texts that are exactly the same after the heading are
+3. **Web domains** (phase 3 plan §6, §7.2). A web document (`commoncrawl`) is kept only if an
+   accepted review in `--domains` (`configs/commoncrawl_domains.toml`) still covers its URL for its
+   crawl, as at run time (`DomainReviews.allows`). The others are left out as `not_approved`,
+   with the registered domain of their review as the detail (empty if none), and take no part in
+   the steps below, so that a non-web copy of the same text stays. A site owner's request turns
+   the domain's review into a rejection (`owner_request`, `takedown.md`), and the next release
+   drops its pages without a new run. A release with web documents stops without `--domains`.
+4. **Exact deduplication** (decision F2-4). Texts that are exactly the same after the heading are
    kept once. The kept copy is the one with the strongest rights basis (official text, then public
    domain, then open license), then the one with the smallest document ID. The other copies are
    left out and recorded in `rejections/exact_duplicate.jsonl.gz`, with the kept copy's ID as the
    detail and never with the text. A file left with no document is not written.
-4. **Near-duplicates** (phase 3 plan §8, F3-9; `core.minhash`). Every kept text of at least 50
+5. **Near-duplicates** (phase 3 plan §8, F3-9; `core.minhash`). Every kept text of at least 50
    words gets a MinHash signature with FineWeb's settings: word 5-grams (lowercase `\w+` runs, so
    punctuation and spacing do not matter), 112 hashes in 14 bands of 8. Texts that share a band
    are clustered. In a cluster the kept copy is the one with the strongest rights basis, then
@@ -39,7 +48,7 @@ uv run ttc release data/processed/v0.1-dev data/release/v0.1 --name v0.1
    that loses more than 10% of its documents gets its first 20 clusters listed under
    `near_duplicates.review` in `release.json`, to be read before publishing. `--no-near-duplicates`
    skips the step.
-5. **Negative index** (plan §8.3, F3-10). `--negative-index` names a file made by
+6. **Negative index** (plan §8.3, F3-10). `--negative-index` names a file made by
    `ttc negative-index OUTPUT LABEL=PATH ...` from texts that v0.1 left out on purpose (living
    people's biographies, left-out Wikibooks, Wikiquote and Wikinews, the takedown list). It holds
    only band hashes and labels, never text, and is a private working file. A web document that
@@ -58,9 +67,13 @@ data/release/<name>/
   rejections/exact_duplicate.jsonl.gz   the copies left out
   rejections/near_duplicate.jsonl.gz    the near-duplicates left out
   rejections/matches_excluded_text.jsonl.gz   web pages that match the negative index
-  release.json                          inputs and outputs with SHA-256, counts per subset and source,
-                                        the snapshots of each source's kept documents, documents per
-                                        quality flag and source
+  rejections/not_approved.jsonl.gz      web pages no accepted review covers any more
+  release.json                          inputs and outputs with SHA-256, counts per subset and source
+                                        (with `translations`: documents with `is_translation`
+                                        true), the snapshots of each source's kept documents,
+                                        documents per quality flag and source, `web_domains` (the
+                                        accepted reviews the web documents come from, with their
+                                        counts) and `near_duplicates` (settings and clusters to read)
   README.md                             the dataset card
 ```
 
@@ -72,7 +85,11 @@ that has documents (`config_name`, `data_files: <subset>/*/*.parquet`); there is
 configuration and no configuration per source, so no configuration crosses a license boundary. Then
 come the subsets and sources with their counts and snapshots, how to load a configuration, one
 source (`data_dir="<subset>/<source_id>"`) or several configurations (a `data_files` list), the
-fields, the processing, known limitations per source, license obligations, the takedown process and
+fields, the processing (with the near-duplicate step and its counts), a translations section
+(documents their source marks as translations, per source), a web section when the release has
+web documents (method, the approved domains with owner, license, crawl and approval date, AI
+opt-outs and how site owners have their site left out), known limitations per source, license
+obligations, the takedown process and
 a BibTeX entry for the release (no DOI: one is only minted by a decision of the project owner). Facts about
 each source are kept in `card.SOURCES`; a new source needs an entry there, with the ID of its
 license (`license_id`). CC licenses ask that a copy or the address of the license go with the
@@ -90,6 +107,14 @@ in the repository, because a configuration's `data_files` pattern would still re
 hf upload the-turkish-commons/the-turkish-commons data/release/<name> . --repo-type dataset \
   --delete "*.parquet" --commit-message "Release <name>"
 ```
+
+`scripts/publish-release.sh <release dir> [--tag-previous <tag>]` does this in four steps: it
+checks the directory on its own (every Parquet file is in `release.json` with the same SHA-256,
+the card is there, rejection records hold no text, `provenance/*/SHA256SUMS` match), tags the
+Hub's current commit as the release being replaced, uploads with `--delete "*.parquet"`, and
+compares the SHA-256 of the data files on the Hub with `release.json`. It needs only `python3` and
+the `hf` command, so it can run on another machine. `--check-only` stops after the check; the tests
+cover that step only, so the Hub steps are first run on a real release.
 
 `--delete "*.parquet"` removes every Parquet file of the repository that the upload does not
 replace; the pattern also matches files in folders. The upload replaces `README.md`,
