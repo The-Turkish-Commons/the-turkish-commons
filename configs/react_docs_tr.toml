@@ -1,0 +1,43 @@
+# React documentation, Turkish translation (phase 3 plan §9.2; docs/oss-docs.md).
+# The repository reactjs/tr.react.dev at one commit, as a tar made with git archive, and the
+# documentation's license file at the same commit. The translation is partial: only the
+# blocks that the language model reads as Turkish are kept (core.mdx).
+#
+# Make the tar from a clone (git archive output is the same for the same commit):
+#   git -C tr.react.dev archive --format=tar \
+#     -o ../data/oss/tr.react.dev-18584643.tar 18584643b6aa739ef26bdc4efa01971e7fb79eae
+
+source = "oss_docs"
+snapshot = "18584643b6aa739ef26bdc4efa01971e7fb79eae"
+run_id = "react-2026-12-20-a"
+version = "v0.2-dev"
+data_dir = "../data"
+
+[download]
+min_interval = 1.0
+
+[[inputs]]
+path = "../data/oss/tr.react.dev-18584643.tar"
+sha256 = "090842eb05ff595706e9f91478b317a2b30e9a5f627c37c33b552df52c7e3896"
+
+[[inputs]]
+url = "https://raw.githubusercontent.com/reactjs/tr.react.dev/18584643b6aa739ef26bdc4efa01971e7fb79eae/LICENSE-DOCS.md"
+sha256 = "61b098d905d9799fc4f4625b476dac117630a1740a02e032594ff2fccbbb6206"
+
+[language]
+model = "../models/glotlid/model_v4.bin"
+sha256 = "8885cf6216d3da75aa684fd9f829737f54dc6f26ad865fd1eca85cdbc1358e3c"
+mode = "flag"
+
+[source_options]
+source_id = "react_docs_tr"
+format = "tree"
+markup = "mdx"
+repo = "reactjs/tr.react.dev"
+commit = "18584643b6aa739ef26bdc4efa01971e7fb79eae"
+commit_date = "2026-12-06"
+translation_path = "src/content"
+license = "CC-BY-4.0"
+license_path = "LICENSE-DOCS.md"
+license_file = "LICENSE-DOCS.md"
+attribution = "Meta Platforms, Inc. and affiliates, and the React Türkçe translators, https://github.com/reactjs/tr.react.dev"

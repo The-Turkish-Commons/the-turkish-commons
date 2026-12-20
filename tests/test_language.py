@@ -92,6 +92,25 @@ def test_fasttext_identifier(model_file: Path, monkeypatch: pytest.MonkeyPatch) 
     assert copy.predict("Sabah güneş ve yağmur.").lang == "tur_Latn"
 
 
+def test_url_label_is_renamed(tmp_path: Path) -> None:
+    """GlotLID v4 as served since 2026-12-17 has a ``zxx_Url`` label (docs/language.md)."""
+    rng = random.Random(3)
+    lines = []
+    for _ in range(200):
+        lines.append("__label__zxx_Url https://example.com/" + "/".join(rng.choices("abcdef", k=4)))
+        lines.append("__label__tur_Latn " + " ".join(rng.choices(TURKISH_WORDS, k=8)))
+    train = tmp_path / "train.txt"
+    train.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    model = fasttext.train_supervised(
+        input=str(train), epoch=25, lr=0.5, dim=8, minn=2, maxn=4, thread=1, seed=3, verbose=0
+    )
+    path = tmp_path / "url.bin"
+    model.save_model(str(path))
+    prediction = identifier(path).predict("https://example.com/a/b/c/d")
+    assert prediction.lang == "zxx_Zyyy"
+    assert prediction.turkish_score is not None and prediction.turkish_score < 0.5
+
+
 def run_config(tmp_path: Path, model_file: Path, language: str) -> Path:
     records: list[dict[str, Any]] = [make_record(index) for index in range(4)]
     english = make_record(4)

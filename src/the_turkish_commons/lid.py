@@ -15,6 +15,10 @@ _PREFIX = "__label__"
 _TOP = 10
 """Labels asked for first; the full distribution only when Turkish is not among them."""
 
+_RENAMED = {"zxx_Url": "zxx_Zyyy"}
+"""Labels that are not ``<ISO 639-3>_<ISO 15924>``: the GlotLID v4 file served since 2026-12-17
+labels URLs ``zxx_Url``, recorded as ``zxx_Zyyy`` (no language, undetermined script)."""
+
 _MODELS: dict[str, Any] = {}
 """Loaded models by path, one per process."""
 
@@ -36,22 +40,21 @@ class FastTextIdentifier:
         model = _load(self.model_path)
         line = lid_text(text)
         labels, probs = model.predict(line, k=_TOP)
-        top = labels[0].removeprefix(_PREFIX), float(probs[0])
-        scores = {
-            label.removeprefix(_PREFIX): float(prob)
-            for label, prob in zip(labels, probs, strict=True)
-        }
+        top = _label(labels[0]), float(probs[0])
+        scores = {_label(label): float(prob) for label, prob in zip(labels, probs, strict=True)}
         turkish = scores.get(TURKISH)
         if turkish is None:
             labels, probs = model.predict(line, k=-1)
-            everything = {
-                label.removeprefix(_PREFIX): float(p)
-                for label, p in zip(labels, probs, strict=True)
-            }
+            everything = {_label(label): float(p) for label, p in zip(labels, probs, strict=True)}
             turkish = everything.get(TURKISH, 0.0)
         return LanguagePrediction(
             lang=top[0], score=_probability(top[1]), turkish_score=_probability(turkish)
         )
+
+
+def _label(raw: str) -> str:
+    label = raw.removeprefix(_PREFIX)
+    return _RENAMED.get(label, label)
 
 
 def _load(path: str) -> Any:
