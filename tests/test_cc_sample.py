@@ -19,6 +19,7 @@ from the_turkish_commons.commoncrawl.measure import (
     MEASURE_SCHEMA,
     measure_sample,
     read_measurements,
+    retry_errors,
 )
 from the_turkish_commons.commoncrawl.sample import (
     SAMPLE_SCHEMA,
@@ -162,13 +163,27 @@ class TestMeasure:
         with pytest.raises(ValueError, match="changed: chunk_size"):
             measure_sample(make_client(server), tmp_path / "sample", out)
 
-    def test_fetch_errors_are_recorded(self, tmp_path: Path) -> None:
+    def test_fetch_errors_are_recorded_and_retried(self, tmp_path: Path) -> None:
         server, scan = fixture(tmp_path)
         draw_sample(scan, tmp_path / "sample", 4)
-        del server.files[WARC]
-        measure_sample(make_client(server), tmp_path / "sample", tmp_path / "measure")
-        rows = list(read_measurements(tmp_path / "measure"))
+        data = server.files.pop(WARC)
+        out = tmp_path / "measure"
+        measure_sample(make_client(server), tmp_path / "sample", out)
+        rows = list(read_measurements(out))
         assert len(rows) == 4 and all("404" in row["error"] for row in rows)
+        server.files[WARC] = data
+        result = retry_errors(make_client(server), tmp_path / "sample", out)
+        assert (result["retried"], result["fixed"]) == (4, 4)
+        again = list(read_measurements(out))
+        assert [row["sample_rank"] for row in again] == [1, 2, 3, 4]
+        assert not any(row["error"] for row in again)
+        record = json.loads((out / "measure-00000.json").read_text())
+        assert (record["errors"], record["retried"]) == (0, 4)
+        assert (
+            record["sha256"]
+            == hashlib.sha256((out / "measure-00000.parquet").read_bytes()).hexdigest()
+        )
+        assert retry_errors(make_client(server), tmp_path / "sample", out)["retried"] == 0
 
     def test_cli(
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]

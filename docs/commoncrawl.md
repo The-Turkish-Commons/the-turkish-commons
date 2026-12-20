@@ -135,7 +135,10 @@ once it has run out. The table holds no page text:
 | `broad_terms` | Which broad license words the text contains, for estimating missed marks |
 
 The measurement refuses to continue in a directory measured with another version of the code's
-measurement, another chunk size or another sample.
+measurement, another chunk size or another sample. A record that cannot be fetched or read is kept
+with its `error`; `ttc cc-measure SAMPLE OUTPUT --retry-errors` measures those rows again and
+rewrites their chunks, whose records then count the rows retried and name the code that retried
+them.
 
 ## Fetching a record: `ttc cc-record`
 
