@@ -107,6 +107,29 @@ SOURCES: Mapping[str, SourceInfo] = {
             "phone numbers are masked.",
         ),
     ),
+    "godot_docs_tr": SourceInfo(
+        name="Godot Engine documentation (Turkish translation)",
+        home="https://github.com/godotengine/godot-docs-l10n",
+        license="CC BY 3.0",
+        license_id="CC-BY-3.0",
+        doc="oss-docs.md",
+        notes=(
+            "Human translation of the English documentation (`is_translation`); fuzzy, "
+            "untranslated and unchanged entries are left out. Attribution: Juan Linietsky, "
+            "Ariel Manzur and the Godot community.",
+        ),
+    ),
+    "comprehensive_rust_tr": SourceInfo(
+        name="Comprehensive Rust (Turkish translation)",
+        home="https://github.com/google/comprehensive-rust",
+        license="CC BY 4.0",
+        license_id="CC-BY-4.0",
+        doc="oss-docs.md",
+        notes=(
+            "Human translation of the English course text (`is_translation`); text from code "
+            "samples (comments, strings), which are Apache-2.0, is left out.",
+        ),
+    ),
     "wikisource_tr": SourceInfo(
         name="Turkish Wikisource",
         home="https://tr.wikisource.org",
