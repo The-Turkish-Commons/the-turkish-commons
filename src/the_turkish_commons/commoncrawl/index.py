@@ -259,9 +259,14 @@ def _universe_rows(
     )
 
 
-def scan_file(client: CommonCrawlClient, path: str, output: Path) -> dict[str, Any]:
+def scan_file(
+    client: CommonCrawlClient, path: str, output: Path, *, pipeline_version: str | None = None
+) -> dict[str, Any]:
     """Scan one index file; write its universe rows to ``output`` (via ``output.partial``) and
-    return its record: counts, transfer and the output's SHA-256."""
+    return its record: counts, transfer and the output's SHA-256.
+
+    ``pipeline_version`` names the code that runs: a scan takes it once, when it starts, since
+    the working tree may change while a long scan runs (default: the version now)."""
     started = time.monotonic()
     source = client.open(path)
     # Low-cardinality location columns stay dictionary-encoded until rows are taken from them.
@@ -306,7 +311,7 @@ def scan_file(client: CommonCrawlClient, path: str, output: Path) -> dict[str, A
         "seconds": round(time.monotonic() - started, 2),
         "output": output.name,
         "output_sha256": sha256_file(output),
-        "pipeline_version": get_pipeline_version(),
+        "pipeline_version": pipeline_version or get_pipeline_version(),
         "finished_at": datetime.now(UTC).isoformat(timespec="seconds"),
     }
 
@@ -336,7 +341,7 @@ def _definition(crawl: str, subset: str, paths: Sequence[str]) -> dict[str, Any]
     }
 
 
-def _check_manifest(output_dir: Path, definition: dict[str, Any]) -> None:
+def _check_manifest(output_dir: Path, definition: dict[str, Any], pipeline_version: str) -> None:
     manifest = output_dir / "scan.json"
     if manifest.exists():
         recorded = json.loads(manifest.read_text(encoding="utf-8"))
@@ -354,7 +359,7 @@ def _check_manifest(output_dir: Path, definition: dict[str, Any]) -> None:
         {
             **definition,
             "started_at": datetime.now(UTC).isoformat(timespec="seconds"),
-            "pipeline_version": get_pipeline_version(),
+            "pipeline_version": pipeline_version,
         },
     )
 
@@ -388,8 +393,9 @@ def scan_turkish(
     """
     if workers < 1:
         raise ValueError("workers must be at least 1")
+    version = get_pipeline_version()
     paths = index_files(client, crawl, subset)
-    _check_manifest(output_dir, _definition(crawl, subset, paths))
+    _check_manifest(output_dir, _definition(crawl, subset, paths), version)
     for stale in output_dir.glob("*.partial"):
         stale.unlink()
     todo = [path for path in paths if not _done(output_dir, part_name(path))]
@@ -401,7 +407,7 @@ def scan_turkish(
         if deadline is not None and time.monotonic() > deadline:
             return
         part = part_name(path)
-        record = scan_file(client, path, output_dir / f"{part}.parquet")
+        record = scan_file(client, path, output_dir / f"{part}.parquet", pipeline_version=version)
         write_json_atomic(output_dir / f"{part}.json", record)
         logger.info(
             "index file scanned",
@@ -414,20 +420,30 @@ def scan_turkish(
     done = sum(1 for path in paths if (output_dir / f"{part_name(path)}.json").exists())
     record = None
     if done == len(paths):
-        record = summarize(output_dir, crawl, subset, paths)
+        record = summarize(output_dir, crawl, subset, paths, pipeline_version=version)
     return ScanResult(output_dir, done, len(paths), record)
 
 
-def summarize(output_dir: Path, crawl: str, subset: str, paths: Iterable[str]) -> dict[str, Any]:
+def summarize(
+    output_dir: Path,
+    crawl: str,
+    subset: str,
+    paths: Iterable[str],
+    *,
+    pipeline_version: str | None = None,
+) -> dict[str, Any]:
     """Add up the per-file records into ``summary.json`` and count pages and bytes per
-    registered domain into ``domains.parquet``."""
+    registered domain into ``domains.parquet``. The summary lists the code versions the files'
+    records name (``part_versions``)."""
     totals: Counter[str] = Counter()
     transfer: Counter[str] = Counter()
+    versions: Counter[str] = Counter()
     parts = [part_name(path) for path in paths]
     tables = []
     for part in parts:
         entry = json.loads((output_dir / f"{part}.json").read_text(encoding="utf-8"))
         totals.update(entry["counts"])
+        versions[entry["pipeline_version"]] += 1
         transfer.update({"bytes_read": entry["bytes_read"], "requests": entry["requests"]})
         table = pq.read_table(
             output_dir / f"{part}.parquet",
@@ -464,8 +480,9 @@ def summarize(output_dir: Path, crawl: str, subset: str, paths: Iterable[str]) -
         "domains": domains.num_rows,
         "bytes_read": transfer["bytes_read"],
         "requests": transfer["requests"],
+        "part_versions": dict(sorted(versions.items())),
         "summarized_at": datetime.now(UTC).isoformat(timespec="seconds"),
-        "pipeline_version": get_pipeline_version(),
+        "pipeline_version": pipeline_version or get_pipeline_version(),
     }
     write_json_atomic(output_dir / "summary.json", record)
     return record
