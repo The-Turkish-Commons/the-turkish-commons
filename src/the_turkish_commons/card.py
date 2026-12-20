@@ -142,6 +142,18 @@ SOURCES: Mapping[str, SourceInfo] = {
             "none are left out. Code blocks, sandboxes and team pages are removed.",
         ),
     ),
+    "php_manual_tr": SourceInfo(
+        name="PHP manual (Turkish translation)",
+        home="https://github.com/php/doc-tr",
+        license="CC BY 3.0 or later",
+        license_id="CC-BY-3.0",
+        doc="oss-docs.md",
+        notes=(
+            "Human translation of the English manual (`is_translation`). Code examples and "
+            "synopses are removed; only the blocks that GlotLID reads as Turkish are kept. "
+            "Attribution: PHP Belgelendirme Grubu (PHP Documentation Group).",
+        ),
+    ),
     "wikisource_tr": SourceInfo(
         name="Turkish Wikisource",
         home="https://tr.wikisource.org",
