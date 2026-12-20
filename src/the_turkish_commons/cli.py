@@ -21,6 +21,7 @@ Exit codes: 0 success, 1 run error, 2 invalid configuration or usage.
 from __future__ import annotations
 
 import argparse
+import datetime as dt
 import json
 import sys
 from collections.abc import Sequence
@@ -47,6 +48,9 @@ from the_turkish_commons.provenance_records import ProvenanceError, build_proven
 from the_turkish_commons.release import ReleaseError, build_negative_index, build_release
 from the_turkish_commons.review import DEFAULT_SIZE, ReviewError, build_review_sample
 from the_turkish_commons.runner import InputError, ModelError, OutputExistsError, run_source
+from the_turkish_commons.sources.fedora_fetch import FedoraFetchError, downloader_get
+from the_turkish_commons.sources.fedora_fetch import fetch as fedora_fetch
+from the_turkish_commons.sources.fedora_fetch import pack as fedora_pack
 from the_turkish_commons.sources.mevzuat_fetch import fetch_list, fetch_pages, pack
 from the_turkish_commons.sources.registry import available_sources, get_source
 from the_turkish_commons.sources.tatoeba import fetch_license_exceptions
@@ -97,6 +101,23 @@ def _parser() -> argparse.ArgumentParser:
     mevzuat_pack.add_argument("list", type=Path)
     mevzuat_pack.add_argument("pages", type=Path)
     mevzuat_pack.add_argument("output", type=Path, help=".jsonl.gz file to write (with .json)")
+    fedora_fetch = commands.add_parser(
+        "fedora-fetch",
+        help="download the Turkish translations of Fedora's documentation (resumable)",
+    )
+    fedora_fetch.add_argument("output", type=Path, help="directory for the listings and files")
+    fedora_fetch.add_argument("--limit", type=int, help="download at most this many files")
+    fedora_pack = commands.add_parser(
+        "fedora-pack", help="pack the downloaded Fedora translations into one run input (tar)"
+    )
+    fedora_pack.add_argument("output", type=Path, help="directory written by fedora-fetch")
+    fedora_pack.add_argument("target", type=Path, help="tar file to write")
+    fedora_pack.add_argument(
+        "--fetch-date",
+        type=_iso_date,
+        required=True,
+        help="date the files were downloaded (YYYY-MM-DD), recorded as each document's fetch_date",
+    )
     release = commands.add_parser(
         "release", help="title and deduplicate a processed version into a release directory"
     )
@@ -419,6 +440,29 @@ def _mevzuat(args: argparse.Namespace) -> int:
     return 0
 
 
+def _iso_date(value: str) -> dt.date:
+    try:
+        return dt.date.fromisoformat(value)
+    except ValueError:
+        raise argparse.ArgumentTypeError(f"not a YYYY-MM-DD date: {value!r}") from None
+
+
+def _fedora(args: argparse.Namespace) -> int:
+    configure_logging()
+    try:
+        if args.command == "fedora-fetch":
+            result: dict[str, Any] = dict(
+                fedora_fetch(args.output, downloader_get(), limit=args.limit)
+            )
+        else:
+            result = fedora_pack(args.output, args.target, args.fetch_date)
+    except (FedoraFetchError, DownloadError, OSError) as error:
+        print(f"ttc: error: {error}", file=sys.stderr)
+        return 1
+    print(json.dumps(result, indent=2))
+    return 0
+
+
 def _tatoeba_licenses(output: Path) -> int:
     configure_logging()
     try:
@@ -471,6 +515,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         return _license_snapshot(args.source, args.output)
     if args.command in ("mevzuat-list", "mevzuat-fetch", "mevzuat-pack"):
         return _mevzuat(args)
+    if args.command in ("fedora-fetch", "fedora-pack"):
+        return _fedora(args)
     if args.command == "release":
         return _release(args)
     if args.command == "negative-index":
