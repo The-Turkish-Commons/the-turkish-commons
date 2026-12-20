@@ -12,7 +12,10 @@ longer matches the original), untranslated (empty ``msgstr``) or copied unchange
 original (``msgstr`` equal to ``msgid``: code, names, untranslated text). An entry taken out of
 a code sample (a comment, a string literal or a fenced block) is left out as ``code_sample``:
 projects such as Comprehensive Rust license their code, comments and strings included, under a
-software license that TTC does not accept (license policy §9-20).
+software license that TTC does not accept (license policy §9-20). An entry whose po4a type
+comment (``#. type: ...``, written for AsciiDoc originals such as Fedora's) names a listing or
+passthrough block, or an image macro's target or arguments, is left out as ``non_prose``: code,
+commands and file names.
 """
 
 from __future__ import annotations
@@ -27,6 +30,10 @@ _REFERENCE_LINE = re.compile(r":(\d+)$")
 # Text that mdBook's gettext tools take out of code samples: a comment ("// The base case."),
 # a string literal ('"Hello 🌍!"') or a whole fenced block.
 _CODE_SAMPLE = re.compile(r'\s*(?://|/\*|```)|"[^"\n]*"\s*$', re.DOTALL)
+_NON_PROSE_TYPES = re.compile(
+    r"type: (?:delimited block [-+]|Target for macro image|.*AttributeList argument for macro "
+    r"'image')"
+)
 
 
 class PoFormatError(ValueError):
@@ -40,6 +47,8 @@ class PoEntry:
     msgctxt: str | None = None
     flags: frozenset[str] = frozenset()
     references: tuple[str, ...] = ()
+    comments: tuple[str, ...] = ()
+    """Extracted comments (``#.``), such as po4a's ``type: Plain text``."""
     obsolete: bool = False
     plural: bool = False
 
@@ -64,22 +73,33 @@ def parse_po(text: str) -> list[PoEntry]:
     entry = PoEntry()
     flags: set[str] = set()
     references: list[str] = []
+    comments: list[str] = []
     current: str | None = None
     started = False
 
     def finish() -> None:
-        nonlocal entry, flags, references, current, started
+        nonlocal entry, flags, references, comments, current, started
         if started:
             entry.flags = frozenset(flags)
             entry.references = tuple(references)
+            entry.comments = tuple(comments)
             entries.append(entry)
-        entry, flags, references, current, started = PoEntry(), set(), [], None, False
+        entry, flags, references, comments, current, started = (
+            PoEntry(),
+            set(),
+            [],
+            [],
+            None,
+            False,
+        )
 
     for number, raw in enumerate(text.splitlines(), start=1):
         line = raw.strip()
         obsolete = line.startswith("#~")
         if obsolete:
             line = line[2:].strip()
+            if line.startswith("|"):  # an obsolete entry's previous msgid ("#~| msgid ...")
+                continue
         if not line:
             finish()
             continue
@@ -92,6 +112,11 @@ def parse_po(text: str) -> list[PoEntry]:
             if started and current is not None and current.startswith("msgstr"):
                 finish()
             references.extend(line[2:].split())
+            continue
+        if line.startswith("#."):
+            if started and current is not None and current.startswith("msgstr"):
+                finish()
+            comments.append(line[2:].strip())
             continue
         if line.startswith("#"):
             continue
@@ -151,6 +176,8 @@ def skip_reason(entry: PoEntry) -> str | None:
         return "unchanged"
     if _CODE_SAMPLE.match(entry.msgid):
         return "code_sample"
+    if any(_NON_PROSE_TYPES.match(comment) for comment in entry.comments):
+        return "non_prose"
     return None
 
 

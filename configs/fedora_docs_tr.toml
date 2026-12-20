@@ -1,0 +1,24 @@
+# Fedora guides, Turkish translation (phase 3 plan §9.2; docs/fedora-docs.md).
+# The po/tr/ files of the Installation Guide and the System Administrator's Guide at pinned
+# commits of their localization repositories on forge.fedoraproject.org, in one tar with a
+# manifest (each file's address, SHA-256 and license from its version's Legal Notice page):
+#   uv run ttc fedora-fetch data/fedora/fetch
+#   uv run ttc fedora-pack data/fedora/fetch data/fedora/fedora-guides-tr.tar --fetch-date 2026-12-20
+
+source = "fedora_docs"
+snapshot = "2026-12-20"
+run_id = "fedora-2026-12-20-a"
+version = "v0.2-dev"
+data_dir = "../data"
+
+[[inputs]]
+path = "../data/fedora/fedora-guides-tr.tar"
+sha256 = "6f76edf8d670096ef46d6aab917350ecb7e2f14492437a6a5c60aa7514226d6b"
+
+[language]
+model = "../models/glotlid/model_v4.bin"
+sha256 = "8885cf6216d3da75aa684fd9f829737f54dc6f26ad865fd1eca85cdbc1358e3c"
+mode = "flag"
+
+[source_options]
+source_id = "fedora_docs_tr"
