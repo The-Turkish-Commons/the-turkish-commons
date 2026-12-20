@@ -304,6 +304,18 @@ class TestScan:
         assert server.ranges(index_path(1))
         assert not list(out.glob("*.partial"))
 
+    def test_one_code_version_per_scan(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        # The working tree may change while a scan runs; the version is taken when it starts.
+        versions = iter(["abc", "def", "ghi", "jkl"])
+        monkeypatch.setattr(cc_index, "get_pipeline_version", lambda: next(versions))
+        result = scan_turkish(make_client(index_server([ROWS_A, ROWS_B])), CRAWL, tmp_path / "s")
+        assert result.record is not None
+        assert result.record["pipeline_version"] == "abc"
+        assert result.record["part_versions"] == {"abc": 2}
+        assert json.loads((tmp_path / "s" / "scan.json").read_text())["pipeline_version"] == "abc"
+
     def test_time_budget(self, tmp_path: Path) -> None:
         server = index_server([ROWS_A, ROWS_B])
         result = scan_turkish(make_client(server), CRAWL, tmp_path / "s", time_budget=-1.0)

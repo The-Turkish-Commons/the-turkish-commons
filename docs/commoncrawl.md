@@ -59,7 +59,8 @@ Output, one pair of files per index file, so that the scan resumes file by file:
 scan.json              the scan's definition (crawl, subset, universe, columns, index files)
 part-NNNNN.parquet     the universe rows of index file part-NNNNN
 part-NNNNN.json        its counts, bytes and requests, time and the Parquet file's SHA-256
-summary.json           written once every file is done: the counts added up
+summary.json           written once every file is done: the counts added up, and the code
+                       versions the files' records name
 domains.parquet        pages, WARC bytes and truncated pages per registered domain
 ```
 
@@ -84,7 +85,9 @@ Counts in `part-NNNNN.json` and `summary.json`:
 | `turkish_primary_not_html_ok` | Turkish first but not `html_ok` |
 | `turkish_primary_truncated` | Universe rows with `content_truncated` set |
 
-A file is done when its `.json` record exists; the Parquet file is checked against the SHA-256 in
+Each run of the command takes the code's version (`pipeline_version`, the git commit) once, when it
+starts, and writes it into the records of the files it scans: the working tree may change while a
+long scan runs. A file is done when its `.json` record exists; the Parquet file is checked against the SHA-256 in
 the record before it is trusted, and a stale `.partial` file is removed. Running the command again
 continues with the files not yet done. It refuses a directory that holds a scan of another crawl,
 subset, universe or file list. `--limit N` scans at most N more files; `--time-budget S` starts no
