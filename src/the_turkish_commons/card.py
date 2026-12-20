@@ -95,6 +95,18 @@ SOURCES: Mapping[str, SourceInfo] = {
             "the language taught.",
         ),
     ),
+    "wikivoyage_tr": SourceInfo(
+        name="Turkish Wikivoyage",
+        home="https://tr.wikivoyage.org",
+        license="CC BY-SA 4.0",
+        license_id="CC-BY-SA-4.0",
+        doc="wikivoyage.md",
+        notes=(
+            "Travel guide pages; the main page and disambiguation pages are left out. "
+            "Coordinates rendered by listing and marker templates are removed and listing "
+            "phone numbers are masked.",
+        ),
+    ),
     "wikisource_tr": SourceInfo(
         name="Turkish Wikisource",
         home="https://tr.wikisource.org",

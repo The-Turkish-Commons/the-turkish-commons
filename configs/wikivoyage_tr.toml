@@ -1,0 +1,30 @@
+# Turkish Wikivoyage (Vikigezgin) from the CirrusSearch index dump of 2026-12-13 (see
+# docs/wikivoyage.md).
+#
+# The dump has no published checksum. The file of 2026-12-13 measured 839,984 bytes with
+# SHA-256 3f11640d374d81e2e97c013753de4fd867c7fe7f7cfafdf6913e216412b8b8fe (phase 3 plan §9.1).
+#
+# Before the run, copy the page the dump's license rests on (one copy can serve every Cirrus
+# source run of the same days) and name its two files below:
+#
+#   ttc license-snapshot wikivoyage data/license-pages/dumps-wikimedia-legal-2026-12-20.html
+
+source = "wikivoyage"
+snapshot = "20261213"
+run_id = "2026-12-20-a"
+version = "v0.2-dev"
+data_dir = "../data"
+license_snapshot = "dumps-wikimedia-legal-2026-12-20.html"
+
+[download]
+min_interval = 1.0
+
+[[inputs]]
+url = "https://dumps.wikimedia.org/other/cirrus_search_index/20261213/index_name=trwikivoyage_content/trwikivoyage_content-20261213-00000.json.bz2"
+sha256 = "3f11640d374d81e2e97c013753de4fd867c7fe7f7cfafdf6913e216412b8b8fe"
+
+[[inputs]]
+path = "../data/license-pages/dumps-wikimedia-legal-2026-12-20.html"
+
+[[inputs]]
+path = "../data/license-pages/dumps-wikimedia-legal-2026-12-20.html.json"
