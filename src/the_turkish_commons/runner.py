@@ -188,7 +188,14 @@ def run_source(
     _write_paths_file(paths_file, names)
     try:
         reader = spec.build_reader(
-            SourceInputs(config.raw_dir, names, paths_file, config.snapshot), config.source_options
+            SourceInputs(
+                config.raw_dir,
+                names,
+                paths_file,
+                config.snapshot,
+                identifier=language.identifier if language else None,
+            ),
+            config.source_options,
         )
     except ValueError as error:
         raise InputError(f"{config.source}: {error}") from error

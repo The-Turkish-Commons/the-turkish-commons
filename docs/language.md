@@ -14,12 +14,19 @@ The thresholds for v0.1 are not decided yet.
 - **Package:** It runs with `fasttext-turbo`, a build of fastText with prebuilt wheels (same
   `import fasttext` and API).
 
-The model file is not in the repository. Download it from the revision that was measured here:
+The model file is not in the repository. The revision measured here
+(`4f3ae7047429cd39a273cd98a64e96b26a3402d7`) is no longer on the Hub (checked 2026-12-20). The
+repository's history now has one v4 commit, `3895306d5b941d8847d61ab162f68be3aac1964e`
+("Add GlotLID v4", 2026-12-17), and its `model_v4.bin` is a different file: 781,300,773 bytes,
+SHA-256 `8885cf6216d3da75aa684fd9f829737f54dc6f26ad865fd1eca85cdbc1358e3c`, with 2,581 labels.
+The new label is `zxx_Url` (URLs), which `lid.py` records as `zxx_Zyyy` so that it fits the
+schema's `<ISO 639-3>_<ISO 15924>` form. The measurements below were made with the earlier file;
+runs from phase 3 on (e.g. `configs/react_docs_tr.toml`) name the new one:
 
 ```
 mkdir -p models/glotlid
 curl -L -o models/glotlid/model_v4.bin \
-  https://huggingface.co/cis-lmu/glotlid/resolve/4f3ae7047429cd39a273cd98a64e96b26a3402d7/model_v4.bin
+  https://huggingface.co/cis-lmu/glotlid/resolve/3895306d5b941d8847d61ab162f68be3aac1964e/model_v4.bin
 sha256sum models/glotlid/model_v4.bin
 ```
 

@@ -9,24 +9,29 @@ commit; each project is a run with its own `source_id` and configuration:
 |---|---|---|---|---|
 | `godot_docs_tr` | Godot Engine documentation | `godotengine/godot-docs-l10n`, `weblate/tr.po` | CC BY 3.0 | `configs/godot_docs_tr.toml` |
 | `comprehensive_rust_tr` | Comprehensive Rust | `google/comprehensive-rust`, `po/tr.po` | CC BY 4.0 | `configs/comprehensive_rust_tr.toml` |
+| `react_docs_tr` | React documentation | `reactjs/tr.react.dev`, `src/content/**/*.md` | CC BY 4.0 | `configs/react_docs_tr.toml` |
 
-The React documentation (Markdown/MDX) and the PHP manual (DocBook XML) need their own
-readers and come in a later change. Python's documentation (PSF-2.0), The Rust Programming
+The PHP manual (DocBook XML) needs its own reader and comes in a later change. Python's documentation (PSF-2.0), The Rust Programming
 Language (MIT/Apache-2.0), LibreOffice help, KDE and belgeler.org (copyleft) are left out
 (source candidates §6-2, §6-3); Mozilla Support waits (§6-5).
 
 ## Inputs and provenance
 
-A run downloads the translation file and the license file from
+A `po` run downloads the translation file and the license file from
 `raw.githubusercontent.com/<repo>/<commit>/...`, each with the SHA-256 in the configuration.
 The license file is a side input: it is the license evidence and goes into the release's
-provenance records. Every document carries:
+provenance records.
+
+A `tree` run (React) reads the repository at the commit as a tar made with
+`git archive --format=tar <commit>` (the command is in the configuration). `git archive` gives
+the same bytes for the same commit, so the configuration names the tar's SHA-256; the run copies
+it from `data/oss/`. The license file is downloaded as for `po`. Every document carries:
 
 - `snapshot`: `<repo>@<commit>`; `fetch_date`: the commit's date;
 - `source_doc_id` and `title`: the original's file the page comes from
   (`../../docs/about/introduction.rst`, `src/pattern-matching/match.md`);
-- `url`: the translation file at the commit; `license_evidence`: the license file at the
-  commit;
+- `url`: the translation file at the commit (for React, the page's own file);
+  `license_evidence`: the license file at the commit;
 - `attribution`: the credit line the project asks for (Godot: "Juan Linietsky, Ariel Manzur and
   the Godot community");
 - `is_translation`: true. All of these are human translations of English originals (license
@@ -51,6 +56,27 @@ Comprehensive Rust. Inline code keeps one pair of backticks.
 The reader rejects a page that is only a table of contents (`table_of_contents`) or whose text
 is empty after markup removal (`empty_text`).
 
+## React pages
+
+React's pages are MDX: Markdown with JSX components. `core.mdx` takes the title from the front
+matter and turns the page into prose blocks: it removes heading anchors (`{/*...*/}`), fenced
+code blocks, horizontal rules, and components that hold code, console output, videos, pictures,
+cards or people (`Sandpack`, `TerminalBlock`, `ConsoleBlock`, `YouTubeIframe`, `TeamMember`,
+`InlineToc`, `BlogCard`, `Illustration` and a few more) with everything inside them. Other
+components (`Intro`, `Note`, `Pitfall`, `DeepDive`, `Recipes`, ...) lose their tags and keep
+their content. Inline markup goes as for Comprehensive Rust.
+
+The translation is partial (source candidates §5-3): many pages are still in English, and
+translated pages keep English paragraphs. The run's language model (its `[language]` section,
+required for `tree` runs) reads each block, and the rule, written before it was run, is:
+
+- A block with at least 40 characters of prose (`language.lid_text`) is Turkish if GlotLID gives
+  Turkish a probability of at least 0.5.
+- A shorter block (a heading, a short list) follows the next judged block, or the previous one
+  at the end of the page.
+- Only Turkish blocks are kept. A page with none is rejected as `untranslated`; a page with no
+  prose at all as `empty_text`.
+
 ## Runs
 
 At the pinned commits (2026-12-20):
@@ -63,6 +89,17 @@ At the pinned commits (2026-12-20):
 Words are whitespace-separated, after the transform steps. Comprehensive Rust also has 361
 obsolete entries; one of its pages is only the table of contents.
 
+`react_docs_tr` (1858464, GlotLID v4 `8885cf62…`): 232 pages, 11,119 blocks, of which 8,355
+were judged and 4,990 read as Turkish. 115 documents, 131,324 words (median 851); 116 pages had
+no Turkish block (`untranslated`) and one had no prose (`empty_text`). No document was flagged
+by the language step.
+
+A check of 30 random kept blocks and 30 random dropped blocks of the kept pages (seed 20261220;
+4,990 and 259 blocks): every kept block was Turkish. Six of the 30 dropped blocks were Turkish:
+three Markdown tables (`lid_text` leaves table rows out, so the model reads what little prose
+is left), two Turkish lead-ins followed by a list of English property names, and one sentence
+made mostly of method names.
+
 ## Known limitations
 
 - Both translations are partial, so many pages hold only a few translated paragraphs or
@@ -70,5 +107,8 @@ obsolete entries; one of its pages is only the table of contents.
   words. They are kept; the release's filters decide.
 - Paragraphs come without their heading level: the `.po` file does not say which entries are
   headings.
+- React: Turkish tables and lists of API names can be dropped with the English blocks (above);
+  a short heading takes the decision of the paragraph after it, so a Turkish heading before an
+  English paragraph goes too.
 - The code-sample rule recognises comments and string literals by their form; a translated
   code line of another form would pass.

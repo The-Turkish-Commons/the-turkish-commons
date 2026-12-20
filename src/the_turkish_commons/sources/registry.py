@@ -18,6 +18,7 @@ from typing import Any
 from datatrove.pipeline.base import PipelineStep
 
 from the_turkish_commons.core.decision import TextRule
+from the_turkish_commons.core.language import LanguageIdentifier
 
 BUILTIN_SOURCES: dict[str, str] = {
     "jsonl": "the_turkish_commons.sources.jsonl",
@@ -44,6 +45,9 @@ class SourceInputs:
     """A file listing ``files``, one per line, for datatrove readers' ``paths_file``."""
     snapshot: str = ""
     """The run's snapshot (the source's own date or version, from the configuration)."""
+    identifier: LanguageIdentifier | None = None
+    """The run's language model (its ``[language]`` section), checked against its SHA-256;
+    for readers that keep only the Turkish parts of a document."""
 
 
 @dataclass(frozen=True, slots=True)
