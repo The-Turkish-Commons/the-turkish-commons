@@ -101,6 +101,12 @@ class TestReading:
             "café",
         )
 
+    def test_malformed_http_header_lines_are_skipped(self) -> None:
+        # Seen on a real page: a header line with no name.
+        block = b"HTTP/1.1 200 OK\r\n: default-src 'self';\r\nno colon\r\nX-A: 1\r\n\r\nbody"
+        response = parse_http_response(block)
+        assert response.headers == (("X-A", "1"),) and response.payload == b"body"
+
     def test_folded_header_line(self) -> None:
         record = parse_record(record_bytes(extra=["X-Long: first", " second"]))
         assert record.header("X-Long") == "first second"
