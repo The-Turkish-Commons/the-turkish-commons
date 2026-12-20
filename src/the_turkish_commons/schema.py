@@ -7,6 +7,7 @@ those three parts so that it does not depend on datatrove.
 
 from __future__ import annotations
 
+import re
 import unicodedata
 from collections.abc import Mapping
 from dataclasses import dataclass
@@ -20,7 +21,7 @@ from the_turkish_commons.core.ids import document_id, is_sha256
 from the_turkish_commons.core.language import is_valid_lang_code
 from the_turkish_commons.core.licenses import RightsBasis, license_rule
 
-SCHEMA_VERSION = "0.3.0"
+SCHEMA_VERSION = "0.4.0"
 
 PII_REDACTION = pa.struct(
     [
@@ -28,6 +29,24 @@ PII_REDACTION = pa.struct(
         pa.field("count", pa.int32(), nullable=False),
     ]
 )
+
+WARC_RECORD = pa.struct(
+    [
+        pa.field("filename", pa.string(), nullable=False),
+        pa.field("offset", pa.int64(), nullable=False),
+        pa.field("length", pa.int64(), nullable=False),
+        pa.field("record_id", pa.string(), nullable=False),
+    ]
+)
+"""Where the WARC record a web document was made from is kept: the archive's file name, the
+byte offset and length of the record's gzip member in it, and its ``WARC-Record-ID``."""
+
+WARC_RECORD_KEYS = frozenset(WARC_RECORD.names)
+
+_WARC_RECORD_ID = re.compile(
+    r"<urn:uuid:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}>"
+)
+"""``WARC-Record-ID`` as Common Crawl writes it: a lowercase UUID URN in angle brackets."""
 
 ARROW_SCHEMA = pa.schema(
     [
@@ -40,6 +59,7 @@ ARROW_SCHEMA = pa.schema(
         pa.field("snapshot", pa.string(), nullable=False),
         pa.field("fetch_date", pa.date32(), nullable=False),
         pa.field("content_sha256", pa.string(), nullable=False),
+        pa.field("warc_record", WARC_RECORD),
         pa.field("rights_basis", pa.string(), nullable=False),
         pa.field("license", pa.string(), nullable=False),
         pa.field("license_url", pa.string()),
@@ -48,6 +68,7 @@ ARROW_SCHEMA = pa.schema(
         pa.field("attribution", pa.string()),
         pa.field("doc_type", pa.string()),
         pa.field("rg_section", pa.string()),
+        pa.field("is_translation", pa.bool_()),
         pa.field("lang", pa.string()),
         pa.field("lang_score", pa.float32()),
         pa.field("lid_score", pa.float32()),
@@ -137,6 +158,31 @@ def _valid_redactions(value: object) -> bool:
     return True
 
 
+def _is_int(value: object) -> TypeGuard[int]:
+    return isinstance(value, int) and not isinstance(value, bool)
+
+
+def is_warc_record_id(value: object) -> bool:
+    """True for a ``WARC-Record-ID`` such as ``<urn:uuid:01a23381-2a36-7607-8a3d-29ef69ad47c4>``."""
+    return isinstance(value, str) and _WARC_RECORD_ID.fullmatch(value) is not None
+
+
+def _valid_warc_record(value: object) -> bool:
+    if not isinstance(value, Mapping) or set(value) != WARC_RECORD_KEYS:
+        return False
+    filename, offset, length = value["filename"], value["offset"], value["length"]
+    return (
+        isinstance(filename, str)
+        and bool(filename)
+        and filename == filename.strip()
+        and _is_int(offset)
+        and 0 <= offset < 2**63
+        and _is_int(length)
+        and 0 < length < 2**63
+        and is_warc_record_id(value["record_id"])
+    )
+
+
 def _valid_flags(value: object) -> bool:
     return (
         isinstance(value, list)
@@ -187,6 +233,9 @@ def validate_document(doc_id: str, text: str, metadata: Mapping[str, Any]) -> li
     content = check.required_str("content_sha256")
     if content is not None and not is_sha256(content):
         check.error("content_sha256", "bad_format")
+    warc_record = metadata.get("warc_record")
+    if warc_record is not None and not _valid_warc_record(warc_record):
+        check.error("warc_record", "bad_value")
 
     rights_basis = check.required_str("rights_basis")
     if rights_basis is not None and rights_basis not in {basis.value for basis in RightsBasis}:
@@ -210,6 +259,9 @@ def validate_document(doc_id: str, text: str, metadata: Mapping[str, Any]) -> li
 
     check.optional_str("doc_type")
     check.optional_str("rg_section")
+    is_translation = metadata.get("is_translation")
+    if is_translation is not None and not isinstance(is_translation, bool):
+        check.error("is_translation", "bad_type")
 
     lang = check.optional_str("lang")
     if lang is not None and not is_valid_lang_code(lang):
@@ -259,4 +311,6 @@ def to_row(doc_id: str, text: str, metadata: Mapping[str, Any]) -> dict[str, Any
     row["pii_redactions"] = [
         {"type": item["type"], "count": item["count"]} for item in row["pii_redactions"]
     ]
+    if row["warc_record"] is not None:
+        row["warc_record"] = {key: row["warc_record"][key] for key in WARC_RECORD.names}
     return row

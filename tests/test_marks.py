@@ -155,7 +155,7 @@ class TestSchemaV2:
         return make_record(8, pii_checked=True)
 
     def test_version(self) -> None:
-        assert SCHEMA_VERSION == "0.3.0"
+        assert SCHEMA_VERSION == "0.4.0"
 
     def test_valid_record(self) -> None:
         record = self.valid()
