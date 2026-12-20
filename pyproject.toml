@@ -37,6 +37,7 @@ dependencies = [
     "fasttext-turbo>=0.1.1",
     "ftfy>=6.2",
     "mwparserfromhell>=0.7.3",
+    "numpy>=2.4.6",
     "orjson>=3.10",
     "pyarrow>=21",
     "pypdf>=5",

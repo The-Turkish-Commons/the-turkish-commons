@@ -44,7 +44,7 @@ from the_turkish_commons.license_snapshot import fetch_license_snapshot
 from the_turkish_commons.log import configure_logging
 from the_turkish_commons.provenance import ManifestMismatchError, write_json_atomic
 from the_turkish_commons.provenance_records import ProvenanceError, build_provenance
-from the_turkish_commons.release import ReleaseError, build_release
+from the_turkish_commons.release import ReleaseError, build_negative_index, build_release
 from the_turkish_commons.review import DEFAULT_SIZE, ReviewError, build_review_sample
 from the_turkish_commons.runner import InputError, ModelError, OutputExistsError, run_source
 from the_turkish_commons.sources.mevzuat_fetch import fetch_list, fetch_pages, pack
@@ -103,6 +103,34 @@ def _parser() -> argparse.ArgumentParser:
     release.add_argument("processed", type=Path, help="processed version, data/processed/<version>")
     release.add_argument("output", type=Path, help="release directory to create")
     release.add_argument("--name", required=True, help="release name, e.g. v0.1")
+    release.add_argument(
+        "--no-near-duplicates",
+        action="store_true",
+        help="skip MinHash near-duplicate removal (exact duplicates are still removed)",
+    )
+    release.add_argument(
+        "--exempt",
+        action="append",
+        default=[],
+        metavar="SOURCE_ID",
+        help="a source whose near-duplicates within itself are kept (repeatable)",
+    )
+    release.add_argument(
+        "--negative-index",
+        type=Path,
+        help="band hashes of excluded texts (ttc negative-index); matching web pages are dropped",
+    )
+    negative = commands.add_parser(
+        "negative-index",
+        help="hash texts that v0.1 left out on purpose, for the release's negative index",
+    )
+    negative.add_argument("output", type=Path, help="Parquet file to write (hashes only)")
+    negative.add_argument(
+        "inputs",
+        nargs="+",
+        metavar="LABEL=PATH",
+        help="a label and a Parquet or JSONL(.gz) file of texts (field text, optional title)",
+    )
     records = commands.add_parser(
         "provenance", help="gather the records of the runs behind a release, for publishing"
     )
@@ -312,11 +340,36 @@ def _commoncrawl(args: argparse.Namespace) -> int:
 def _release(args: argparse.Namespace) -> int:
     configure_logging()
     try:
-        result = build_release(args.processed, args.output, name=args.name)
+        result = build_release(
+            args.processed,
+            args.output,
+            name=args.name,
+            near_duplicates=not args.no_near_duplicates,
+            exempt_sources=frozenset(args.exempt),
+            negative_index=args.negative_index,
+        )
     except (ReleaseError, OSError) as error:
         print(f"ttc: error: {error}", file=sys.stderr)
         return 1
     summary = {"output": str(result.output_dir), "subsets": result.record["subsets"]}
+    print(json.dumps(summary, indent=2))
+    return 0
+
+
+def _negative_index(args: argparse.Namespace) -> int:
+    configure_logging()
+    inputs = []
+    for item in args.inputs:
+        label, sep, path = item.partition("=")
+        if not sep or not label or not path:
+            print(f"ttc: error: expected LABEL=PATH, got {item!r}", file=sys.stderr)
+            return 2
+        inputs.append((label, Path(path)))
+    try:
+        summary = build_negative_index(inputs, args.output)
+    except (ReleaseError, OSError, ValueError, KeyError) as error:
+        print(f"ttc: error: {error}", file=sys.stderr)
+        return 1
     print(json.dumps(summary, indent=2))
     return 0
 
@@ -412,6 +465,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         return _mevzuat(args)
     if args.command == "release":
         return _release(args)
+    if args.command == "negative-index":
+        return _negative_index(args)
     if args.command == "review-sample":
         return _review_sample(args)
     if args.command == "provenance":

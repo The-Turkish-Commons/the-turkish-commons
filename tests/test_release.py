@@ -170,6 +170,8 @@ def test_build_release(tmp_path: Path, processed: Path) -> None:
     assert record["subsets"]["cc_by"] == {
         "documents_in": 3,
         "duplicates": 2,
+        "near_duplicates": 0,
+        "excluded": 0,
         "documents": 1,
         "lid_scored": 0,
         "words": 1,
