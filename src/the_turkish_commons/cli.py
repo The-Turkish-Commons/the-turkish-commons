@@ -27,7 +27,7 @@ from typing import Any
 
 from the_turkish_commons.commoncrawl.client import CommonCrawlClient, CommonCrawlError
 from the_turkish_commons.commoncrawl.index import ScanError, measure_footers, scan_turkish
-from the_turkish_commons.commoncrawl.measure import measure_sample
+from the_turkish_commons.commoncrawl.measure import measure_sample, retry_errors
 from the_turkish_commons.commoncrawl.records import WarcLocation, describe, fetch_record
 from the_turkish_commons.commoncrawl.sample import draw_sample
 from the_turkish_commons.config import ConfigError, load_config
@@ -156,6 +156,11 @@ def _parser() -> argparse.ArgumentParser:
     measure.add_argument(
         "--time-budget", type=float, help="start no new chunk after this many seconds"
     )
+    measure.add_argument(
+        "--retry-errors",
+        action="store_true",
+        help="only measure again the rows of finished chunks that failed",
+    )
     record = commands.add_parser(
         "cc-record", help="fetch one Common Crawl WARC record; print its headers and checks"
     )
@@ -195,6 +200,8 @@ def _commoncrawl(args: argparse.Namespace) -> int:
             }
         elif args.command == "cc-sample":
             summary = draw_sample(args.scan, args.output, args.size)
+        elif args.command == "cc-measure" and args.retry_errors:
+            summary = retry_errors(client, args.sample, args.output, workers=args.workers)
         elif args.command == "cc-measure":
             if args.workers < 1:
                 raise ValueError("--workers must be at least 1")

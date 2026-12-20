@@ -285,6 +285,53 @@ def _write_chunk(
     )
 
 
+def retry_errors(
+    client: CommonCrawlClient, sample_dir: Path, output_dir: Path, *, workers: int = 4
+) -> dict[str, Any]:
+    """Measure again the rows of finished chunks whose measurement failed (``error`` set, such as
+    a refused request), and rewrite those chunks. Each chunk's record counts the rows retried
+    (``retried``) and names the code that retried them (``retry_pipeline_version``)."""
+    version = get_pipeline_version()
+    _check_manifest(output_dir, sample_dir, version)
+    sample = pq.read_table(sample_dir / "sample.parquet")
+    retried = fixed = 0
+    with ThreadPoolExecutor(max_workers=workers) as pool:
+        for record_path in sorted(output_dir.glob("measure-*.json")):
+            record = json.loads(record_path.read_text(encoding="utf-8"))
+            if not record["errors"]:
+                continue
+            path = record_path.with_name(record_path.stem + ".parquet")
+            if sha256_file(path) != record["sha256"]:
+                raise ValueError(f"{path} does not match its record {record_path}")
+            rows = pq.read_table(path).to_pylist()
+            failed = [index for index, row in enumerate(rows) if row["error"]]
+            again = [
+                sample.slice(rows[index]["sample_rank"] - 1, 1).to_pylist()[0] for index in failed
+            ]
+            results = list(pool.map(lambda row: measure_record(client, row), again))
+            for index, result in zip(failed, results, strict=True):
+                if result["sample_rank"] != rows[index]["sample_rank"]:
+                    raise ValueError(f"{path}: sample rows out of order")
+                rows[index] = result
+            partial = path.with_name(path.name + ".partial")
+            pq.write_table(
+                pa.Table.from_pylist(rows, schema=MEASURE_SCHEMA), partial, compression="zstd"
+            )
+            partial.replace(path)
+            errors = sum(1 for row in rows if row.get("error"))
+            retried += len(failed)
+            fixed += record["errors"] - errors
+            record.update(
+                errors=errors,
+                retried=record.get("retried", 0) + len(failed),
+                retried_at=datetime.now(UTC).isoformat(timespec="seconds"),
+                retry_pipeline_version=version,
+                sha256=sha256_file(path),
+            )
+            write_json_atomic(record_path, record)
+    return {"output": str(output_dir), "retried": retried, "fixed": fixed}
+
+
 def read_measurements(output_dir: Path) -> Iterable[dict[str, Any]]:
     """The rows of every measured chunk, in sample order."""
     for path in sorted(output_dir.glob("measure-*.parquet")):
