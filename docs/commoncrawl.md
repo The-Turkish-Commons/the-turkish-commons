@@ -2,8 +2,8 @@
 
 TTC takes web pages from Common Crawl's archive only, never from the sites themselves: the crawl is
 both the source and the dated copy of each page (`content-policy.md`, web pages). This page covers
-how the archive is read; the web source that builds documents from it comes later (phase 3 plan,
-PR 15).
+how the archive is read and the `commoncrawl` source that builds documents from it (phase 3 plan
+§7).
 
 All requests go to `https://data.commoncrawl.org/` (`the_turkish_commons.commoncrawl`).
 
@@ -198,3 +198,61 @@ uv run ttc cc-domains --export domains.json    # write every record as JSON
 The JSON export (`format = "ttc-domain-reviews/1"`) is meant as a side input of the Common Crawl
 run, so that the reviews behind a release are published with its provenance records
 (`provenance.md`). Records hold no page text.
+
+## The web source: `ttc cc-inputs`, `ttc cc-fetch` and `commoncrawl`
+
+```bash
+uv run ttc cc-inputs CC-MAIN-2026-51 data/cc/CC-MAIN-2026-51/web-inputs
+uv run ttc cc-fetch data/cc/CC-MAIN-2026-51/web-inputs [--time-budget 3000]
+cp configs/commoncrawl_domains.toml data/cc/CC-MAIN-2026-51/web-inputs/
+uv run ttc run configs/commoncrawl.toml
+```
+
+`cc-inputs` lists the crawl's pages of the accepted domain reviews (plan §7.2: the input list is
+made only from approved domains and paths). Index rows are sorted by `url_surtkey`, so only the row
+groups whose key range overlaps a reviewed host's SURT prefix are read (`commoncrawl.inputs`). A row
+is kept if it is in the pilot's universe (status 200, HTML, Turkish first) and the review's scope
+covers its URL; of a URL fetched more than once, the latest fetch is kept (plan §7.1). It writes
+`inputs.parquet` and `inputs.json` (counts, SHA-256 of the review file and of the list).
+
+`cc-fetch` downloads each listed record, the exact gzip member the index points to, into one
+`records.warc.gz`, in list order, and writes `fetched.parquet`: the list with each record's place
+in that file and the SHA-256 of its member. It resumes after a stop (`fetch.json`). The two files
+and a copy of the review records are the run's inputs, each checked by its SHA-256
+(`configs/commoncrawl.toml`). The records themselves are not published or kept in a repository:
+Common Crawl is the archive, and `warc_record` says where each one is (plan F3-16).
+
+The reader (`sources/commoncrawl.py`) rejects, in this order: `digest_mismatch`, `truncated`,
+`not_approved` (no accepted review covers the URL for this crawl), `ai_opt_out` (the review's
+robots.txt, or the page's `noai` / `tdm-reservation` signals), `license_mismatch` or
+`license_signal_missing` (the page's own copy does not carry the reviewed license; a mark of the
+same license with no version counts, since the review's license page gives the version), `news`
+(a page-level news signal) and `empty_text`.
+
+A kept page's fields: `source_doc_id` is `url_surtkey`; `snapshot` the crawl; `fetch_date` the
+WARC date; `content_sha256` the HTTP body's SHA-256; `license` the review's license;
+`license_evidence` the review's license statement page and `license_snapshot_sha256` the SHA-256
+of that page's body in the crawl; `attribution` the review's attribution line and the page's URL;
+`warc_record` the record's place in the crawl; `doc_type` `web_page`.
+
+The text is trafilatura's main text (F3-7) with its blocks separated by blank lines
+(`commoncrawl.extract`, plan §7.3); its words are the ones trafilatura's plain text has.
+trafilatura's `deduplicate=True` remembers text segments across pages, so a segment that repeats
+on many pages of a site is kept only the first time; the order of the input list is part of the
+run's inputs. Filters (F3-8, FineWeb-2's `tur_Latn` settings): `gopher_repetition` drops,
+`fineweb_quality` and `gopher_quality` only flag. GlotLID drops below 0.875.
+
+### First run (CC-MAIN-2026-51, 2026-12-20)
+
+K2 was "small", so the run holds only acikveri.bizizmir.com (pilot report §6g).
+
+| Step | Pages |
+|---|---|
+| Listed by `cc-inputs` | 3,008 |
+| Rejected by the reader | 1,498 (`empty_text` 1,495, `license_signal_missing` 3) |
+| Dropped by `gopher_repetition` | 510 |
+| Dropped by the language step | 7 |
+| Kept | **993** (114,355 words; 613 distinct texts with 70,047 words) |
+
+Half the pages are dataset search listings with no main text for trafilatura. Of the kept pages,
+979 carry a quality flag. The 380 exact copies among them are removed when a release is built.

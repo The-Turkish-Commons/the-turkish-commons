@@ -290,4 +290,5 @@ def test_cli(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     assert "missing.toml" in capsys.readouterr().err
 
     assert main(["sources"]) == 0
-    assert capsys.readouterr().out.startswith("jsonl\t")
+    listed = capsys.readouterr().out
+    assert listed.startswith("commoncrawl\t") and "\njsonl\t" in listed
