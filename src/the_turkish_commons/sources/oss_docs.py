@@ -5,20 +5,22 @@ allow-list. Each run reads one project's translation file at a pinned commit, do
 ``raw.githubusercontent.com`` with its SHA-256, and the project's license file at the same
 commit (a side input: the license evidence).
 
-Options (all required):
+Options (all required but ``entities`` and ``exclude``):
 
 - ``source_id``: e.g. ``godot_docs_tr``.
 - ``format``: ``po`` (a gettext file of the documentation's translation) or ``tree`` (a tar
   of the repository at the commit, as ``git archive --format=tar <commit>`` makes it).
 - ``markup``: for ``po``, ``rst`` or ``markdown``, the inline markup of the original; for
-  ``tree``, ``mdx`` (the pages' format).
+  ``tree``, ``mdx`` or ``docbook`` (the pages' format: ``.md`` or ``.xml`` files).
 - ``repo``: ``owner/name`` on GitHub; ``commit``: the 40-character commit the inputs come
   from; ``commit_date``: its date (``YYYY-MM-DD``), recorded as the fetch date.
 - ``translation_path``: the translation file's path in the repository; for ``tree``, the
-  directory whose pages are read.
+  directory whose pages are read (``.`` for the whole repository).
 - ``license``: the documentation's license (an SPDX ID on the allow-list, ``core.licenses``);
   ``license_path``: the license file's path in the repository; ``license_file``: the name of
   that file among the run's inputs; ``attribution``: the credit line the project asks for.
+- ``entities`` (``tree``, optional): the repository's entity file for DocBook pages
+  (``core.docbook``); ``exclude`` (optional): paths in the repository not to read as pages.
 
 Each page of the original with at least one usable translation becomes a document
 (``core.po``): ``source_doc_id`` is the original's file, ``title`` too, ``url`` the translation
@@ -26,17 +28,19 @@ file at the commit, ``snapshot`` ``<repo>@<commit>``, and ``is_translation`` is 
 that is only a table of contents (``SUMMARY.md``) is rejected as ``table_of_contents``; one
 whose text is empty after markup removal as ``empty_text``.
 
-A ``tree`` run reads every ``.md`` file under ``translation_path`` in the tar (``core.mdx``):
+A ``tree`` run reads every page file under ``translation_path`` in the tar (``core.mdx``,
+``core.docbook``):
 ``source_doc_id`` is the file's path, ``title`` the page's title, ``url`` the file at the
 commit. Translations of this kind are partial, so only the blocks that the run's language model
 (its ``[language]`` section, required) reads as Turkish are kept; a page with none is rejected
-as ``untranslated``.
+as ``untranslated``, and a DocBook file that does not parse as ``malformed``.
 """
 
 from __future__ import annotations
 
 import re
 import tarfile
+import xml.etree.ElementTree as ET
 from collections.abc import Iterator, Mapping
 from pathlib import Path
 from typing import Any
@@ -46,6 +50,7 @@ from datatrove.pipeline.readers.jsonl import JsonlReader
 
 from the_turkish_commons.core.decision import is_valid_label
 from the_turkish_commons.core.doc_markup import markdown_inline, rst_inline
+from the_turkish_commons.core.docbook import docbook_page, parse_entities
 from the_turkish_commons.core.ids import content_sha256, document_id
 from the_turkish_commons.core.language import LanguageIdentifier
 from the_turkish_commons.core.licenses import RightsBasis, license_rule
@@ -57,8 +62,8 @@ from the_turkish_commons.sources.registry import SourceInputs, SourceSpec
 DOC_TYPE = "documentation"
 FORMATS = ("po", "tree")
 MARKUPS = {"rst": rst_inline, "markdown": markdown_inline}
-TREE_MARKUPS = ("mdx",)
-TREE_SUFFIX = ".md"
+TREE_SUFFIXES = {"mdx": ".md", "docbook": ".xml"}
+OPTIONAL = frozenset({"entities", "exclude"})
 REQUIRED = frozenset(
     {
         "source_id",
@@ -141,36 +146,62 @@ class TreeDocsReader(JsonlReader):
         options = self.options
         repo, commit = options["repo"], options["commit"]
         root = options["translation_path"].rstrip("/") + "/"
+        if root == "./":
+            root = ""
+        suffix = TREE_SUFFIXES[options["markup"]]
+        excluded = set(options.get("exclude", ()))
         with (
             self.data_folder.open(filepath, "rb") as handle,
             tarfile.open(fileobj=handle, mode="r:") as archive,
         ):
-            members = sorted(
-                (m for m in archive if m.isfile() and _in_tree(m.name, root)),
-                key=lambda m: m.name,
+            files = {m.name: m for m in archive if m.isfile()}
+            entities: dict[str, str] = {}
+            if "entities" in options:
+                member = files.get(options["entities"])
+                if member is None:
+                    raise ValueError(f"entities file {options['entities']!r} is not in {filepath}")
+                entities = parse_entities(_read(archive, member))
+            names = sorted(
+                name for name in files if _in_tree(name, root, suffix) and name not in excluded
             )
-            for member in members:
-                extracted = archive.extractfile(member)
-                if extracted is None:  # pragma: no cover - isfile() members always extract
-                    continue
-                raw = extracted.read().decode("utf-8")
-                yield self._page(
-                    options,
-                    member.name,
-                    raw,
-                    f"https://github.com/{repo}/blob/{commit}/{member.name}",
-                )
+            for name in names:
+                raw = _read(archive, files[name])
+                url = f"https://github.com/{repo}/blob/{commit}/{name}"
+                yield self._page(options, name, raw, url, entities)
 
-    def _page(self, options: Mapping[str, Any], path: str, raw: str, url: str) -> Document:
-        page = mdx_page(raw)
-        decisions = turkish_blocks(page.blocks, self._turkish_score)
-        self.stat_update("blocks", value=len(page.blocks))
+    def _page(
+        self,
+        options: Mapping[str, Any],
+        path: str,
+        raw: str,
+        url: str,
+        entities: Mapping[str, str],
+    ) -> Document:
+        title: str | None = None
+        blocks: tuple[str, ...] = ()
+        malformed = False
+        if options["markup"] == "mdx":
+            mdx = mdx_page(raw)
+            title, blocks = mdx.title, mdx.blocks
+        else:
+            try:
+                page = docbook_page(raw, dict(entities))
+            except ET.ParseError:
+                malformed = True
+            else:
+                title, blocks = page.title, page.blocks
+                self.stat_update("entities_unknown", value=sum(page.unknown_entities.values()))
+        decisions = turkish_blocks(blocks, self._turkish_score)
+        self.stat_update("blocks", value=len(blocks))
         self.stat_update("blocks_judged", value=decisions.judged)
         self.stat_update("blocks_judged_turkish", value=decisions.judged_turkish)
         self.stat_update("blocks_dropped", value=decisions.dropped)
         body = "\n\n".join(decisions.kept)
-        document = _document(options, path, page.title or path, url, raw, body)
-        if not page.blocks:
+        document = _document(options, path, title or path, url, raw, body)
+        if malformed:
+            self.stat_update("malformed")
+            mark_rejected(document, READER_STEP, "malformed", None)
+        elif not blocks:
             mark_rejected(document, READER_STEP, "empty_text", None)
         elif not decisions.kept:
             self.stat_update("untranslated")
@@ -178,8 +209,15 @@ class TreeDocsReader(JsonlReader):
         return document
 
 
-def _in_tree(name: str, root: str) -> bool:
-    return name.startswith(root) and name.endswith(TREE_SUFFIX) and ".." not in name.split("/")
+def _read(archive: tarfile.TarFile, member: tarfile.TarInfo) -> str:
+    extracted = archive.extractfile(member)
+    if extracted is None:  # pragma: no cover - regular files always extract
+        raise ValueError(f"cannot read {member.name}")
+    return extracted.read().decode("utf-8")
+
+
+def _in_tree(name: str, root: str, suffix: str) -> bool:
+    return name.startswith(root) and name.endswith(suffix) and ".." not in name.split("/")
 
 
 def _document(
@@ -219,7 +257,7 @@ def check_options(options: Mapping[str, Any]) -> None:
         raise ValueError(f"source_id must be a snake_case label, got {options['source_id']!r}")
     if options["format"] not in FORMATS:
         raise ValueError(f"format must be one of {FORMATS}")
-    markups = sorted(MARKUPS) if options["format"] == "po" else list(TREE_MARKUPS)
+    markups = sorted(MARKUPS) if options["format"] == "po" else sorted(TREE_SUFFIXES)
     if options["markup"] not in markups:
         raise ValueError(f"markup for format {options['format']} must be one of {markups}")
     if not _REPO.match(options["repo"]):
@@ -229,8 +267,21 @@ def check_options(options: Mapping[str, Any]) -> None:
     if not _DATE.match(options["commit_date"]):
         raise ValueError("commit_date must be YYYY-MM-DD")
     for key in ("translation_path", "license_path"):
+        if key == "translation_path" and options["format"] == "tree" and options[key] == ".":
+            continue
         if not _PATH.match(options[key]) or ".." in options[key]:
             raise ValueError(f"{key} must be a relative path in the repository")
+    if "entities" in options and options["format"] != "tree":
+        raise ValueError("entities is for format tree")
+    if "entities" in options and (
+        not isinstance(options["entities"], str) or not _PATH.match(options["entities"])
+    ):
+        raise ValueError("entities must be a relative path in the repository")
+    exclude = options.get("exclude", [])
+    if not isinstance(exclude, list) or not all(
+        isinstance(path, str) and _PATH.match(path) for path in exclude
+    ):
+        raise ValueError("exclude must be a list of relative paths in the repository")
     rule = license_rule(options["license"])
     if rule is None or rule.rights_basis is not RightsBasis.OPEN_LICENSE:
         raise ValueError(f"license {options['license']!r} is not an allowed open license")
@@ -267,4 +318,5 @@ SOURCE = SourceSpec(
     build_reader=_build_reader,
     side_inputs=_side_inputs,
     required_options=REQUIRED,
+    optional_options=OPTIONAL,
 )

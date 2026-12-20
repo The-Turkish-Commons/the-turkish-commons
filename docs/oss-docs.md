@@ -10,8 +10,7 @@ commit; each project is a run with its own `source_id` and configuration:
 | `godot_docs_tr` | Godot Engine documentation | `godotengine/godot-docs-l10n`, `weblate/tr.po` | CC BY 3.0 | `configs/godot_docs_tr.toml` |
 | `comprehensive_rust_tr` | Comprehensive Rust | `google/comprehensive-rust`, `po/tr.po` | CC BY 4.0 | `configs/comprehensive_rust_tr.toml` |
 | `react_docs_tr` | React documentation | `reactjs/tr.react.dev`, `src/content/**/*.md` | CC BY 4.0 | `configs/react_docs_tr.toml` |
-
-The PHP manual (DocBook XML) needs its own reader and comes in a later change. Python's documentation (PSF-2.0), The Rust Programming
+| `php_manual_tr` | PHP manual | `php/doc-tr`, `**/*.xml` | CC BY 3.0 or later | `configs/php_manual_tr.toml` | Python's documentation (PSF-2.0), The Rust Programming
 Language (MIT/Apache-2.0), LibreOffice help, KDE and belgeler.org (copyleft) are left out
 (source candidates §6-2, §6-3); Mozilla Support waits (§6-5).
 
@@ -22,7 +21,7 @@ A `po` run downloads the translation file and the license file from
 The license file is a side input: it is the license evidence and goes into the release's
 provenance records.
 
-A `tree` run (React) reads the repository at the commit as a tar made with
+A `tree` run (React, PHP) reads the repository at the commit as a tar made with
 `git archive --format=tar <commit>` (the command is in the configuration). `git archive` gives
 the same bytes for the same commit, so the configuration names the tar's SHA-256; the run copies
 it from `data/oss/`. The license file is downloaded as for `po`. Every document carries:
@@ -30,10 +29,10 @@ it from `data/oss/`. The license file is downloaded as for `po`. Every document 
 - `snapshot`: `<repo>@<commit>`; `fetch_date`: the commit's date;
 - `source_doc_id` and `title`: the original's file the page comes from
   (`../../docs/about/introduction.rst`, `src/pattern-matching/match.md`);
-- `url`: the translation file at the commit (for React, the page's own file);
+- `url`: the translation file at the commit (for React and PHP, the page's own file);
   `license_evidence`: the license file at the commit;
 - `attribution`: the credit line the project asks for (Godot: "Juan Linietsky, Ariel Manzur and
-  the Godot community");
+  the Godot community"; PHP: the copyright holder of the legal notice, "PHP Belgelendirme Grubu");
 - `is_translation`: true. All of these are human translations of English originals (license
   policy §9-21); `doc_type` is `documentation`.
 
@@ -77,6 +76,28 @@ required for `tree` runs) reads each block, and the rule, written before it was 
 - Only Turkish blocks are kept. A page with none is rejected as `untranslated`; a page with no
   prose at all as `empty_text`.
 
+## PHP manual pages
+
+The PHP manual is DocBook 5 XML, one file per page. Its license evidence is the legal notice in
+`bookinfo.xml` ("Creative Commons Attribution 3.0 or later", copyright the PHP Documentation
+Group), recorded as `CC-BY-3.0`. `bookinfo.xml` and `translation.xml` (the translators' names
+and e-mail addresses) are not read as pages (`exclude`). `core.docbook`:
+
+- expands the translation's own entities (`language-snippets.ent`: shared Turkish sentences such
+  as "Hiçbir değer dönmez."); `&true;`, `&false;`, `&null;` and `&php.ini;` become their names.
+  Other entities are defined in the English and base repositories and are removed: mostly
+  section titles (`&reftitle.description;` and the like), table headers and URLs. So reference
+  pages lose their standard section headings.
+- removes program listings, screens, synopses and CDATA sections;
+- makes a block of each paragraph-like element (`para`, `simpara`, `title`, `term`, ...) and of
+  each table row (cells joined with ` | `); section and example titles become `## ` headings;
+  inline code elements (`function`, `parameter`, `constant`, ...) keep their text in backticks;
+- takes the title from the reference entry's name and purpose (`strlen — Dizge uzunluğunu
+  döndürür`) or the first title.
+
+The Turkish-block rule is the React one, applied as is. A file that does not parse is rejected
+as `malformed`.
+
 ## Runs
 
 At the pinned commits (2026-12-20):
@@ -100,6 +121,19 @@ three Markdown tables (`lid_text` leaves table rows out, so the model reads what
 is left), two Turkish lead-ins followed by a list of English property names, and one sentence
 made mostly of method names.
 
+`php_manual_tr` (027cb8e): 2,803 pages, 39,135 blocks, of which 18,718 were judged and 17,690
+read as Turkish. 2,681 documents, 335,009 words (median 68; 238 under 20 words); 104 pages had no
+Turkish block (`untranslated`), 17 had no prose (`empty_text`) and one did not parse
+(`malformed`, an undeclared namespace prefix). 15,444 entity references had no definition. The
+language step flagged 6 documents as `wrong_language`.
+
+The same check on PHP (seed 20261220; 17,690 kept and 1,018 dropped judged blocks of kept
+pages): every kept block was Turkish, one with an English opening word. Of the 30 dropped
+blocks, 10 held Turkish prose (sentences and table rows made mostly of function and constant
+names in backticks, which the model does not read as Turkish) and 3 were Turkish example
+headings; 2 were English and 15 were table rows of names, versions and settings with no prose. Many `untranslated` pages are short
+Turkish pages whose blocks are all under 40 characters (book and reference index pages).
+
 ## Known limitations
 
 - Both translations are partial, so many pages hold only a few translated paragraphs or
@@ -107,6 +141,10 @@ made mostly of method names.
   words. They are kept; the release's filters decide.
 - Paragraphs come without their heading level: the `.po` file does not say which entries are
   headings.
+- PHP: blocks dense with code names lose more Turkish than React's (13 of the 30 dropped blocks
+  above); short pages whose every block is under 40 characters are dropped whole.
+  `lid_text` does not leave out inline code; doing so would be a change of the rule, for a later
+  run.
 - React: Turkish tables and lists of API names can be dropped with the English blocks (above);
   a short heading takes the decision of the paragraph after it, so a Turkish heading before an
   English paragraph goes too.
