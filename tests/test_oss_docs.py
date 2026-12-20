@@ -2,19 +2,24 @@
 
 from __future__ import annotations
 
+import io
+import tarfile
 from pathlib import Path
 from typing import Any
 
 import pyarrow.parquet as pq
 import pytest
 
-from synthetic import read_jsonl_gz
+from synthetic import FakeLanguageIdentifier, read_jsonl_gz
 from the_turkish_commons.config import parse_config
 from the_turkish_commons.core.doc_markup import markdown_inline, rst_inline
 from the_turkish_commons.core.ids import document_id
+from the_turkish_commons.core.mdx import mdx_page, turkish_blocks
 from the_turkish_commons.core.po import PoFormatError, parse_po, skip_reason, translated_pages
+from the_turkish_commons.dt.steps import REJECTION_KEY
 from the_turkish_commons.runner import run_source
-from the_turkish_commons.sources.oss_docs import SOURCE, check_options
+from the_turkish_commons.sources.oss_docs import SOURCE, TreeDocsReader, check_options
+from the_turkish_commons.sources.registry import SourceInputs
 
 PO = r"""msgid ""
 msgstr ""
@@ -151,6 +156,7 @@ def options(**changes: Any) -> dict[str, Any]:
         ({"repo": "https://github.com/a/b"}, "owner/name"),
         ({"format": "xml"}, "format"),
         ({"markup": "html"}, "markup"),
+        ({"format": "tree", "markup": "markdown"}, "markup"),
         ({"translation_path": "../x.po"}, "relative path"),
         ({"commit_date": "7 Aralık"}, "YYYY-MM-DD"),
         ({"attribution": ""}, "non-empty"),
@@ -201,3 +207,153 @@ def test_run(tmp_path: Path) -> None:
     assert intro["id"] == document_id("ornek_docs_tr", "../../docs/about/intro.rst")
     rejections = read_jsonl_gz(sorted((result.interim_dir / "rejections").rglob("*.jsonl.gz")))
     assert rejections == []
+
+
+MDX = """---
+title: 'Bileşen Oluşturma'
+---
+
+<Intro>
+
+Bileşenler React'in temel yapı taşlarıdır ve ğ harfi içeren uzun bir giriş paragrafıdır.
+
+</Intro>
+
+<InlineToc />
+
+---
+
+## Başlık {/*heading*/}
+
+Bu paragraf çevrilmiştir, değerli [bağlantı](/learn) ve `kod` ile ğüzel bir anlatım.
+
+```js
+function App() { return <div>Merhaba</div>; }
+```
+
+<Sandpack>
+
+```js
+export default function App() {}
+```
+
+</Sandpack>
+
+### Short
+
+This paragraph was not translated yet and stays in English for now.
+
+<Note>
+
+Notun içi de çevrildi ve ğ harfiyle yeterince uzun bir paragraf oluyor.
+
+</Note>
+
+<TeamMember name="Ada" github="ada">
+Ada likes karaoke and other things.
+</TeamMember>
+
+<img src="/images/x.png" width="300" style={{margin: '0 auto'}} />
+"""
+
+
+def test_mdx_page_blocks() -> None:
+    page = mdx_page(MDX)
+    assert page.title == "Bileşen Oluşturma"
+    assert page.blocks == (
+        "Bileşenler React'in temel yapı taşlarıdır ve ğ harfi içeren uzun bir giriş paragrafıdır.",
+        "## Başlık",
+        "Bu paragraf çevrilmiştir, değerli bağlantı ve `kod` ile ğüzel bir anlatım.",
+        "### Short",
+        "This paragraph was not translated yet and stays in English for now.",
+        "Notun içi de çevrildi ve ğ harfiyle yeterince uzun bir paragraf oluyor.",
+    )
+
+
+def test_turkish_blocks_follow_the_next_judged_block() -> None:
+    page = mdx_page(MDX)
+    fake = FakeLanguageIdentifier()
+    decisions = turkish_blocks(page.blocks, lambda b: fake.predict(b).turkish_score or 0.0)
+    assert decisions.kept == (page.blocks[0], page.blocks[1], page.blocks[2], page.blocks[5])
+    assert (decisions.judged, decisions.judged_turkish, decisions.dropped) == (4, 3, 2)
+    # Short blocks at the end follow the last judged block.
+    tail = turkish_blocks(
+        ["Uzun ğ paragrafı, kırk karakterden uzun olsun diye.", "## Son"], len_score
+    )
+    assert tail.kept == ("Uzun ğ paragrafı, kırk karakterden uzun olsun diye.", "## Son")
+    assert turkish_blocks(["## Yalnız başlık"], len_score).kept == ()
+
+
+def len_score(block: str) -> float:
+    return 1.0
+
+
+def _tar(path: Path, files: dict[str, str]) -> None:
+    with tarfile.open(path, "w") as archive:
+        for name, text in files.items():
+            data = text.encode("utf-8")
+            info = tarfile.TarInfo(name)
+            info.size = len(data)
+            archive.addfile(info, io.BytesIO(data))
+
+
+def test_tree_reader(tmp_path: Path) -> None:
+    raw = tmp_path / "raw"
+    raw.mkdir()
+    _tar(
+        raw / "repo.tar",
+        {
+            "README.md": "Not in the tree, ğ but long enough to be judged as Turkish text.",
+            "src/content/learn/components.md": MDX,
+            "src/content/learn/english.md": (
+                "---\ntitle: English\n---\n\n"
+                "This page is only in English and long enough to be judged.\n"
+            ),
+            "src/content/learn/empty.md": "---\ntitle: Boş\n---\n\n<InlineToc />\n",
+            "src/content/images/x.png": "not a page",
+        },
+    )
+    paths = tmp_path / "paths.txt"
+    paths.write_text("repo.tar\n", encoding="utf-8")
+    tree = options(format="tree", markup="mdx", translation_path="src/content", license="CC-BY-4.0")
+    SOURCE.check_options(tree)
+    with pytest.raises(ValueError, match="language"):
+        SOURCE.build_reader(SourceInputs(raw, ("repo.tar",), paths), tree)
+    reader = SOURCE.build_reader(
+        SourceInputs(raw, ("repo.tar",), paths, identifier=FakeLanguageIdentifier()), tree
+    )
+    assert isinstance(reader, TreeDocsReader)
+    documents = {d.metadata["source_doc_id"]: d for d in reader.read_file("repo.tar")}
+    assert set(documents) == {
+        "src/content/learn/components.md",
+        "src/content/learn/empty.md",
+        "src/content/learn/english.md",
+    }
+    page = documents["src/content/learn/components.md"]
+    assert page.metadata["title"] == "Bileşen Oluşturma"
+    assert page.metadata["url"] == (
+        f"https://github.com/ornek/docs-l10n/blob/{'a' * 40}/src/content/learn/components.md"
+    )
+    assert page.metadata["is_translation"] is True
+    assert "English" not in page.text and "karaoke" not in page.text
+    assert "function App" not in page.text and "Merhaba" not in page.text
+    assert page.text.startswith("Bileşenler React'in")
+    assert REJECTION_KEY not in page.metadata
+    assert documents["src/content/learn/english.md"].metadata[REJECTION_KEY]["reason"] == (
+        "untranslated"
+    )
+    assert documents["src/content/learn/empty.md"].metadata[REJECTION_KEY]["reason"] == (
+        "empty_text"
+    )
+
+
+@pytest.mark.parametrize(
+    ("changes", "message"),
+    [
+        ({"format": "tree", "markup": "rst"}, "markup for format tree"),
+        ({"format": "po", "markup": "mdx"}, "markup for format po"),
+    ],
+)
+def test_markup_per_format(changes: dict[str, Any], message: str) -> None:
+    with pytest.raises(ValueError, match=message):
+        check_options(options(**changes))
