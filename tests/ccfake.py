@@ -186,7 +186,14 @@ class Row:
         )
 
 
-def index_table(rows: list[Row], warc: str = "crawl-data/x/segments/1/warc/a.warc.gz") -> pa.Table:
+def index_table(
+    rows: list[Row],
+    warc: str = "crawl-data/x/segments/1/warc/a.warc.gz",
+    locations: list[tuple[int, int]] | None = None,
+) -> pa.Table:
+    """An index file's rows; ``locations`` gives each row's ``(offset, length)`` (default: made
+    up)."""
+    places = locations or [(1000 * index, 500 + index) for index in range(len(rows))]
     return pa.Table.from_pylist(
         [
             {
@@ -201,8 +208,8 @@ def index_table(rows: list[Row], warc: str = "crawl-data/x/segments/1/warc/a.war
                 "content_truncated": row.truncated,
                 "warc_record_id": bytes(16),
                 "warc_filename": warc,
-                "warc_record_offset": 1000 * index,
-                "warc_record_length": 500 + index,
+                "warc_record_offset": places[index][0],
+                "warc_record_length": places[index][1],
             }
             for index, row in enumerate(rows)
         ],
@@ -223,14 +230,20 @@ def index_path(part: int, subset: str = "warc", crawl: str = CRAWL) -> str:
     )
 
 
-def index_server(parts: list[list[Row]], crawl: str = CRAWL) -> FakeServer:
+def index_server(
+    parts: list[list[Row]],
+    crawl: str = CRAWL,
+    warc: str = "crawl-data/x/segments/1/warc/a.warc.gz",
+    locations: list[list[tuple[int, int]]] | None = None,
+) -> FakeServer:
     """A server with ``cc-index-table.paths.gz`` and one index file per entry of ``parts``,
     plus one ``crawldiagnostics`` file that the scan must leave alone."""
     files: dict[str, bytes] = {}
     paths = []
     for number, rows in enumerate(parts):
         path = index_path(number, crawl=crawl)
-        files[path] = parquet_bytes(index_table(rows))
+        places = locations[number] if locations else None
+        files[path] = parquet_bytes(index_table(rows, warc, places))
         paths.append(path)
     other = index_path(0, subset="crawldiagnostics", crawl=crawl)
     files[other] = parquet_bytes(index_table([Row("a.example", "x", "tur")]))
