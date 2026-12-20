@@ -14,6 +14,8 @@ from dataclasses import dataclass
 from typing import Any
 
 from the_turkish_commons.core.licenses import CC_BY_2_0_FR, FSEK_31, PUBLIC_DOMAIN, license_rule
+from the_turkish_commons.core.minhash import BANDS, MIN_WORDS, NGRAM, ROWS
+from the_turkish_commons.core.release import WEB_SOURCES
 
 REPOSITORY = "https://github.com/The-Turkish-Commons/the-turkish-commons"
 DOCS = f"{REPOSITORY}/blob/main/docs"
@@ -133,14 +135,14 @@ SOURCES: Mapping[str, SourceInfo] = {
     "commoncrawl": SourceInfo(
         name="Web pages from Common Crawl (approved domains)",
         home="https://commoncrawl.org",
-        license="Per domain: CC BY 4.0 (acikveri.bizizmir.com)",
+        license="Per domain (see Web pages): CC BY 4.0",
         license_id="CC-BY-4.0",
         doc="commoncrawl.md",
         notes=(
-            "Only domains whose license the user approved after a review of their Common Crawl "
-            "copies; each page must still carry the license mark itself. Pages with AI opt-out "
-            "signals and news pages are left out. Text extracted with trafilatura; leftovers "
-            "such as buttons and dates can remain.",
+            "Text extracted with trafilatura; leftovers such as buttons, dates and contact lines "
+            "can remain.",
+            "Names and postal addresses on web pages are not masked; only e-mail addresses, "
+            "phone numbers, IBANs and Turkish ID numbers are.",
         ),
     ),
     "react_docs_tr": SourceInfo(
@@ -364,7 +366,10 @@ def dataset_card(record: Mapping[str, Any]) -> str:
         "already opens with the title. Then texts that are exactly the same are kept once: "
         f"{duplicates:,} copies were removed. The copy with the strongest rights basis is "
         "kept, then the one with the smallest ID.",
+        *_near_duplicate_lines(record, sources),
     ]
+    lines += _translation_lines(sources)
+    lines += _web_lines(record, sources)
     notes = [
         f"- {info.name}: {note}"
         for entry in sources
@@ -424,11 +429,153 @@ def dataset_card(record: Mapping[str, Any]) -> str:
         "",
         "Personal data is masked where the filters can find it, and biographies of living "
         "people are left out of Wikipedia, but mistakes are possible. To ask for a document to "
-        f"be removed, follow the [takedown process]({DOCS}/takedown.md).",
+        f"be removed, follow the [takedown process]({DOCS}/takedown.md)"
+        + (
+            "; site owners can ask for their whole site to be left out the same way."
+            if _web_sources(sources)
+            else "."
+        ),
         "",
         *_citation(record),
     ]
     return "\n".join(lines)
+
+
+def _source_name(source_id: str) -> str:
+    info = SOURCES.get(source_id)
+    return info.name if info is not None else f"`{source_id}`"
+
+
+def _scope(entry: Mapping[str, Any]) -> str:
+    """The part of a reviewed domain its approval covers: hosts, then path rules."""
+    hosts = entry.get("hosts") or [entry["domain"]]
+    text = ", ".join(f"`{host}`" for host in hosts)
+    if entry.get("include_paths"):
+        text += " (only " + ", ".join(f"`{p}`" for p in entry["include_paths"]) + ")"
+    if entry.get("exclude_paths"):
+        text += " (not " + ", ".join(f"`{p}`" for p in entry["exclude_paths"]) + ")"
+    return text
+
+
+def _web_sources(sources: list[Mapping[str, Any]]) -> list[Mapping[str, Any]]:
+    return [entry for entry in sources if entry["source_id"] in WEB_SOURCES]
+
+
+def _near_duplicate_lines(record: Mapping[str, Any], sources: list[Mapping[str, Any]]) -> list[str]:
+    """The processing bullets of the near-duplicate step and the web re-checks, if they ran."""
+    settings: Mapping[str, Any] = record.get("near_duplicates") or {}
+    lines = []
+    if settings.get("enabled"):
+        removed = sum(entry.get("near_duplicates", 0) for entry in sources)
+        line = (
+            f"- Near-duplicates are removed with MinHash (word {NGRAM}-grams, {BANDS} bands of "
+            f"{ROWS} hashes) over the texts of at least {MIN_WORDS} words: texts that share "
+            "a band form a cluster, and each cluster keeps one text, the one with the strongest "
+            "rights basis, then one that is not from the web, then the smallest ID. "
+            f"{removed:,} documents were removed."
+        )
+        exempt = [_source_name(name) for name in settings.get("exempt_sources", [])]
+        if exempt:
+            line += (
+                " Texts of " + ", ".join(exempt) + " were not compared with each other (texts of "
+                "one template), only with other sources."
+            )
+        lines.append(line)
+    if settings.get("negative_index") is not None:
+        excluded = sum(entry.get("excluded", 0) for entry in sources)
+        lines.append(
+            "- Web pages are also compared with text this dataset leaves out on purpose (such as "
+            "Wikiquote and Wikinews); "
+            + (f"{excluded:,} that matched were removed." if excluded else "none matched.")
+        )
+    withdrawn = sum(entry.get("not_approved", 0) for entry in sources)
+    if withdrawn:
+        lines.append(
+            f"- {withdrawn:,} web pages were removed because their domain is no longer approved."
+        )
+    if lines:
+        lines.append(
+            "- The IDs of removed documents, with the reason, are in `rejections/` (never the "
+            "text)."
+        )
+    return lines
+
+
+def _translation_lines(sources: list[Mapping[str, Any]]) -> list[str]:
+    """How many documents their source marks as translations, and from which sources."""
+    marked = [entry for entry in sources if entry.get("translations")]
+    if not marked:
+        return []
+    total = sum(entry["translations"] for entry in marked)
+    names = ", ".join(
+        f"{_source_name(entry['source_id'])} ({entry['translations']:,})" for entry in marked
+    )
+    return [
+        "",
+        "## Translations",
+        "",
+        f"{total:,} documents are human translations, as their source says "
+        f"(`is_translation = true`): {names}. Filter on the field to keep only text first "
+        "written in Turkish.",
+    ]
+
+
+def _web_lines(record: Mapping[str, Any], sources: list[Mapping[str, Any]]) -> list[str]:
+    """The web section: method, approved domains, AI opt-outs and requests from site owners."""
+    web = _web_sources(sources)
+    if not web:
+        return []
+    crawls = sorted({snapshot for entry in web for snapshot in entry.get("snapshots", [])})
+    lines = [
+        "",
+        "## Web pages",
+        "",
+        "Web pages come from Common Crawl ("
+        + ", ".join(f"`{crawl}`" for crawl in crawls)
+        + ") and only from domains that were reviewed one by one and approved. A domain is "
+        "approved only if its owner states an open license for the whole site; news "
+        "publishers, forums and other user content, Wikipedia mirrors and academic journal "
+        "platforms are left out. Each page must also carry the license mark itself, and news "
+        "pages are left out. The evidence for a review is the crawl's own copy of the site; no "
+        "request was sent to the sites. Each web document's `warc_record` gives the Common "
+        "Crawl record it was made from, and `license_evidence` and `license_snapshot_sha256` "
+        "the license page and its copy in the crawl. The review records are in "
+        f"[`configs/commoncrawl_domains.toml`]({REPOSITORY}/blob/main/configs/"
+        "commoncrawl_domains.toml) and in `provenance/` "
+        f"([web source]({DOCS}/commoncrawl.md)).",
+    ]
+    domains: list[Mapping[str, Any]] = record.get("web_domains", [])
+    if domains:
+        lines += [
+            "",
+            "| Site | Owner | License | Crawl reviewed | Approved | Documents |",
+            "|---|---|---|---|---|---|",
+        ]
+        for entry in domains:
+            rule = license_rule(entry["license"])
+            license_text = (
+                f"[{entry['license']}]({rule.license_url})"
+                if rule is not None and rule.license_url
+                else entry["license"]
+            )
+            lines.append(
+                f"| {_scope(entry)} | {entry['owner']} | {license_text} | "
+                f"`{entry['crawl']}` | {entry['approved']} | {entry['documents']:,} |"
+            )
+    lines += [
+        "",
+        "**AI opt-outs.** A site that asks AI crawlers to stay away is left out. Its whole domain "
+        "is left out when the crawl's copy of its robots.txt closes it to an AI training "
+        "crawler, or says `Content-Signal: ai-train=no` or `Content-Usage: train-ai=n`; a page "
+        "is left out when it has `noai` in a robots meta tag or `X-Robots-Tag` header, or "
+        f"`tdm-reservation: 1` ([web signals]({DOCS}/web-signals.md)).",
+        "",
+        "**Site owners.** To have a site left out, write to the address in the "
+        f"[takedown process]({DOCS}/takedown.md). The domain's approval is withdrawn "
+        "(`owner_request`), and every release checks its web pages against the review records "
+        "again, so the site's pages leave with the next release.",
+    ]
+    return lines
 
 
 def _citation(record: Mapping[str, Any]) -> list[str]:

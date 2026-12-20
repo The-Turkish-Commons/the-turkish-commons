@@ -167,7 +167,8 @@ TTC takes a web page only from a registered domain that was reviewed and approve
 - **What was decided:** `decision` (`accept`, `reject` or `pending`), Claude's `recommendation`
   (`accept`, `reject` or `suspicious`) and, for a rejection, a `reason`: `news_publisher`,
   `ugc_platform`, `mirror`, `covered_elsewhere`, `license_scope`, `license_not_allowed`,
-  `machine_generated`, `ai_opt_out` or `personal_data`.
+  `machine_generated`, `ai_opt_out`, `personal_data` or `owner_request` (the site owner asked
+  for the site to be left out; `takedown.md`).
 - **Scope:** the `domain` (Common Crawl's `url_host_registered_domain`), and optionally `hosts`,
   `include_paths` and `exclude_paths` (path prefixes). Empty means the whole domain.
 - **Evidence, from the crawl only:** `license_evidence` and `owner_evidence` (URL, WARC file,
@@ -234,6 +235,9 @@ WARC date; `content_sha256` the HTTP body's SHA-256; `license` the review's lice
 `license_evidence` the review's license statement page and `license_snapshot_sha256` the SHA-256
 of that page's body in the crawl; `attribution` the review's attribution line and the page's URL;
 `warc_record` the record's place in the crawl; `doc_type` `web_page`.
+
+`ttc release --domains configs/commoncrawl_domains.toml` checks every web document against the
+review records again (`release.md`), so a withdrawn approval takes effect at the next release.
 
 The text is trafilatura's main text (F3-7) with its blocks separated by blank lines
 (`commoncrawl.extract`, plan §7.3); its words are the ones trafilatura's plain text has.
