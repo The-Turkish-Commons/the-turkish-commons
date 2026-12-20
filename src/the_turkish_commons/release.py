@@ -8,11 +8,18 @@
    license, and stops before writing anything if one is not. It puts
    the ``# <title>`` heading on each text (``core.release.titled_text``) and keeps, for
    each distinct text, the copy that sorts first by ``keep_order``.
-2. It writes the kept documents, with their titled texts, to
+2. It computes a MinHash signature of each kept text of at least 50 words
+   (``core.minhash``, phase 3 plan §8) and clusters the texts that share an LSH band. In each
+   cluster the copy that sorts first by ``near_duplicate_order`` stays; the others are
+   ``near_duplicate``. A source named in ``exempt_sources`` keeps its own near-duplicates
+   (texts of one template, plan §8.1); against other sources it is still checked. With a
+   ``negative_index`` (``build_negative_index``), a web document whose signature shares a band
+   with a text v0.1 left out on purpose is ``matches_excluded_text`` (plan §8.3).
+3. It writes the kept documents, with their titled texts, to
    ``<output>/<subset>/<source_id>/<same file name>``; a file with no document left is
-   not written. Every other copy is left out and recorded in
-   ``<output>/rejections/exact_duplicate.jsonl.gz`` (ID, source, the kept copy's ID;
-   never the text).
+   not written. Every other document is left out and recorded in
+   ``<output>/rejections/<reason>.jsonl.gz`` (ID, source, the kept copy's ID or the excluded
+   text's label; never the text).
 
 The release is written to ``<output>.partial`` and renamed when complete. It also
 gets ``release.json`` (inputs and outputs with SHA-256, counts per subset and source)
@@ -21,6 +28,7 @@ and ``README.md``, the dataset card (``the_turkish_commons.card``).
 
 from __future__ import annotations
 
+import contextlib
 import gzip
 import json
 import logging
@@ -31,12 +39,20 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
+import numpy as np
 import pyarrow as pa
 import pyarrow.parquet as pq
 
 from the_turkish_commons.card import dataset_card
 from the_turkish_commons.core.licenses import license_rule
-from the_turkish_commons.core.release import keep_order, text_key, titled_text
+from the_turkish_commons.core.minhash import BANDS, band_hashes, cluster, signature
+from the_turkish_commons.core.release import (
+    WEB_SOURCES,
+    keep_order,
+    near_duplicate_order,
+    text_key,
+    titled_text,
+)
 from the_turkish_commons.layout import LayoutError, parquet_files, source_of, subset_of
 from the_turkish_commons.provenance import get_pipeline_version, sha256_file, write_json_atomic
 from the_turkish_commons.schema import ARROW_SCHEMA, SCHEMA_VERSION
@@ -46,6 +62,12 @@ log = logging.getLogger(__name__)
 BATCH_ROWS = 10_000
 RELEASE_STEP = "release"
 DUPLICATE_REASON = "exact_duplicate"
+NEAR_DUPLICATE_REASON = "near_duplicate"
+EXCLUDED_REASON = "matches_excluded_text"
+REVIEW_SHARE = 0.10
+"""A source that loses more than this share of its documents to near-duplicates gets 20 of
+its clusters listed for a hand check (plan §8.1)."""
+REVIEW_CLUSTERS = 20
 
 
 class ReleaseError(RuntimeError):
@@ -59,7 +81,15 @@ class ReleaseResult:
     record: dict[str, Any]
 
 
-def build_release(processed_dir: Path, output_dir: Path, *, name: str) -> ReleaseResult:
+def build_release(
+    processed_dir: Path,
+    output_dir: Path,
+    *,
+    name: str,
+    near_duplicates: bool = True,
+    exempt_sources: frozenset[str] = frozenset(),
+    negative_index: Path | None = None,
+) -> ReleaseResult:
     """Title, deduplicate and copy the processed documents into a release directory."""
     inputs = _inputs(processed_dir)
     partial = output_dir.with_name(output_dir.name + ".partial")
@@ -77,6 +107,9 @@ def build_release(processed_dir: Path, output_dir: Path, *, name: str) -> Releas
             if key not in keepers or order < keepers[key]:
                 keepers[key] = order
     log.info("texts read", extra={"files": len(inputs), "distinct": len(keepers)})
+    dropped, clusters = _near_duplicates(
+        inputs, keepers, near_duplicates, exempt_sources, negative_index
+    )
 
     counts: Counter[tuple[str, str, str]] = Counter()
     characters: Counter[tuple[str, str]] = Counter()
@@ -85,7 +118,13 @@ def build_release(processed_dir: Path, output_dir: Path, *, name: str) -> Releas
     written: set[bytes] = set()
     outputs = []
     (partial / "rejections").mkdir(parents=True)
-    with gzip.open(partial / "rejections" / f"{DUPLICATE_REASON}.jsonl.gz", "wt") as rejections:
+    with contextlib.ExitStack() as stack:
+        rejection_files = {
+            reason: stack.enter_context(
+                gzip.open(partial / "rejections" / f"{reason}.jsonl.gz", "wt")
+            )
+            for reason in (DUPLICATE_REASON, NEAR_DUPLICATE_REASON, EXCLUDED_REASON)
+        }
         for path in inputs:
             subset = subset_of(path)
             target = partial / subset / source_of(path) / path.name
@@ -102,15 +141,26 @@ def build_release(processed_dir: Path, output_dir: Path, *, name: str) -> Releas
                         key = text_key(text)
                         kept_id = keepers[key][1]
                         if key in written or row["id"] != kept_id:
-                            counts[(subset, source, "duplicates")] += 1
+                            reason, detail, counter = DUPLICATE_REASON, kept_id, "duplicates"
+                        elif row["id"] in dropped:
+                            reason, detail = dropped[row["id"]]
+                            counter = (
+                                "near_duplicates" if reason == NEAR_DUPLICATE_REASON else "excluded"
+                            )
+                        else:
+                            reason = ""
+                        if reason:
+                            counts[(subset, source, counter)] += 1
                             record = {
                                 "id": row["id"],
                                 "source_id": source,
                                 "step": RELEASE_STEP,
-                                "reason": DUPLICATE_REASON,
-                                "detail": kept_id,
+                                "reason": reason,
+                                "detail": detail,
                             }
-                            rejections.write(json.dumps(record, ensure_ascii=False) + "\n")
+                            rejection_files[reason].write(
+                                json.dumps(record, ensure_ascii=False) + "\n"
+                            )
                             continue
                         written.add(key)
                         row["text"] = text
@@ -160,11 +210,171 @@ def build_release(processed_dir: Path, output_dir: Path, *, name: str) -> Releas
             {"source_id": source, "flag": flag, "documents": value}
             for (source, flag), value in sorted(flags.items())
         ],
+        "near_duplicates": {
+            "enabled": near_duplicates,
+            "exempt_sources": sorted(exempt_sources),
+            "negative_index": None
+            if negative_index is None
+            else {"path": str(negative_index), "sha256": sha256_file(negative_index)},
+            "review": _review_needed(counts, clusters),
+        },
     }
     write_json_atomic(partial / "release.json", record)
     (partial / "README.md").write_text(dataset_card(record), encoding="utf-8")
     partial.rename(output_dir)
     return ReleaseResult(output_dir, record)
+
+
+def _near_duplicates(
+    inputs: list[Path],
+    keepers: dict[bytes, tuple[int, str]],
+    enabled: bool,
+    exempt_sources: frozenset[str],
+    negative_index: Path | None,
+) -> tuple[dict[str, tuple[str, str]], dict[str, list[list[str]]]]:
+    """Documents to leave out, ``id -> (reason, detail)``, and each source's near-duplicate
+    clusters (lists of IDs, the kept one first)."""
+    excluded = load_negative_index(negative_index) if negative_index is not None else None
+    if not enabled and excluded is None:
+        return {}, {}
+    kept_ids = {doc_id for _order, doc_id in keepers.values()}
+    ids: list[str] = []
+    sources: list[str] = []
+    orders: list[tuple[int, int, str]] = []
+    rows_of_bands: list[np.ndarray] = []
+    dropped: dict[str, tuple[str, str]] = {}
+    for path in inputs:
+        columns = ["id", "title", "text", "rights_basis", "source_id"]
+        for row in _rows(path, columns):
+            if row["id"] not in kept_ids:
+                continue
+            found = signature(titled_text(row["title"], row["text"]))
+            if found is None:
+                continue
+            bands = band_hashes(found)
+            if excluded is not None and row["source_id"] in WEB_SOURCES:
+                label = _excluded_label(bands, excluded)
+                if label is not None:
+                    dropped[row["id"]] = (EXCLUDED_REASON, label)
+                    continue
+            if enabled:
+                ids.append(row["id"])
+                sources.append(row["source_id"])
+                orders.append(
+                    near_duplicate_order(row["rights_basis"], row["source_id"], row["id"])
+                )
+                rows_of_bands.append(bands)
+    clusters: dict[str, list[list[str]]] = {}
+    if not ids:
+        return dropped, clusters
+    found_clusters = cluster(np.vstack(rows_of_bands), sources, exempt_sources)
+    members: dict[int, list[int]] = {}
+    for item in range(len(ids)):
+        members.setdefault(found_clusters.find(item), []).append(item)
+    for group in members.values():
+        if len(group) < 2:
+            continue
+        group.sort(key=lambda item: orders[item])
+        kept = ids[group[0]]
+        for item in group[1:]:
+            dropped[ids[item]] = (NEAR_DUPLICATE_REASON, kept)
+        for source in {sources[item] for item in group[1:]}:
+            clusters.setdefault(source, []).append([ids[item] for item in group])
+    log.info("near duplicates", extra={"signatures": len(ids), "dropped": len(dropped)})
+    return dropped, clusters
+
+
+def _review_needed(
+    counts: Counter[tuple[str, str, str]], clusters: dict[str, list[list[str]]]
+) -> list[dict[str, Any]]:
+    """Sources that lost more than ``REVIEW_SHARE`` of their documents to near-duplicates,
+    with the first ``REVIEW_CLUSTERS`` of their clusters to check by hand (plan §8.1)."""
+    review = []
+    for source in sorted({source for _subset, source, _name in counts}):
+        documents_in = sum(
+            v for (_s, src, n), v in counts.items() if src == source and n == "documents_in"
+        )
+        lost = sum(
+            v for (_s, src, n), v in counts.items() if src == source and n == "near_duplicates"
+        )
+        if documents_in and lost / documents_in > REVIEW_SHARE:
+            review.append(
+                {
+                    "source_id": source,
+                    "documents_in": documents_in,
+                    "near_duplicates": lost,
+                    "clusters": sorted(clusters.get(source, []))[:REVIEW_CLUSTERS],
+                }
+            )
+    return review
+
+
+# -- negative index (plan §8.3) --------------------------------------------------------------
+
+NEGATIVE_SCHEMA = pa.schema(
+    [pa.field("label", pa.string(), nullable=False), pa.field("bands", pa.list_(pa.uint64()))]
+)
+
+
+def build_negative_index(inputs: list[tuple[str, Path]], output: Path) -> dict[str, Any]:
+    """Write the band hashes of texts that v0.1 left out on purpose, by label, to ``output``.
+
+    Each input is ``(label, path)``: a Parquet or JSONL(.gz) file with a ``text`` field (and
+    ``title`` if any). Only hashes are written, never text; the file is a private working
+    file, not published."""
+    if output.exists():
+        raise ReleaseError(f"{output} already exists")
+    rows: list[dict[str, Any]] = []
+    counts: Counter[str] = Counter()
+    for label, path in inputs:
+        for record in _texts(path):
+            found = signature(titled_text(record.get("title"), record["text"]))
+            counts[f"{label}:read"] += 1
+            if found is None:
+                continue
+            counts[f"{label}:signed"] += 1
+            rows.append({"label": label, "bands": band_hashes(found).tolist()})
+    output.parent.mkdir(parents=True, exist_ok=True)
+    pq.write_table(pa.Table.from_pylist(rows, schema=NEGATIVE_SCHEMA), output)
+    return {"output": str(output), "sha256": sha256_file(output), "counts": dict(counts)}
+
+
+def _texts(path: Path) -> Iterator[dict[str, Any]]:
+    if path.suffix == ".parquet":
+        yield from _rows_any(path)
+        return
+    opener = gzip.open if path.suffix == ".gz" else open
+    with opener(path, "rt", encoding="utf-8") as handle:
+        for line in handle:
+            if line.strip():
+                yield json.loads(line)
+
+
+def _rows_any(path: Path) -> Iterator[dict[str, Any]]:
+    names = pq.read_schema(path).names
+    columns = [name for name in ("title", "text") if name in names]
+    for batch in pq.ParquetFile(path).iter_batches(batch_size=BATCH_ROWS, columns=columns):
+        yield from batch.to_pylist()
+
+
+def load_negative_index(path: Path) -> list[dict[int, str]]:
+    """For each band, its hashes in the index and the label of the first text with each."""
+    table = pq.read_table(path)
+    if not table.schema.equals(NEGATIVE_SCHEMA):
+        raise ReleaseError(f"{path} is not a negative index")
+    bands: list[dict[int, str]] = [{} for _ in range(BANDS)]
+    for row in table.to_pylist():
+        for band, value in enumerate(row["bands"]):
+            bands[band].setdefault(value, row["label"])
+    return bands
+
+
+def _excluded_label(bands: np.ndarray, excluded: list[dict[int, str]]) -> str | None:
+    for band, value in enumerate(bands.tolist()):
+        label = excluded[band].get(value)
+        if label is not None:
+            return label
+    return None
 
 
 def _inputs(processed_dir: Path) -> list[Path]:
@@ -230,6 +440,8 @@ def _source_counts(
             "subset": subset,
             "documents_in": counts[(subset, source, "documents_in")],
             "duplicates": counts[(subset, source, "duplicates")],
+            "near_duplicates": counts[(subset, source, "near_duplicates")],
+            "excluded": counts[(subset, source, "excluded")],
             "documents": counts[(subset, source, "documents")],
             "lid_scored": counts[(subset, source, "lid_scored")],
             "characters": characters[(subset, source)],
@@ -250,6 +462,8 @@ def _subset_counts(
             {
                 "documents_in": 0,
                 "duplicates": 0,
+                "near_duplicates": 0,
+                "excluded": 0,
                 "documents": 0,
                 "lid_scored": 0,
                 "words": 0,
