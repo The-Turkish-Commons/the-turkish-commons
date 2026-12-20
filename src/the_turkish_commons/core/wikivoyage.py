@@ -76,6 +76,16 @@ def exclusion(title: str, templates: list[str], categories: list[str]) -> str | 
     return None
 
 
+STUB_WORDS = 50
+"""A page with fewer words than this, once extracted, is a stub (source candidates §6-8)."""
+
+
+def is_stub(text: str) -> bool:
+    """Whether a page has fewer than ``STUB_WORDS`` whitespace-separated words, headings
+    included."""
+    return len(text.split()) < STUB_WORDS
+
+
 def has_body(text: str) -> bool:
     """Whether a page has any line that is not a section heading (a skeleton page has none)."""
     return any(line.strip() and not _HEADING.match(line) for line in text.split("\n"))

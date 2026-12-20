@@ -24,6 +24,7 @@ from the_turkish_commons.core.wikivoyage import (
     clean_listings,
     exclusion,
     has_body,
+    is_stub,
     mask_listing_phones,
     strip_coordinates,
 )
@@ -34,6 +35,8 @@ from the_turkish_commons.sources.wikivoyage import SOURCE, CirrusWikivoyageReade
 
 DUMP = "trwikivoyage_content-20261213-00000.json.bz2"
 MODIFIED = 1_797_242_400  # 2026-12-14T10:00:00Z
+LONG = " ".join(f"Kentte {n}. sokak vardır." for n in range(1, 16))
+"""Enough words for a page not to be a stub."""
 
 
 def test_strip_coordinates() -> None:
@@ -73,6 +76,8 @@ def test_exclusion_and_body() -> None:
     assert exclusion("Tuzla", ["Şablon:Kapakfotoğrafı"], ["Türkiye"]) is None
     assert not has_body("## Anlayın\n\n## Gidin\n")
     assert has_body("## Anlayın\n\nBir ilçedir.")
+    assert is_stub("Bir ilçedir.")
+    assert not is_stub(" ".join(["kelime"] * 50))
     assert page_url("Şili") == "https://tr.wikivoyage.org/wiki/%C5%9Eili"
 
 
@@ -100,10 +105,11 @@ PAGES = [
     page(
         1,
         "Örnekşehir",
-        "'''Örnekşehir''' bir kenttir.\n\n== Görün ==\n"
+        "'''Örnekşehir''' bir kenttir. " + LONG + "\n\n== Görün ==\n"
         "* {{marker|type=see|name=Ulu Cami|wikidata=Q1}} — tarihi bir cami.\n",
-        "Örnekşehir bir kenttir. Görün 40.18329.2141 Ulu Cami — tarihi bir cami.",
+        "Örnekşehir bir kenttir. " + LONG + " Görün 40.18329.2141 Ulu Cami — tarihi bir cami.",
     ),
+    page(7, "Taslak", "Taslak bir köydür.\n", "Taslak bir köydür."),
     page(2, "Anasayfa", "Keşfet\n\n* [[Proje]]\n", "Keşfet Proje"),
     page(
         3,
@@ -147,7 +153,13 @@ def build_reader(raw: Path) -> CirrusWikivoyageReader:
 def test_reader(raw_dir: Path) -> None:
     reader = build_reader(raw_dir)
     documents: dict[str, Document] = {doc.metadata["title"]: doc for doc in reader.run()}
-    assert set(documents) == {"Örnekşehir", "Anasayfa", "Tuzla (anlam ayrımı)", "İskelet"}
+    assert set(documents) == {
+        "Örnekşehir",
+        "Anasayfa",
+        "Tuzla (anlam ayrımı)",
+        "İskelet",
+        "Taslak",
+    }
     city = documents["Örnekşehir"]
     assert "40.18329.2141" not in city.text
     assert "Ulu Cami — tarihi bir cami." in city.text
@@ -171,6 +183,7 @@ def test_reader(raw_dir: Path) -> None:
         "Anasayfa": "main_page",
         "Tuzla (anlam ayrımı)": "disambiguation",
         "İskelet": "empty_text",
+        "Taslak": "stub",
     }
     assert reader.stats["skipped_redirect"].total == 1
     assert reader.stats["skipped_not_article"].total == 1
@@ -212,6 +225,7 @@ def test_run(tmp_path: Path, raw_dir: Path) -> None:
             ("main_page", document_id("wikivoyage_tr", "2")),
             ("disambiguation", document_id("wikivoyage_tr", "3")),
             ("empty_text", document_id("wikivoyage_tr", "4")),
+            ("stub", document_id("wikivoyage_tr", "7")),
         ]
     )
     assert all("text" not in record for record in rejections)

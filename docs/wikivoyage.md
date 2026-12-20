@@ -19,9 +19,9 @@ and other namespaces are only counted. Pages are rejected by the reader as:
 - `main_page`: the wiki's main page (Anasayfa), which links to the project and its policies;
 - `disambiguation`: pages with the `Anlam ayrımı` template or category;
 - `empty_text`: pages that, once extracted, hold nothing but section headings (skeleton pages);
+- `stub`: pages with fewer than 50 words once extracted, headings included (stubs and
+  skeletons; decided before the run, source candidates §6-8);
 - `extraction_error`: a page the extractor could not parse.
-
-Short pages that have a sentence or a list are kept; the later filters decide on them.
 
 ## Listings and markers
 
@@ -51,9 +51,11 @@ Documents go to the `cc_by_sa` subset; attribution is `Wikivoyage contributors, 
 
 `configs/wikivoyage_tr.toml` reads the dump of 2026-12-13 (839,984 bytes, SHA-256
 `3f11640d374d81e2e97c013753de4fd867c7fe7f7cfafdf6913e216412b8b8fe`). On that dump (run
-`2026-12-20-a`): 1,003 records, 54 redirects, 949 primary pages; 10 rejected as
-`disambiguation` and 1 as `main_page`; 938 documents with 178,820 words (whitespace-separated)
-after the transform steps. 218 of them have fewer than 50 words.
+`2026-12-20-a`): 1,003 records, 54 redirects, 949 primary pages; 218 rejected as `stub`, 10 as
+`disambiguation` and 1 as `main_page`; 720 documents with 171,903 words (whitespace-separated)
+after the transform steps. The source candidates' measurement counted 327 pages under 50 words
+in the dump's plain `text` field; the rule counts the extracted text, which keeps headings and
+listings, so fewer pages fall under it.
 
 ## Known limitations
 
