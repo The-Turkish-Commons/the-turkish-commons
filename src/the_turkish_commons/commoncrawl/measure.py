@@ -180,7 +180,7 @@ def _chunks(total: int, size: int) -> list[tuple[int, int, int]]:
     ]
 
 
-def _check_manifest(output_dir: Path, sample_dir: Path) -> None:
+def _check_manifest(output_dir: Path, sample_dir: Path, pipeline_version: str) -> None:
     definition = {
         "measure_version": MEASURE_VERSION,
         "chunk_size": CHUNK_SIZE,
@@ -205,7 +205,7 @@ def _check_manifest(output_dir: Path, sample_dir: Path) -> None:
             **definition,
             "sample_dir": str(sample_dir),
             "started_at": datetime.now(UTC).isoformat(timespec="seconds"),
-            "pipeline_version": get_pipeline_version(),
+            "pipeline_version": pipeline_version,
         },
     )
 
@@ -229,7 +229,8 @@ def measure_sample(
         != json.loads((sample_dir / "sample.json").read_text())["sample_sha256"]
     ):
         raise ValueError(f"{sample_path} does not match its record")
-    _check_manifest(output_dir, sample_dir)
+    version = get_pipeline_version()  # once: the working tree may change during a long run
+    _check_manifest(output_dir, sample_dir, version)
     sample = pq.read_table(sample_path)
     if not sample.schema.equals(SAMPLE_SCHEMA):
         raise ValueError(f"{sample_path} is not a sample written by this code")
@@ -245,7 +246,8 @@ def measure_sample(
             began = time.monotonic()
             rows = sample.slice(start, end - start).to_pylist()
             results = list(pool.map(lambda row: measure_record(client, row), rows))
-            _write_chunk(output_dir, number, start, end, results, time.monotonic() - began)
+            seconds = time.monotonic() - began
+            _write_chunk(output_dir, number, (start, end), results, seconds, version)
     done = sum(1 for chunk in chunks if (output_dir / f"measure-{chunk[0]:05d}.json").exists())
     return {"output": str(output_dir), "chunks_done": done, "chunks": len(chunks)}
 
@@ -253,10 +255,10 @@ def measure_sample(
 def _write_chunk(
     output_dir: Path,
     number: int,
-    start: int,
-    end: int,
+    rows: tuple[int, int],
     results: list[dict[str, Any]],
     seconds: float,
+    pipeline_version: str,
 ) -> None:
     name = f"measure-{number:05d}"
     partial = output_dir / f"{name}.parquet.partial"
@@ -269,13 +271,13 @@ def _write_chunk(
         output_dir / f"{name}.json",
         {
             "chunk": number,
-            "rows": [start, end],
+            "rows": list(rows),
             "records": len(results),
             "errors": errors,
             "seconds": round(seconds, 1),
             "sha256": sha256_file(output_dir / f"{name}.parquet"),
             "finished_at": datetime.now(UTC).isoformat(timespec="seconds"),
-            "pipeline_version": get_pipeline_version(),
+            "pipeline_version": pipeline_version,
         },
     )
     logger.info(
