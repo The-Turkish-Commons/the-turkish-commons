@@ -6,7 +6,7 @@ https://dumps.wikimedia.org/other/cirrus_search_index/<YYYYMMDD>/index_name=trwi
 Each primary page of the main namespace becomes a document whose text is extracted like a
 Wikibooks page (``the_turkish_commons.core.wiki_extract``), or a reader rejection
 (``main_page``, ``disambiguation``, ``empty_text`` for pages that hold nothing but section
-headings, ``extraction_error``).
+headings, ``stub`` for pages of fewer than 50 words, ``extraction_error``).
 Listing and marker templates keep their text; the coordinates they render in front of a
 place's name are removed and the phone number after ``☏`` is masked
 (``the_turkish_commons.core.wikivoyage``). Redirects are only counted. The snapshot is the
@@ -26,7 +26,14 @@ from the_turkish_commons.core.ids import content_sha256, document_id
 from the_turkish_commons.core.wiki_extract import extract_article, to_markdown
 from the_turkish_commons.core.wikipedia import clean_article_text, restore_superscripts
 from the_turkish_commons.core.wikitext import heading_key
-from the_turkish_commons.core.wikivoyage import DOC_TYPE, clean_listings, exclusion, has_body
+from the_turkish_commons.core.wikivoyage import (
+    DOC_TYPE,
+    STUB_WORDS,
+    clean_listings,
+    exclusion,
+    has_body,
+    is_stub,
+)
 from the_turkish_commons.dt.steps import READER_STEP, mark_rejected
 from the_turkish_commons.sources import cirrus
 from the_turkish_commons.sources.cirrus import CirrusDumpReader
@@ -98,6 +105,10 @@ class CirrusWikivoyageReader(CirrusDumpReader):
             self.stat_update(f"dropped_section:{heading_key(title_dropped)}")
         if not has_body(document.text):
             mark_rejected(document, READER_STEP, "empty_text", None)
+        elif is_stub(document.text):
+            self.stat_update("stub")
+            words = len(document.text.split())
+            mark_rejected(document, READER_STEP, "stub", f"{words} words < {STUB_WORDS}")
         return document
 
 
