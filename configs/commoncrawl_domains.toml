@@ -1,0 +1,1612 @@
+# Common Crawl domain review records (phase 3 plan §5.6, §6; docs/commoncrawl.md#domain-reviews).
+#
+# TTC takes a web page only from a registered domain recorded here with decision = "accept".
+# Claude prepares each review from crawl evidence only (no request to the site); the user
+# approves every acceptance, and a "suspicious" recommendation is accepted only by an explicit
+# user decision. Check the file with:
+#
+#   uv run ttc cc-domains
+#
+# Fields (core/domains.py):
+#   domain          registered domain, lowercase (Common Crawl's url_host_registered_domain)
+#   decision        "accept", "reject" or "pending" (Claude's file, not yet decided)
+#   recommendation  Claude's: "accept", "reject" or "suspicious"
+#   reason          rejection code: news_publisher, ugc_platform, mirror, covered_elsewhere,
+#                   license_scope, license_not_allowed, machine_generated, ai_opt_out,
+#                   personal_data
+#   license         SPDX ID on the allow-list (core/licenses.py); required for "accept"
+#   hosts, include_paths, exclude_paths   scope; empty means the whole domain
+#   owner, attribution   as the site itself gives them; required for "accept"
+#   crawl           crawl the evidence comes from, e.g. "CC-MAIN-2026-51"
+#   reviewed        date of Claude's file; approved: date of the user's decision (unquoted dates)
+#   [[domains.license_evidence]], [[domains.owner_evidence]]   pages in the crawl: url,
+#                   warc_filename, warc_record_offset, warc_record_length, payload_sha256, position
+#   [[domains.robots]]   the crawl's robots.txt for each host: host, status, WARC location,
+#                   payload_sha256, ai_blocked, content_signals
+#   note
+#
+# An approval covers crawls from 12 months before to 12 months after the review date.
+# Records hold no page text. Example (not a real review):
+#
+# [[domains]]
+# domain = "example.org"
+# decision = "accept"
+# recommendation = "accept"
+# license = "CC-BY-4.0"
+# owner = "Example Association"
+# attribution = "Example Association, example.org, CC BY 4.0"
+# crawl = "CC-MAIN-2026-51"
+# reviewed = 2026-12-20
+# approved = 2026-12-21
+#
+# [[domains.license_evidence]]
+# url = "https://example.org/about/license"
+# warc_filename = "crawl-data/CC-MAIN-2026-51/segments/.../warc/....warc.gz"
+# warc_record_offset = 123
+# warc_record_length = 4567
+# payload_sha256 = "<64 hex digits>"
+# position = "footer"
+#
+# [[domains.robots]]
+# host = "example.org"
+# status = 200
+# ...
+
+# Reviews of 2026-12-20: phase 3 step D on CC-MAIN-2026-51 (the 46 domains up to the stop rule).
+# Evidence was read from Common Crawl only. Decisions approved by the user on 2026-12-20.
+
+[[domains]]
+domain = "famsotomotiv.com"
+decision = "reject"
+recommendation = "reject"
+reason = "license_scope"
+crawl = "CC-MAIN-2026-51"
+reviewed = 2026-12-20
+approved = 2026-12-20
+note = "No license statement: the detector read \"CC 0\" inside product codes as CC0 (false positive). Footer: copyright Fams Otomotiv."
+
+[[domains.license_evidence]]
+url = "https://famsotomotiv.com/urun-etiketi/1218120016t/"
+warc_filename = "crawl-data/CC-MAIN-2026-51/segments/1796106874942.95/warc/CC-MAIN-20261207035811-20261207065811-00936.warc.gz"
+warc_record_offset = 221495720
+warc_record_length = 87928
+payload_sha256 = "2db4502dff8fac1eed8161208a6418164ea6e91a400e98185bd4548bddd2e5d6"
+
+[[domains.robots]]
+host = "famsotomotiv.com"
+status = 200
+warc_filename = "crawl-data/CC-MAIN-2026-51/segments/1796106874291.24/robotstxt/CC-MAIN-20261202052049-20261202082049-00057.warc.gz"
+warc_record_offset = 471089
+warc_record_length = 818
+payload_sha256 = "5709cb1f668f003af732afd10bd51d1c59263a28c571a2ff14906a42e0a928f2"
+ai_blocked = []
+content_signals = []
+
+[[domains]]
+domain = "google.com"
+decision = "reject"
+recommendation = "reject"
+reason = "machine_generated"
+crawl = "CC-MAIN-2026-51"
+reviewed = 2026-12-20
+approved = 2026-12-20
+note = "Statement is real (CC BY 4.0 unless noted), but Turkish pages say they were translated with AI."
+
+[[domains.license_evidence]]
+url = "https://firebase.google.com/docs/functions/http-events?hl=tr"
+warc_filename = "crawl-data/CC-MAIN-2026-51/segments/1796106874476.46/warc/CC-MAIN-20261203090532-20261203120532-00986.warc.gz"
+warc_record_offset = 194685413
+warc_record_length = 49565
+payload_sha256 = "5dbae4d463934a1a80e5c4706441374c84ae7d72b5cd0a4b7d121e72aec2c7ea"
+
+[[domains.robots]]
+host = "books.google.com"
+status = 200
+warc_filename = "crawl-data/CC-MAIN-2026-51/segments/1796106874220.62/robotstxt/CC-MAIN-20261201074856-20261201104856-00466.warc.gz"
+warc_record_offset = 538046
+warc_record_length = 3062
+payload_sha256 = "7c4296648e493c8d559002f03311bf44c2426ca6d5f056c53c629093e3f404f5"
+ai_blocked = []
+content_signals = []
+
+[[domains.robots]]
+host = "business.google.com"
+status = 200
+warc_filename = "crawl-data/CC-MAIN-2026-51/segments/1796106874220.62/robotstxt/CC-MAIN-20261201074856-20261201104856-00536.warc.gz"
+warc_record_offset = 409186
+warc_record_length = 1021
+payload_sha256 = "857334ab54f356061bf8cc667c04efd1cc25feed5eac4f4e64e64ddb75ac73c6"
+ai_blocked = []
+content_signals = []
+
+[[domains.robots]]
+host = "chromewebstore.google.com"
+status = 200
+warc_filename = "crawl-data/CC-MAIN-2026-51/segments/1796106874220.62/robotstxt/CC-MAIN-20261201074856-20261201104856-00583.warc.gz"
+warc_record_offset = 498145
+warc_record_length = 1530
+payload_sha256 = "ae47b582fe60139e394429c80a66415bdcedcffd3ee25cd654062513f26459e5"
+ai_blocked = []
+content_signals = []
+
+[[domains.robots]]
+host = "cloud.google.com"
+status = 200
+warc_filename = "crawl-data/CC-MAIN-2026-51/segments/1796106874220.62/robotstxt/CC-MAIN-20261201074856-20261201104856-00149.warc.gz"
+warc_record_offset = 443328
+warc_record_length = 1901
+payload_sha256 = "37365b84bd6175aee6de59b4bf48768799cb05c8fb0425567c3fc25e0eefb13d"
+ai_blocked = []
+content_signals = []
+
+[[domains.robots]]
+host = "developers.google.com"
+status = 200
+warc_filename = "crawl-data/CC-MAIN-2026-51/segments/1796106874220.62/robotstxt/CC-MAIN-20261201074856-20261201104856-00505.warc.gz"
+warc_record_offset = 392389
+warc_record_length = 1060
+payload_sha256 = "169a788d82e6ec84ffb5bf5a0eabef6bf97a7766cb94ef473c7022901d596239"
+ai_blocked = []
+content_signals = []
+
+[[domains.robots]]
+host = "developers.home.google.com"
+status = 200
+warc_filename = "crawl-data/CC-MAIN-2026-51/segments/1796106874268.66/robotstxt/CC-MAIN-20261201170211-20261201200211-00884.warc.gz"
+warc_record_offset = 557599
+warc_record_length = 995
+payload_sha256 = "5bb89c1e52893c519ef5968f5810ca225e779c8c250399fc726ae9cafc407c02"
+ai_blocked = []
+content_signals = []
+
+[[domains.robots]]
+host = "firebase.google.com"
+status = 200
+warc_filename = "crawl-data/CC-MAIN-2026-51/segments/1796106874220.62/robotstxt/CC-MAIN-20261201074856-20261201104856-00591.warc.gz"
+warc_record_offset = 875711
+warc_record_length = 1002
+payload_sha256 = "7865b9ccbd536f70debe72e54404f9bec11092b5e0136747d7ce2e41e4d9e914"
+ai_blocked = []
+content_signals = []
+
+[[domains.robots]]
+host = "knowledge.workspace.google.com"
+status = 200
+warc_filename = "crawl-data/CC-MAIN-2026-51/segments/1796106874220.62/robotstxt/CC-MAIN-20261201074856-20261201104856-00021.warc.gz"
+warc_record_offset = 616822
+warc_record_length = 1007
+payload_sha256 = "7bff2981a2bcc27218cade5933b5a5ea8650ebb34ef91645d75ff77655d57718"
+ai_blocked = []
+content_signals = []
+
+[[domains.robots]]
+host = "play.google.com"
+status = 200
+warc_filename = "crawl-data/CC-MAIN-2026-51/segments/1796106874220.62/robotstxt/CC-MAIN-20261201074856-20261201104856-00636.warc.gz"
+warc_record_offset = 779004
+warc_record_length = 2352
+payload_sha256 = "cad8995e4d35174309d6d04c1f6765afeb7643e88cf2155af27cbdabb92ef552"
+ai_blocked = []
+content_signals = []
+
+[[domains.robots]]
+host = "policies.google.com"
+status = 404
+warc_filename = "crawl-data/CC-MAIN-2026-51/segments/1796106874220.62/robotstxt/CC-MAIN-20261201074856-20261201104856-00480.warc.gz"
+warc_record_offset = 796742
+warc_record_length = 2102
+ai_blocked = []
+content_signals = []
+
+[[domains.robots]]
+host = "sites.google.com"
+status = 200
+warc_filename = "crawl-data/CC-MAIN-2026-51/segments/1796106874220.62/robotstxt/CC-MAIN-20261201074856-20261201104856-00772.warc.gz"
+warc_record_offset = 797268
+warc_record_length = 3159
+payload_sha256 = "016f9c8e0405a1a663e4698d00ab69a6b9192f1bec1b57ac894fe09135d60160"
+ai_blocked = []
+content_signals = []
+
+[[domains.robots]]
+host = "support.google.com"
+status = 200
+warc_filename = "crawl-data/CC-MAIN-2026-51/segments/1796106874220.62/robotstxt/CC-MAIN-20261201074856-20261201104856-00959.warc.gz"
+warc_record_offset = 788515
+warc_record_length = 731
+payload_sha256 = "3b8a0b2f1e13e3e4b93b2b1ca90696daf98c2d386fbc1e6cde937af12e7ebd83"
+ai_blocked = []
+content_signals = []
+
+[[domains.robots]]
+host = "workspace.google.com"
+status = 200
+warc_filename = "crawl-data/CC-MAIN-2026-51/segments/1796106874361.18/robotstxt/CC-MAIN-20261202113001-20261202143001-00241.warc.gz"
+warc_record_offset = 1138167
+warc_record_length = 1298
+payload_sha256 = "6e9e7f0747f08dbd9eaf33679773a75ff9f1e95fb5e59a71a3ea966d1640b3f8"
+ai_blocked = []
+content_signals = []
+
+[[domains]]
+domain = "hukuki.net"
+decision = "reject"
+recommendation = "reject"
+reason = "ugc_platform"
+crawl = "CC-MAIN-2026-51"
+reviewed = 2026-12-20
+approved = 2026-12-20
+note = "vBulletin forum; member content. The CC badge is in the forum body, not a site-wide statement by the owner."
+
+[[domains.license_evidence]]
+url = "https://www.hukuki.net/ansiklopedi.php?s=d802b1abfa01f27b44d9e13acf460b21"
+warc_filename = "crawl-data/CC-MAIN-2026-51/segments/1796106874376.26/warc/CC-MAIN-20261202174126-20261202204126-00220.warc.gz"
+warc_record_offset = 714699882
+warc_record_length = 12895
+payload_sha256 = "35b87060b279162b7b423ba74b9edd6502e33c44c1ec44fe6e6dc20b66fa72ea"
+
+[[domains.robots]]
+host = "www.hukuki.net"
+status = 200
+warc_filename = "crawl-data/CC-MAIN-2026-51/segments/1796106874376.26/robotstxt/CC-MAIN-20261202174126-20261202204126-00455.warc.gz"
+warc_record_offset = 1168360
+warc_record_length = 961
+payload_sha256 = "ce32509838dd39a86fcc0208a12ef2bcbdc9b470a4e96c173dcbeec17251f4ea"
+ai_blocked = []
+content_signals = []
+
+[[domains]]
+domain = "kadimkutuphane.com"
+decision = "reject"
+recommendation = "suspicious"
+reason = "machine_generated"
+crawl = "CC-MAIN-2026-51"
+reviewed = 2026-12-20
+approved = 2026-12-20
+note = "Rejected as suspicious. One translator named for 1,019 works suggests machine or LLM translation; translations go through English intermediates whose copyright status is not checked per work."
+
+[[domains.license_evidence]]
+url = "https://kadimkutuphane.com/abu-mashar-buyuk-kavusumlar-satun-jupiter-mars"
+warc_filename = "crawl-data/CC-MAIN-2026-51/segments/1796106874361.18/warc/CC-MAIN-20261202113001-20261202143001-00767.warc.gz"
+warc_record_offset = 292573156
+warc_record_length = 33867
+payload_sha256 = "5e6cbd8fb852c0e4a40d88cf597d6b250a02f9bac579f72de832477ed6d1efb0"
+
+[[domains.robots]]
+host = "kadimkutuphane.com"
+status = 200
+warc_filename = "crawl-data/CC-MAIN-2026-51/segments/1796106874361.18/robotstxt/CC-MAIN-20261202113001-20261202143001-00332.warc.gz"
+warc_record_offset = 734068
+warc_record_length = 1223
+payload_sha256 = "88a301e78a4078ab2f12364e819ee5ef4fc224a86faf51749288a882c61239b4"
+ai_blocked = []
+content_signals = []
+
+[[domains]]
+domain = "google.cn"
+decision = "reject"
+recommendation = "reject"
+reason = "machine_generated"
+crawl = "CC-MAIN-2026-51"
+reviewed = 2026-12-20
+approved = 2026-12-20
+note = "Same documentation as google.com with the same AI translation notice."
+
+[[domains.license_evidence]]
+url = "https://codelabs.developers.google.cn/codelabs/mdc-104-flutter?hl=tr"
+warc_filename = "crawl-data/CC-MAIN-2026-51/segments/1796107177129.77/warc/CC-MAIN-20261212095337-20261212125337-00704.warc.gz"
+warc_record_offset = 157812138
+warc_record_length = 33957
+payload_sha256 = "b0564d4e633a7e090d4f82627e388a99ca33a1d69b58413fffcb3a9400139c8f"
+
+[[domains.robots]]
+host = "codelabs.developers.google.cn"
+status = 200
+warc_filename = "crawl-data/CC-MAIN-2026-51/segments/1796106875575.49/robotstxt/CC-MAIN-20261208235026-20261209025026-00316.warc.gz"
+warc_record_offset = 434876
+warc_record_length = 1003
+payload_sha256 = "d77959665ec7a56d29f6f2d75891a0a5afb3e79b65d00c6c526662e89735a938"
+ai_blocked = []
+content_signals = []
+
+[[domains.robots]]
+host = "developer.android.google.cn"
+status = 200
+warc_filename = "crawl-data/CC-MAIN-2026-51/segments/1796106874220.62/robotstxt/CC-MAIN-20261201074856-20261201104856-00853.warc.gz"
+warc_record_offset = 450612
+warc_record_length = 1120
+payload_sha256 = "66f44b454dabb8ecd4d6af94c5357791571219b0742b10d57d7b8a0962f6874f"
+ai_blocked = []
+content_signals = []
+
+[[domains.robots]]
+host = "developer.chrome.google.cn"
+status = 200
+warc_filename = "crawl-data/CC-MAIN-2026-51/segments/1796106874268.66/robotstxt/CC-MAIN-20261201170211-20261201200211-00186.warc.gz"
+warc_record_offset = 423105
+warc_record_length = 995
+payload_sha256 = "03c91499c6247115fc1587cc3caf77478f1ac0412a0cfd8828461e9ef33cee4a"
+ai_blocked = []
+content_signals = []
+
+[[domains.robots]]
+host = "developers.google.cn"
+status = 200
+warc_filename = "crawl-data/CC-MAIN-2026-51/segments/1796106874220.62/robotstxt/CC-MAIN-20261201074856-20261201104856-00855.warc.gz"
+warc_record_offset = 438304
+warc_record_length = 1004
+payload_sha256 = "169a788d82e6ec84ffb5bf5a0eabef6bf97a7766cb94ef473c7022901d596239"
+ai_blocked = []
+content_signals = []
+
+[[domains.robots]]
+host = "firebase.google.cn"
+status = 200
+warc_filename = "crawl-data/CC-MAIN-2026-51/segments/1796106874220.62/robotstxt/CC-MAIN-20261201074856-20261201104856-00761.warc.gz"
+warc_record_offset = 548684
+warc_record_length = 1007
+payload_sha256 = "7865b9ccbd536f70debe72e54404f9bec11092b5e0136747d7ce2e41e4d9e914"
+ai_blocked = []
+content_signals = []
+
+[[domains.robots]]
+host = "openthread.google.cn"
+status = 200
+warc_filename = "crawl-data/CC-MAIN-2026-51/segments/1796106874357.35/robotstxt/CC-MAIN-20261202082525-20261202112525-00116.warc.gz"
+warc_record_offset = 896486
+warc_record_length = 1009
+payload_sha256 = "8e3dfcaf466791e0ea33bec0ab626b5f7bc0becf157e40760c4308bb9ba1f12d"
+ai_blocked = []
+content_signals = []
+
+[[domains.robots]]
+host = "source.android.google.cn"
+status = 200
+warc_filename = "crawl-data/CC-MAIN-2026-51/segments/1796106874220.62/robotstxt/CC-MAIN-20261201074856-20261201104856-00980.warc.gz"
+warc_record_offset = 1033555
+warc_record_length = 1003
+payload_sha256 = "ab5c7fddd43f4ce376d34279abcd27cfe1afcd446de4c603c72130637471bb4d"
+ai_blocked = []
+content_signals = []
+
+[[domains.robots]]
+host = "web.developers.google.cn"
+status = 200
+warc_filename = "crawl-data/CC-MAIN-2026-51/segments/1796106874268.66/robotstxt/CC-MAIN-20261201170211-20261201200211-00517.warc.gz"
+warc_record_offset = 1007555
+warc_record_length = 995
+payload_sha256 = "4a9a3819e9d005817ba9833fa74c4cb4f11f0ed7f7635a51c5472ef7329afe37"
+ai_blocked = []
+content_signals = []
+
+[[domains]]
+domain = "fusabil.org"
+decision = "reject"
+recommendation = "reject"
+reason = "covered_elsewhere"
+crawl = "CC-MAIN-2026-51"
+reviewed = 2026-12-20
+approved = 2026-12-20
+note = "University medical and veterinary journals; license in article metadata. Taken article by article in phase 4."
+
+[[domains.license_evidence]]
+url = "https://tip.fusabil.org/Articles/Details/1051"
+warc_filename = "crawl-data/CC-MAIN-2026-51/segments/1796106874882.87/warc/CC-MAIN-20261206091744-20261206121744-00182.warc.gz"
+warc_record_offset = 581800289
+warc_record_length = 21873
+payload_sha256 = "56d6dbd81caec28cadeacb5d9d0bc62aa2debf81fb0e04c9207bd06a106735f8"
+
+[[domains.robots]]
+host = "submittip.fusabil.org"
+status = 404
+warc_filename = "crawl-data/CC-MAIN-2026-51/segments/1796106874891.58/robotstxt/CC-MAIN-20261206122315-20261206152315-00399.warc.gz"
+warc_record_offset = 840741
+warc_record_length = 888
+ai_blocked = []
+content_signals = []
+
+[[domains.robots]]
+host = "submitvet.fusabil.org"
+status = 404
+warc_filename = "crawl-data/CC-MAIN-2026-51/segments/1796106874361.18/robotstxt/CC-MAIN-20261202113001-20261202143001-00781.warc.gz"
+warc_record_offset = 1685018
+warc_record_length = 889
+ai_blocked = []
+content_signals = []
+
+[[domains.robots]]
+host = "tip.fusabil.org"
+status = 200
+warc_filename = "crawl-data/CC-MAIN-2026-51/segments/1796106874882.87/robotstxt/CC-MAIN-20261206091744-20261206121744-00279.warc.gz"
+warc_record_offset = 1177466
+warc_record_length = 1453
+payload_sha256 = "cc1378a8da0127396cfddc2843f77ec61c71dded55e2dced65dfacd9a55accff"
+ai_blocked = []
+content_signals = []
+
+[[domains.robots]]
+host = "veteriner.fusabil.org"
+status = 200
+warc_filename = "crawl-data/CC-MAIN-2026-51/segments/1796106874361.18/robotstxt/CC-MAIN-20261202113001-20261202143001-00006.warc.gz"
+warc_record_offset = 961476
+warc_record_length = 1463
+payload_sha256 = "6880a3517d12fec9ea3a2031278825551793cdf72c541cc16f821be246f465ac"
+ai_blocked = []
+content_signals = []
+
+[[domains]]
+domain = "lafsozluk.com"
+decision = "reject"
+recommendation = "reject"
+reason = "mirror"
+crawl = "CC-MAIN-2026-51"
+reviewed = 2026-12-20
+approved = 2026-12-20
+note = "Site-wide CC BY 4.0 statement, but definitions appear copied verbatim from the TDK dictionary and scripture translations."
+
+[[domains.license_evidence]]
+url = "https://www.lafsozluk.com/2009/01/bandirma-nerededir-nereye-baglidir-bandirma.html"
+warc_filename = "crawl-data/CC-MAIN-2026-51/segments/1796106874258.79/warc/CC-MAIN-20261201105357-20261201135357-00823.warc.gz"
+warc_record_offset = 713491456
+warc_record_length = 21966
+payload_sha256 = "eae54878a36167a8d24d81098d6f006373c1e1b85c12ad0e88cb5a8755012a2d"
+
+[[domains.robots]]
+host = "www.lafsozluk.com"
+status = 200
+warc_filename = "crawl-data/CC-MAIN-2026-51/segments/1796106874258.79/robotstxt/CC-MAIN-20261201105357-20261201135357-00817.warc.gz"
+warc_record_offset = 1192422
+warc_record_length = 797
+payload_sha256 = "4212a60d4cc8d39c02bbaa563280a54a2bc1dabfc84de0d5e9f4fa16480c1c88"
+ai_blocked = []
+content_signals = []
+
+[[domains]]
+domain = "birimfiyat.co"
+decision = "reject"
+recommendation = "reject"
+reason = "license_scope"
+crawl = "CC-MAIN-2026-51"
+reviewed = 2026-12-20
+approved = 2026-12-20
+note = "CC0 only in JSON-LD Dataset metadata; footer says all rights reserved."
+
+[[domains.license_evidence]]
+url = "https://birimfiyat.co/csb/10.100.1502/"
+warc_filename = "crawl-data/CC-MAIN-2026-51/segments/1796106874838.29/warc/CC-MAIN-20261205204003-20261205234003-00777.warc.gz"
+warc_record_offset = 90264544
+warc_record_length = 7237
+payload_sha256 = "bde78520c49b7eb00151db1d66f60991cf81f4f4f10ba99518592233af78b618"
+
+[[domains.robots]]
+host = "birimfiyat.co"
+status = 200
+warc_filename = "crawl-data/CC-MAIN-2026-51/segments/1796106874782.76/robotstxt/CC-MAIN-20261205111407-20261205141407-00506.warc.gz"
+warc_record_offset = 315984
+warc_record_length = 960
+payload_sha256 = "fd6e2b5bc65948df50a88f030b9e6b847e248332c2477b16dd0c9b9fcba804bc"
+ai_blocked = []
+content_signals = []
+
+[[domains]]
+domain = "apigee.com"
+decision = "reject"
+recommendation = "reject"
+reason = "machine_generated"
+crawl = "CC-MAIN-2026-51"
+reviewed = 2026-12-20
+approved = 2026-12-20
+note = "Google documentation with the AI translation notice."
+
+[[domains.license_evidence]]
+url = "https://docs.apigee.com/api-platform/analytics/analyze-api-message-content-using-custom-analytics?hl=tr"
+warc_filename = "crawl-data/CC-MAIN-2026-51/segments/1796106875050.67/warc/CC-MAIN-20261207101120-20261207131120-00959.warc.gz"
+warc_record_offset = 196442307
+warc_record_length = 26532
+payload_sha256 = "1e1456442f6e037aeabf6f2ef39e51b0c201988b662f1effb5eb4949cd6cbac0"
+
+[[domains.robots]]
+host = "docs.apigee.com"
+status = 200
+warc_filename = "crawl-data/CC-MAIN-2026-51/segments/1796106874220.62/robotstxt/CC-MAIN-20261201074856-20261201104856-00655.warc.gz"
+warc_record_offset = 486783
+warc_record_length = 1007
+payload_sha256 = "ab011ed6f4daa78c624865d74edd431da439ad5cb317b5c63ed531c7917dd48e"
+ai_blocked = []
+content_signals = []
+
+[[domains]]
+domain = "canlihavadurumu.xyz"
+decision = "reject"
+recommendation = "reject"
+reason = "license_scope"
+crawl = "CC-MAIN-2026-51"
+reviewed = 2026-12-20
+approved = 2026-12-20
+note = "CC BY 4.0 credits Open-Meteo data, not the site's text; automatic weather pages."
+
+[[domains.license_evidence]]
+url = "https://canlihavadurumu.xyz/tahmin/adana/yuregir/seyhan/dunku-hava-durumu"
+warc_filename = "crawl-data/CC-MAIN-2026-51/segments/1796106874654.51/warc/CC-MAIN-20261204193509-20261204223509-00523.warc.gz"
+warc_record_offset = 142541426
+warc_record_length = 17762
+payload_sha256 = "924c404c7ce71de2991d0e433f6957916f4fd31b9e2e2a83057d91296f10e2d2"
+
+[[domains.robots]]
+host = "canlihavadurumu.xyz"
+status = 200
+warc_filename = "crawl-data/CC-MAIN-2026-51/segments/1796106874258.79/robotstxt/CC-MAIN-20261201105357-20261201135357-00722.warc.gz"
+warc_record_offset = 387320
+warc_record_length = 1885
+payload_sha256 = "abdd78b8acfff5c9991da2efdb8d349d926f54971b03e1a6e62f34c281bd78df"
+ai_blocked = []
+content_signals = []
+
+[[domains]]
+domain = "nitorel.com"
+decision = "reject"
+recommendation = "reject"
+reason = "ai_opt_out"
+crawl = "CC-MAIN-2026-51"
+reviewed = 2026-12-20
+approved = 2026-12-20
+note = "Real CC BY 4.0 statement, but robots.txt blocks ClaudeBot and GPTBot and sets Content-Signal ai-train=no."
+
+[[domains.license_evidence]]
+url = "https://nitorel.com/araclar/moc"
+warc_filename = "crawl-data/CC-MAIN-2026-51/segments/1796106874291.24/warc/CC-MAIN-20261202052049-20261202082049-00147.warc.gz"
+warc_record_offset = 388830727
+warc_record_length = 15005
+payload_sha256 = "774f2786b54ac9b7a419a9d83f7945eb08eb1b79494ac53a1443d35dca733ad4"
+
+[[domains.robots]]
+host = "nitorel.com"
+status = 200
+warc_filename = "crawl-data/CC-MAIN-2026-51/segments/1796106874291.24/robotstxt/CC-MAIN-20261202052049-20261202082049-00748.warc.gz"
+warc_record_offset = 893992
+warc_record_length = 1236
+payload_sha256 = "92d12e5762580f7586be9bdea4816bf0a9a010c0a1a9f466daaca655e21d1390"
+ai_blocked = ["ClaudeBot", "GPTBot"]
+content_signals = ["content_signal_ai_train_no"]
+
+[[domains]]
+domain = "bilgimusterekleri.org"
+decision = "reject"
+recommendation = "suspicious"
+reason = "license_scope"
+crawl = "CC-MAIN-2026-51"
+reviewed = 2026-12-20
+approved = 2026-12-20
+note = "Rejected as suspicious. Footer says \"CopyFarLeft\" next to CC BY-SA 4.0; the two conflict."
+
+[[domains.license_evidence]]
+url = "https://bilgimusterekleri.org/blog/ahmettanerkislali/"
+warc_filename = "crawl-data/CC-MAIN-2026-51/segments/1796106875107.73/warc/CC-MAIN-20261207223918-20261208013918-00984.warc.gz"
+warc_record_offset = 108289124
+warc_record_length = 52538
+payload_sha256 = "72795d1c3327ce7765cf5d4fcfe0c489585131b66414c3ffcae343368493ed7d"
+
+[[domains.robots]]
+host = "bilgimusterekleri.org"
+status = 200
+warc_filename = "crawl-data/CC-MAIN-2026-51/segments/1796106874291.24/robotstxt/CC-MAIN-20261202052049-20261202082049-00169.warc.gz"
+warc_record_offset = 481295
+warc_record_length = 942
+payload_sha256 = "3e15c133dd5425f2035a58e87fec6769d0b4f24eb4bd7792ce58e19c19c5a48d"
+ai_blocked = []
+content_signals = []
+
+[[domains]]
+domain = "mehrnews.com"
+decision = "reject"
+recommendation = "reject"
+reason = "news_publisher"
+crawl = "CC-MAIN-2026-51"
+reviewed = 2026-12-20
+approved = 2026-12-20
+note = "Turkish site of the Mehr news agency; all rights reserved."
+
+[[domains.license_evidence]]
+url = "https://tr.mehrnews.com/news/1857181/Rehber-in-g%C3%B6r%C3%BC%C5%9Flerinin-bir-%C3%A7o%C4%9Funu-ele-ald%C4%B1k"
+warc_filename = "crawl-data/CC-MAIN-2026-51/segments/1796106876185.39/warc/CC-MAIN-20261210165812-20261210195812-00570.warc.gz"
+warc_record_offset = 569818492
+warc_record_length = 12847
+payload_sha256 = "33ced8dd660a1d5ad6fdb528f57471a203ebdd728a107185e11bdd456111b1c1"
+
+[[domains.robots]]
+host = "tr.mehrnews.com"
+status = 200
+warc_filename = "crawl-data/CC-MAIN-2026-51/segments/1796106874220.62/robotstxt/CC-MAIN-20261201074856-20261201104856-00778.warc.gz"
+warc_record_offset = 930444
+warc_record_length = 967
+payload_sha256 = "a9879f9160856187de211627a711de70fb19eb59672a2b0f529ecc6c2888a45c"
+ai_blocked = []
+content_signals = []
+
+[[domains]]
+domain = "firmadys.pl"
+decision = "reject"
+recommendation = "reject"
+reason = "mirror"
+crawl = "CC-MAIN-2026-51"
+reviewed = 2026-12-20
+approved = 2026-12-20
+note = "Pages say they are based on Wikipedia (CC BY-SA 4.0): a copy."
+
+[[domains.license_evidence]]
+url = "https://firmadys.pl/lang/tr/a/129"
+warc_filename = "crawl-data/CC-MAIN-2026-51/segments/1796106876185.39/warc/CC-MAIN-20261210165812-20261210195812-00970.warc.gz"
+warc_record_offset = 243848354
+warc_record_length = 4358
+payload_sha256 = "b73819f48adde8122d9ca75f11bdba268739253da5dffa2275fc04f37cf68500"
+
+[[domains.robots]]
+host = "firmadys.pl"
+status = 200
+warc_filename = "crawl-data/CC-MAIN-2026-51/segments/1796106874361.18/robotstxt/CC-MAIN-20261202113001-20261202143001-00171.warc.gz"
+warc_record_offset = 509807
+warc_record_length = 987
+payload_sha256 = "ee3a7d8e342db7e65e9fc43dccf35f7fea51b1b993b36178ecfd03178240032e"
+ai_blocked = []
+content_signals = []
+
+[[domains]]
+domain = "chrome.com"
+decision = "reject"
+recommendation = "reject"
+reason = "machine_generated"
+crawl = "CC-MAIN-2026-51"
+reviewed = 2026-12-20
+approved = 2026-12-20
+note = "Google documentation with the AI translation notice."
+
+[[domains.license_evidence]]
+url = "https://developer.chrome.com/blog/a2hs-updates?hl=tr"
+warc_filename = "crawl-data/CC-MAIN-2026-51/segments/1796106874654.51/warc/CC-MAIN-20261204193509-20261204223509-00640.warc.gz"
+warc_record_offset = 202191034
+warc_record_length = 20415
+payload_sha256 = "f4c7ac885c927ef22e80d6812575bbe984c24e384018f37bee5e2f283b1e849e"
+
+[[domains.robots]]
+host = "developer.chrome.com"
+status = 200
+warc_filename = "crawl-data/CC-MAIN-2026-51/segments/1796106874220.62/robotstxt/CC-MAIN-20261201074856-20261201104856-00089.warc.gz"
+warc_record_offset = 424002
+warc_record_length = 992
+payload_sha256 = "03c91499c6247115fc1587cc3caf77478f1ac0412a0cfd8828461e9ef33cee4a"
+ai_blocked = []
+content_signals = []
+
+[[domains]]
+domain = "e-fortepiano.pl"
+decision = "reject"
+recommendation = "reject"
+reason = "mirror"
+crawl = "CC-MAIN-2026-51"
+reviewed = 2026-12-20
+approved = 2026-12-20
+note = "Same template as firmadys.pl: a Wikipedia copy."
+
+[[domains.license_evidence]]
+url = "https://e-fortepiano.pl/lang/tr/a/10"
+warc_filename = "crawl-data/CC-MAIN-2026-51/segments/1796106874361.18/warc/CC-MAIN-20261202113001-20261202143001-00969.warc.gz"
+warc_record_offset = 181380606
+warc_record_length = 4808
+payload_sha256 = "88b50266556266ff15a3a07020845518684f07121aa3dc5f77be32eaf320c656"
+
+[[domains.robots]]
+host = "e-fortepiano.pl"
+status = 200
+warc_filename = "crawl-data/CC-MAIN-2026-51/segments/1796106874361.18/robotstxt/CC-MAIN-20261202113001-20261202143001-00839.warc.gz"
+warc_record_offset = 544238
+warc_record_length = 980
+payload_sha256 = "d9d9ceff75e88f2ef73360b15aebb16d077c38b03e55a488775e3f05ec4c8991"
+ai_blocked = []
+content_signals = []
+
+[[domains]]
+domain = "tabanpuani.net"
+decision = "reject"
+recommendation = "reject"
+reason = "license_scope"
+crawl = "CC-MAIN-2026-51"
+reviewed = 2026-12-20
+approved = 2026-12-20
+note = "CC only in head metadata; footer says all rights reserved."
+
+[[domains.license_evidence]]
+url = "https://www.tabanpuani.net/ek-yerlestirme-taban-puanlari/universite/akdeniz-universitesi/"
+warc_filename = "crawl-data/CC-MAIN-2026-51/segments/1796106875638.14/warc/CC-MAIN-20261209122729-20261209152729-00192.warc.gz"
+warc_record_offset = 1023582787
+warc_record_length = 42961
+payload_sha256 = "2ee237169e81f2010fb13a781878bae86e3d501b00e32ef2cb5a81b751ecc2c2"
+
+[[domains.robots]]
+host = "www.tabanpuani.net"
+status = 200
+warc_filename = "crawl-data/CC-MAIN-2026-51/segments/1796106874378.64/robotstxt/CC-MAIN-20261202204600-20261202234600-00407.warc.gz"
+warc_record_offset = 1414928
+warc_record_length = 1008
+payload_sha256 = "4f71d29bad76fef79aac6a872c46f12ac877592991b6b8f892d5ed37a90f41bb"
+ai_blocked = []
+content_signals = []
+
+[[domains]]
+domain = "mardinarena.com"
+decision = "reject"
+recommendation = "reject"
+reason = "license_scope"
+crawl = "CC-MAIN-2026-51"
+reviewed = 2026-12-20
+approved = 2026-12-20
+note = "Footer CC BY-SA 3.0 credits a Wikimedia Commons photo; venue directory template shared with three other domains."
+
+[[domains.license_evidence]]
+url = "https://mardinarena.com/firmalar/otomotiv"
+warc_filename = "crawl-data/CC-MAIN-2026-51/segments/1796106875076.22/warc/CC-MAIN-20261207162510-20261207192510-00002.warc.gz"
+warc_record_offset = 364658106
+warc_record_length = 43851
+payload_sha256 = "79e2b07fa23e460a0835c7e3882a52d9345e313e94bbc8c916df31a2a8379989"
+
+[[domains.robots]]
+host = "mardinarena.com"
+status = 200
+warc_filename = "crawl-data/CC-MAIN-2026-51/segments/1796106874268.66/robotstxt/CC-MAIN-20261201170211-20261201200211-00115.warc.gz"
+warc_record_offset = 624208
+warc_record_length = 1708
+payload_sha256 = "68c4bda9108a27e4811bf4e108a7591c80336d23c0845902c716c2a8a77440aa"
+ai_blocked = []
+content_signals = []
+
+[[domains]]
+domain = "bizizmir.com"
+decision = "accept"
+recommendation = "accept"
+hosts = ["acikveri.bizizmir.com"]
+license = "CC-BY-4.0"
+owner = "İzmir Büyükşehir Belediyesi"
+attribution = "İzmir Büyükşehir Belediyesi Açık Veri Portalı (acikveri.bizizmir.com), CC BY 4.0"
+crawl = "CC-MAIN-2026-51"
+reviewed = 2026-12-20
+approved = 2026-12-20
+note = "Open data portal of Izmir Metropolitan Municipality. License page: all material on the site is CC BY 4.0 unless stated otherwise. Text is mostly dataset catalog descriptions."
+
+[[domains.license_evidence]]
+url = "https://acikveri.bizizmir.com/tr/license"
+warc_filename = "crawl-data/CC-MAIN-2026-51/segments/1796106876185.39/warc/CC-MAIN-20261210165812-20261210195812-00286.warc.gz"
+warc_record_offset = 39285935
+warc_record_length = 8071
+payload_sha256 = "d60b286e59816be1192736f05063ddd6cac573204c86d559908e5a97c0b9f641"
+position = "main"
+
+[[domains.license_evidence]]
+url = "https://acikveri.bizizmir.com/dataset/izmir-banliyo-izban-duraklar-arasi-mesafeler"
+warc_filename = "crawl-data/CC-MAIN-2026-51/segments/1796106874588.30/warc/CC-MAIN-20261204065256-20261204095256-00305.warc.gz"
+warc_record_offset = 37861610
+warc_record_length = 9848
+payload_sha256 = "75bebf21debc52f51aacbff3f60c818ccdb390b8577cd6b44532289a73fae58b"
+position = "footer"
+
+[[domains.owner_evidence]]
+url = "https://acikveri.bizizmir.com/tr/license"
+warc_filename = "crawl-data/CC-MAIN-2026-51/segments/1796106876185.39/warc/CC-MAIN-20261210165812-20261210195812-00286.warc.gz"
+warc_record_offset = 39285935
+warc_record_length = 8071
+payload_sha256 = "d60b286e59816be1192736f05063ddd6cac573204c86d559908e5a97c0b9f641"
+
+[[domains.robots]]
+host = "acikveri.bizizmir.com"
+status = 200
+warc_filename = "crawl-data/CC-MAIN-2026-51/segments/1796106874220.62/robotstxt/CC-MAIN-20261201074856-20261201104856-00433.warc.gz"
+warc_record_offset = 254946
+warc_record_length = 772
+payload_sha256 = "18f31a26af6b449283ba5c3207f1620452d94747526cf5bbdee9a01c3c4a54cf"
+ai_blocked = []
+content_signals = []
+
+[[domains]]
+domain = "journo.com.tr"
+decision = "reject"
+recommendation = "reject"
+reason = "news_publisher"
+crawl = "CC-MAIN-2026-51"
+reviewed = 2026-12-20
+approved = 2026-12-20
+note = "Site-wide CC BY-SA statement, but the site publishes journalism and media news (news publisher, license policy 9-4)."
+
+[[domains.license_evidence]]
+url = "https://journo.com.tr/10-maddede-karl-marx-gazetecilik-ve-basin-ozgurlugu"
+warc_filename = "crawl-data/CC-MAIN-2026-51/segments/1796106874754.86/warc/CC-MAIN-20261205080434-20261205110434-00511.warc.gz"
+warc_record_offset = 320805212
+warc_record_length = 32942
+payload_sha256 = "b7b4641e12e77888dec4fc59c24eb2f05e4528cfde5af685232d0a3ad4e80fd9"
+
+[[domains.robots]]
+host = "journo.com.tr"
+status = 200
+warc_filename = "crawl-data/CC-MAIN-2026-51/segments/1796106874395.37/robotstxt/CC-MAIN-20261203025510-20261203055510-00396.warc.gz"
+warc_record_offset = 660661
+warc_record_length = 1006
+payload_sha256 = "24ea9ab46a08d7fdfc865df9e437e1005a39ed4de6e627bd4021c457f2dbc40c"
+ai_blocked = []
+content_signals = []
+
+[[domains]]
+domain = "detayhaberler.com"
+decision = "reject"
+recommendation = "reject"
+reason = "news_publisher"
+crawl = "CC-MAIN-2026-51"
+reviewed = 2026-12-20
+approved = 2026-12-20
+note = "News site; all rights reserved for news."
+
+[[domains.license_evidence]]
+url = "https://www.detayhaberler.com/12-dunya-helal-zirvesi-ve-helal-expo-uluslararasi-ticaret-fuari-sona-erdi/260462/"
+warc_filename = "crawl-data/CC-MAIN-2026-51/segments/1796106875189.19/warc/CC-MAIN-20261208080459-20261208110459-00851.warc.gz"
+warc_record_offset = 785262587
+warc_record_length = 30870
+payload_sha256 = "78c62fa0dbc1916fd923bbfae37af4d09c8facfabe3049d9def1b5330bcf6ed3"
+
+[[domains.robots]]
+host = "www.detayhaberler.com"
+status = 200
+warc_filename = "crawl-data/CC-MAIN-2026-51/segments/1796106874274.4/robotstxt/CC-MAIN-20261201231130-20261202021130-00656.warc.gz"
+warc_record_offset = 1294122
+warc_record_length = 830
+payload_sha256 = "bf4e2246fce25e4d9d6f18ac4916d89885d8a31176d11db30cad85d8d8b8dff5"
+ai_blocked = []
+content_signals = []
+
+[[domains]]
+domain = "dergikaradeniz.com"
+decision = "reject"
+recommendation = "reject"
+reason = "covered_elsewhere"
+crawl = "CC-MAIN-2026-51"
+reviewed = 2026-12-20
+approved = 2026-12-20
+note = "Academic journal; CC BY 4.0 per article. Phase 4."
+
+[[domains.license_evidence]]
+url = "http://dergikaradeniz.com/ru/article/2020/48/bellek-sanati-hatirlama-kueltuerue-etrafinda-kars-oelue-bayrami-ve-yeniden-dogma-ideali"
+warc_filename = "crawl-data/CC-MAIN-2026-51/segments/1796107184562.84/warc/CC-MAIN-20261213170730-20261213200730-00647.warc.gz"
+warc_record_offset = 9585132
+warc_record_length = 33183
+payload_sha256 = "201dc0922e2eb6ba2a4fcaa6dfc0e0067963e93714c4ebeee677d2315bf02985"
+
+[[domains.robots]]
+host = "dergikaradeniz.com"
+status = 200
+warc_filename = "crawl-data/CC-MAIN-2026-51/segments/1796106874509.23/robotstxt/CC-MAIN-20261203181858-20261203211858-00209.warc.gz"
+warc_record_offset = 471155
+warc_record_length = 594
+payload_sha256 = "e5c4b84484ee4216e9373be99380320c25dd94805f99f0a805846f087636553f"
+ai_blocked = []
+content_signals = []
+
+[[domains.robots]]
+host = "www.dergikaradeniz.com"
+status = 200
+warc_filename = "crawl-data/CC-MAIN-2026-51/segments/1796106876164.3/robotstxt/CC-MAIN-20261210135040-20261210165040-00050.warc.gz"
+warc_record_offset = 1182401
+warc_record_length = 598
+payload_sha256 = "e5c4b84484ee4216e9373be99380320c25dd94805f99f0a805846f087636553f"
+ai_blocked = []
+content_signals = []
+
+[[domains]]
+domain = "web.dev"
+decision = "reject"
+recommendation = "reject"
+reason = "machine_generated"
+crawl = "CC-MAIN-2026-51"
+reviewed = 2026-12-20
+approved = 2026-12-20
+note = "Google documentation with the AI translation notice."
+
+[[domains.license_evidence]]
+url = "https://web.dev/articles/add-touch-to-your-site?hl=tr"
+warc_filename = "crawl-data/CC-MAIN-2026-51/segments/1796107184574.89/warc/CC-MAIN-20261213201353-20261213231353-00815.warc.gz"
+warc_record_offset = 651080302
+warc_record_length = 23684
+payload_sha256 = "1c828f9b35e98dc19e01e0a50a9f76f40ab3a7b6daaa9157ca52acaab048fc62"
+
+[[domains.robots]]
+host = "web.dev"
+status = 200
+warc_filename = "crawl-data/CC-MAIN-2026-51/segments/1796106874220.62/robotstxt/CC-MAIN-20261201074856-20261201104856-00927.warc.gz"
+warc_record_offset = 1181612
+warc_record_length = 989
+payload_sha256 = "4a9a3819e9d005817ba9833fa74c4cb4f11f0ed7f7635a51c5472ef7329afe37"
+ai_blocked = []
+content_signals = []
+
+[[domains]]
+domain = "jshsr.org"
+decision = "reject"
+recommendation = "reject"
+reason = "covered_elsewhere"
+crawl = "CC-MAIN-2026-51"
+reviewed = 2026-12-20
+approved = 2026-12-20
+note = "OJS academic journal. Phase 4."
+
+[[domains.license_evidence]]
+url = "https://jshsr.org/index.php/pub/article/view/1"
+warc_filename = "crawl-data/CC-MAIN-2026-51/segments/1796106874882.87/warc/CC-MAIN-20261206091744-20261206121744-00720.warc.gz"
+warc_record_offset = 323503158
+warc_record_length = 9112
+payload_sha256 = "7e50bb64ab7b0f663d8bfdbb055b8981cbcb0719063488715b4b41c309d389a2"
+
+[[domains.robots]]
+host = "jshsr.org"
+status = 200
+warc_filename = "crawl-data/CC-MAIN-2026-51/segments/1796106874258.79/robotstxt/CC-MAIN-20261201105357-20261201135357-00798.warc.gz"
+warc_record_offset = 574932
+warc_record_length = 663
+payload_sha256 = "6f094577de867107c7804fdfa9a73c8983adaddad5cf61e2901feb28afcd4900"
+ai_blocked = []
+content_signals = []
+
+[[domains]]
+domain = "galerimplus.com"
+decision = "reject"
+recommendation = "reject"
+reason = "license_scope"
+crawl = "CC-MAIN-2026-51"
+reviewed = 2026-12-20
+approved = 2026-12-20
+note = "CC BY-SA 4.0 credits Wikipedia-derived specifications; the site is a listings platform."
+
+[[domains.license_evidence]]
+url = "https://www.galerimplus.com/marka/byd/seal-6"
+warc_filename = "crawl-data/CC-MAIN-2026-51/segments/1796106874509.23/warc/CC-MAIN-20261203181858-20261203211858-00817.warc.gz"
+warc_record_offset = 820852827
+warc_record_length = 42895
+payload_sha256 = "aee4c272c772ce5d5cd361404e046f04f346392b299c234e095bbf899beb045c"
+
+[[domains.robots]]
+host = "www.galerimplus.com"
+status = 200
+warc_filename = "crawl-data/CC-MAIN-2026-51/segments/1796106874261.32/robotstxt/CC-MAIN-20261201135834-20261201165834-00017.warc.gz"
+warc_record_offset = 1306975
+warc_record_length = 2330
+payload_sha256 = "c6f7f3c5da1c7a75f9e76bf538cec3a1670a1dcb178a102204f9ebed61aba426"
+ai_blocked = []
+content_signals = []
+
+[[domains]]
+domain = "malatyahabersitesi.com"
+decision = "reject"
+recommendation = "reject"
+reason = "license_scope"
+crawl = "CC-MAIN-2026-51"
+reviewed = 2026-12-20
+approved = 2026-12-20
+note = "Photo credit only; same venue directory template as mardinarena.com."
+
+[[domains.license_evidence]]
+url = "https://malatyahabersitesi.com/arapgir/firmalar/otomotiv"
+warc_filename = "crawl-data/CC-MAIN-2026-51/segments/1796106874495.48/warc/CC-MAIN-20261203120916-20261203150916-00303.warc.gz"
+warc_record_offset = 314587272
+warc_record_length = 40034
+payload_sha256 = "42e7038a206131b10eea385a0c478dd58723f29659079ec660904fb1a9a74386"
+
+[[domains.robots]]
+host = "malatyahabersitesi.com"
+status = 200
+warc_filename = "crawl-data/CC-MAIN-2026-51/segments/1796106874268.66/robotstxt/CC-MAIN-20261201170211-20261201200211-00095.warc.gz"
+warc_record_offset = 747165
+warc_record_length = 1708
+payload_sha256 = "f18415ce228586cdd4909f72b120419a4089b74d444d200c2d8174e2db1fda9f"
+ai_blocked = []
+content_signals = []
+
+[[domains]]
+domain = "sinavup.com"
+decision = "reject"
+recommendation = "reject"
+reason = "license_scope"
+crawl = "CC-MAIN-2026-51"
+reviewed = 2026-12-20
+approved = 2026-12-20
+note = "CC only in head metadata; footer says all rights reserved."
+
+[[domains.license_evidence]]
+url = "https://sinavup.com/lgs-ilce/kirklareli-kirklareli-merkez-lgs-okullari"
+warc_filename = "crawl-data/CC-MAIN-2026-51/segments/1796106874376.26/warc/CC-MAIN-20261202174126-20261202204126-00458.warc.gz"
+warc_record_offset = 447055877
+warc_record_length = 18482
+payload_sha256 = "e06f57f35c6aa4310c39a3f5ebed6efc10d962383994eab04dc59957aa387403"
+
+[[domains.robots]]
+host = "sinavup.com"
+status = 200
+warc_filename = "crawl-data/CC-MAIN-2026-51/segments/1796106874271.52/robotstxt/CC-MAIN-20261201200647-20261201230647-00047.warc.gz"
+warc_record_offset = 943827
+warc_record_length = 1589
+payload_sha256 = "c9823cdb8ecb32ca3b3715c4049154dfd119db0a723968953f839987d26bf0f9"
+ai_blocked = []
+content_signals = []
+
+[[domains]]
+domain = "turukdergisi.com"
+decision = "reject"
+recommendation = "reject"
+reason = "covered_elsewhere"
+crawl = "CC-MAIN-2026-51"
+reviewed = 2026-12-20
+approved = 2026-12-20
+note = "Academic journal. Phase 4."
+
+[[domains.license_evidence]]
+url = "https://turukdergisi.com/article/115"
+warc_filename = "crawl-data/CC-MAIN-2026-51/segments/1796106876164.3/warc/CC-MAIN-20261210135040-20261210165040-00242.warc.gz"
+warc_record_offset = 577925375
+warc_record_length = 7171
+payload_sha256 = "17280144d70a184e082a2378190ce6ff9a9d6324f63753e2aead779e122910c0"
+
+[[domains.robots]]
+host = "turukdergisi.com"
+status = 404
+warc_filename = "crawl-data/CC-MAIN-2026-51/segments/1796106874258.79/robotstxt/CC-MAIN-20261201105357-20261201135357-00341.warc.gz"
+warc_record_offset = 983390
+warc_record_length = 3069
+ai_blocked = []
+content_signals = []
+
+[[domains]]
+domain = "pejoss.com"
+decision = "reject"
+recommendation = "reject"
+reason = "covered_elsewhere"
+crawl = "CC-MAIN-2026-51"
+reviewed = 2026-12-20
+approved = 2026-12-20
+note = "OJS academic journal. Phase 4."
+
+[[domains.license_evidence]]
+url = "https://pejoss.com/index.php/pub/article/view/1069?articlesBySimilarityPage=9"
+warc_filename = "crawl-data/CC-MAIN-2026-51/segments/1796106874376.26/warc/CC-MAIN-20261202174126-20261202204126-00685.warc.gz"
+warc_record_offset = 381480231
+warc_record_length = 12526
+payload_sha256 = "6d06d9cab5bcbd804e2f005ffd2df65facd9e968a856379b0eafd449b5818c46"
+
+[[domains.robots]]
+host = "pejoss.com"
+status = 200
+warc_filename = "crawl-data/CC-MAIN-2026-51/segments/1796106874376.26/robotstxt/CC-MAIN-20261202174126-20261202204126-00365.warc.gz"
+warc_record_offset = 753805
+warc_record_length = 598
+payload_sha256 = "6cfef1df93bdfdf0c17b735d2bfe6344136e0936c9014eb12efd7bacb80a72bf"
+ai_blocked = []
+content_signals = []
+
+[[domains]]
+domain = "gezdiren.com"
+decision = "reject"
+recommendation = "reject"
+reason = "news_publisher"
+crawl = "CC-MAIN-2026-51"
+reviewed = 2026-12-20
+approved = 2026-12-20
+note = "Current-events posts, horoscopes and markets; CC BY 4.0 only credits MET Norway weather data."
+
+[[domains.license_evidence]]
+url = "https://gezdiren.com/acil-is-geldiginde-hangi-sozun-degistigini-yonetici-soylemeli/"
+warc_filename = "crawl-data/CC-MAIN-2026-51/segments/1796107175509.94/warc/CC-MAIN-20261212064607-20261212094607-00108.warc.gz"
+warc_record_offset = 251455845
+warc_record_length = 14503
+payload_sha256 = "fe39c92ca609aeb3e61ee064ca14281d5411d319b7c9a20acf769c7dde7fd14c"
+
+[[domains.robots]]
+host = "gezdiren.com"
+status = 200
+warc_filename = "crawl-data/CC-MAIN-2026-51/segments/1796106874518.11/robotstxt/CC-MAIN-20261203212529-20261204002529-00877.warc.gz"
+warc_record_offset = 565811
+warc_record_length = 778
+payload_sha256 = "b4f52dd6af69e8eef643ba6cf5f006d5a4acb923716cf2a6971a015a1a75e6f6"
+ai_blocked = []
+content_signals = []
+
+[[domains]]
+domain = "cicekbakimlari.net"
+decision = "reject"
+recommendation = "reject"
+reason = "license_scope"
+crawl = "CC-MAIN-2026-51"
+reviewed = 2026-12-20
+approved = 2026-12-20
+note = "CC BY-SA 4.0 credits a photo; footer says all rights reserved."
+
+[[domains.license_evidence]]
+url = "https://www.cicekbakimlari.net/icerik/ananas-cicegi-kok-curumesi-belirtiler-ve-tedavi-secenekleri"
+warc_filename = "crawl-data/CC-MAIN-2026-51/segments/1796107183454.68/warc/CC-MAIN-20261213044039-20261213074039-00211.warc.gz"
+warc_record_offset = 679363557
+warc_record_length = 14032
+payload_sha256 = "618ec0d49a1d9461974bf2b8acc0d879983493117f3fa1ee4c42d6e45f83b9dc"
+
+[[domains.robots]]
+host = "www.cicekbakimlari.net"
+status = 200
+warc_filename = "crawl-data/CC-MAIN-2026-51/segments/1796107183454.68/robotstxt/CC-MAIN-20261213044039-20261213074039-00867.warc.gz"
+warc_record_offset = 1080123
+warc_record_length = 733
+payload_sha256 = "79c6aa6fe382df4511da184b69f71b7994ee6a63055ad40038dbb9dbbb1496c7"
+ai_blocked = []
+content_signals = []
+
+[[domains]]
+domain = "konya.bel.tr"
+decision = "reject"
+recommendation = "reject"
+reason = "license_scope"
+crawl = "CC-MAIN-2026-51"
+reviewed = 2026-12-20
+approved = 2026-12-20
+note = "Main site carries municipal news; CC BY 4.0 is per dataset on the open data portal, and no site-wide license page was found in the crawl."
+
+[[domains.license_evidence]]
+url = "https://acikveri.konya.bel.tr/dataset/elkart-ile-saatlik-binis-sayilari/resource/7b9f9a1a-3cbb-4abe-9169-cb886022dc1f"
+warc_filename = "crawl-data/CC-MAIN-2026-51/segments/1796107186586.90/warc/CC-MAIN-20261214023032-20261214053032-00096.warc.gz"
+warc_record_offset = 43591079
+warc_record_length = 13080
+payload_sha256 = "e9d821f2f43f1a3066c4830c4b179df437764e63cdce04bcd776c498cd1b9de7"
+
+[[domains.robots]]
+host = "acikveri.konya.bel.tr"
+status = 200
+warc_filename = "crawl-data/CC-MAIN-2026-51/segments/1796106874291.24/robotstxt/CC-MAIN-20261202052049-20261202082049-00727.warc.gz"
+warc_record_offset = 303822
+warc_record_length = 1051
+payload_sha256 = "303131eb2304dd489a86493199d7a46b22fad2c98b796bcb2c92968222b891c2"
+ai_blocked = []
+content_signals = []
+
+[[domains.robots]]
+host = "bakim.konya.bel.tr"
+status = 200
+warc_filename = "crawl-data/CC-MAIN-2026-51/segments/1796106874361.18/robotstxt/CC-MAIN-20261202113001-20261202143001-00605.warc.gz"
+warc_record_offset = 279111
+warc_record_length = 592
+payload_sha256 = "e5c4b84484ee4216e9373be99380320c25dd94805f99f0a805846f087636553f"
+ai_blocked = []
+content_signals = []
+
+[[domains.robots]]
+host = "edolum.konya.bel.tr"
+status = 200
+warc_filename = "crawl-data/CC-MAIN-2026-51/segments/1796106876196.1/robotstxt/CC-MAIN-20261211022345-20261211052345-00265.warc.gz"
+warc_record_offset = 469865
+warc_record_length = 589
+payload_sha256 = "e5c4b84484ee4216e9373be99380320c25dd94805f99f0a805846f087636553f"
+ai_blocked = []
+content_signals = []
+
+[[domains.robots]]
+host = "kariyer.konya.bel.tr"
+status = 200
+warc_filename = "crawl-data/CC-MAIN-2026-51/segments/1796106874378.64/robotstxt/CC-MAIN-20261202204600-20261202234600-00790.warc.gz"
+warc_record_offset = 584293
+warc_record_length = 898
+payload_sha256 = "4f974b6308ab16c29e46602914361d8ec6142bfe860a03e4864f10727bc35e36"
+ai_blocked = []
+content_signals = []
+
+[[domains.robots]]
+host = "lisemedeniyet.konya.bel.tr"
+status = 404
+warc_filename = "crawl-data/CC-MAIN-2026-51/segments/1796106875083.42/robotstxt/CC-MAIN-20261207193248-20261207223248-00682.warc.gz"
+warc_record_offset = 813666
+warc_record_length = 639
+ai_blocked = []
+content_signals = []
+
+[[domains.robots]]
+host = "www.konya.bel.tr"
+status = 200
+warc_filename = "crawl-data/CC-MAIN-2026-51/segments/1796106874258.79/robotstxt/CC-MAIN-20261201105357-20261201135357-00148.warc.gz"
+warc_record_offset = 1224599
+warc_record_length = 605
+payload_sha256 = "aa72218e569360415afcbb288bae04f2355f53dd38be4767df92ee0bb67c573e"
+ai_blocked = []
+content_signals = []
+
+[[domains]]
+domain = "qastack.info.tr"
+decision = "reject"
+recommendation = "reject"
+reason = "mirror"
+crawl = "CC-MAIN-2026-51"
+reviewed = 2026-12-20
+approved = 2026-12-20
+note = "Turkish copy of Stack Exchange questions and answers, probably machine translated."
+
+[[domains.license_evidence]]
+url = "https://qastack.info.tr/ai/1354/are-there-any-textual-captcha-challenges-which-can-fool-ai-but-not-human"
+warc_filename = "crawl-data/CC-MAIN-2026-51/segments/1796106876155.12/warc/CC-MAIN-20261210041808-20261210071808-00661.warc.gz"
+warc_record_offset = 489569166
+warc_record_length = 6266
+payload_sha256 = "33bca5598f6d2eb37f2548a604394367197597ead5660d89db3acaefd57462fe"
+
+[[domains.robots]]
+host = "qastack.info.tr"
+status = 200
+warc_filename = "crawl-data/CC-MAIN-2026-51/segments/1796106874496.15/robotstxt/CC-MAIN-20261203151404-20261203181404-00946.warc.gz"
+warc_record_offset = 923550
+warc_record_length = 643
+payload_sha256 = "c7afcc57b4ab980fc0a68a19b82a7cad45c664793f45b955e9f3b6dfcda64fbc"
+ai_blocked = []
+content_signals = []
+
+[[domains]]
+domain = "guncelpatoloji.org"
+decision = "reject"
+recommendation = "reject"
+reason = "covered_elsewhere"
+crawl = "CC-MAIN-2026-51"
+reviewed = 2026-12-20
+approved = 2026-12-20
+note = "Academic journal. Phase 4."
+
+[[domains.license_evidence]]
+url = "https://guncelpatoloji.org/Makaleler/Detay/1041"
+warc_filename = "crawl-data/CC-MAIN-2026-51/segments/1796106874496.15/warc/CC-MAIN-20261203151404-20261203181404-00218.warc.gz"
+warc_record_offset = 234965863
+warc_record_length = 45856
+payload_sha256 = "f0c495aa5d4c7cd8ee9403dde73c56c93430d475c7098d8d331dcc7cba0cb5ca"
+
+[[domains.robots]]
+host = "guncelpatoloji.org"
+status = 200
+warc_filename = "crawl-data/CC-MAIN-2026-51/segments/1796106874438.5/robotstxt/CC-MAIN-20261203060100-20261203090100-00772.warc.gz"
+warc_record_offset = 867384
+warc_record_length = 969
+payload_sha256 = "5c74afc1dfd3e5064e7b240816094c8bf2aae75601399e807d2018334f22c18b"
+ai_blocked = []
+content_signals = []
+
+[[domains]]
+domain = "falbakar.io"
+decision = "reject"
+recommendation = "reject"
+reason = "machine_generated"
+crawl = "CC-MAIN-2026-51"
+reviewed = 2026-12-20
+approved = 2026-12-20
+note = "Footer says the readings are produced by AI; all rights reserved."
+
+[[domains.license_evidence]]
+url = "https://falbakar.io/blog/astroloji-nedir-nasil-calisir"
+warc_filename = "crawl-data/CC-MAIN-2026-51/segments/1796106874695.43/warc/CC-MAIN-20261204224250-20261205014250-00238.warc.gz"
+warc_record_offset = 235815950
+warc_record_length = 109172
+payload_sha256 = "a03771258d1bb77a21581ea6eab0236af37ed5a2f903b244f53f577c364314a6"
+
+[[domains.robots]]
+host = "falbakar.io"
+status = 200
+warc_filename = "crawl-data/CC-MAIN-2026-51/segments/1796106874695.43/robotstxt/CC-MAIN-20261204224250-20261205014250-00954.warc.gz"
+warc_record_offset = 475550
+warc_record_length = 1158
+payload_sha256 = "08d742e2905247dafa4bf04f4fc3f73b5b817ab9fc18dc77e51b62188423b7e0"
+ai_blocked = []
+content_signals = []
+
+[[domains]]
+domain = "haberemek.com"
+decision = "reject"
+recommendation = "reject"
+reason = "license_scope"
+crawl = "CC-MAIN-2026-51"
+reviewed = 2026-12-20
+approved = 2026-12-20
+note = "Photo and data credits only; same venue directory template as mardinarena.com."
+
+[[domains.license_evidence]]
+url = "https://haberemek.com/alisveris/pazarlar/otomobil-parcasi-pazari"
+warc_filename = "crawl-data/CC-MAIN-2026-51/segments/1796107177129.77/warc/CC-MAIN-20261212095337-20261212125337-00270.warc.gz"
+warc_record_offset = 253197125
+warc_record_length = 41623
+payload_sha256 = "ca53274eb7fcf35edda5373753951cd481cef1c493cfbf08d821040e6bcfaf14"
+
+[[domains.robots]]
+host = "haberemek.com"
+status = 200
+warc_filename = "crawl-data/CC-MAIN-2026-51/segments/1796106874561.92/robotstxt/CC-MAIN-20261204034321-20261204064321-00819.warc.gz"
+warc_record_offset = 670280
+warc_record_length = 1678
+payload_sha256 = "578878e9450c00a09669ffd1fd61f334eddc7268fee06925f52ed1e461d91f58"
+ai_blocked = []
+content_signals = []
+
+[[domains]]
+domain = "turkoyuncu.com.tr"
+decision = "reject"
+recommendation = "reject"
+reason = "license_scope"
+crawl = "CC-MAIN-2026-51"
+reviewed = 2026-12-20
+approved = 2026-12-20
+note = "CC BY-SA 4.0 credits a game wiki's data; the site is a XenForo forum."
+
+[[domains.license_evidence]]
+url = "https://turkoyuncu.com.tr/knight/item/akara-s-elf-belt/"
+warc_filename = "crawl-data/CC-MAIN-2026-51/segments/1796107172758.91/warc/CC-MAIN-20261211211954-20261212001954-00958.warc.gz"
+warc_record_offset = 557250645
+warc_record_length = 30187
+payload_sha256 = "678d2cca34392c5c62951900a5d211c87e51871754af47390f0dd9dcecdbb751"
+
+[[domains.robots]]
+host = "turkoyuncu.com.tr"
+status = 200
+warc_filename = "crawl-data/CC-MAIN-2026-51/segments/1796106874220.62/robotstxt/CC-MAIN-20261201074856-20261201104856-00168.warc.gz"
+warc_record_offset = 1084571
+warc_record_length = 863
+payload_sha256 = "88a07694d30f09a898ebc67c28143da0763665a6b7b30492c6283df6f86c909a"
+ai_blocked = []
+content_signals = []
+
+[[domains]]
+domain = "ekofutbol.com"
+decision = "reject"
+recommendation = "reject"
+reason = "license_scope"
+crawl = "CC-MAIN-2026-51"
+reviewed = 2026-12-20
+approved = 2026-12-20
+note = "CC0 is the license of the datasets the statistics pages are computed from."
+
+[[domains.license_evidence]]
+url = "https://ekofutbol.com/dunya-futbolu/"
+warc_filename = "crawl-data/CC-MAIN-2026-51/segments/1796106875050.67/warc/CC-MAIN-20261207101120-20261207131120-00485.warc.gz"
+warc_record_offset = 212445427
+warc_record_length = 8106
+payload_sha256 = "c128270394791c7178b4aa285b93909ed1527ee0c3ab289269c5d9de2a364e12"
+
+[[domains.robots]]
+host = "ekofutbol.com"
+status = 200
+warc_filename = "crawl-data/CC-MAIN-2026-51/segments/1796106874882.87/robotstxt/CC-MAIN-20261206091744-20261206121744-00276.warc.gz"
+warc_record_offset = 570399
+warc_record_length = 1052
+payload_sha256 = "7f20b7ed8125ac2176159359002e73472be5c786dc997375c858919cbcada846"
+ai_blocked = []
+content_signals = []
+
+[[domains]]
+domain = "mozilla.org"
+decision = "reject"
+recommendation = "reject"
+reason = "ugc_platform"
+crawl = "CC-MAIN-2026-51"
+reviewed = 2026-12-20
+approved = 2026-12-20
+note = "Site-wide CC BY-SA 3.0+ statement, but most Turkish pages are add-on listings and user reviews (addons, support)."
+
+[[domains.license_evidence]]
+url = "https://addons.mozilla.org/tr/firefox/addon/animated-turnable-vinyl-3/"
+warc_filename = "crawl-data/CC-MAIN-2026-51/segments/1796106874357.35/warc/CC-MAIN-20261202082525-20261202112525-00857.warc.gz"
+warc_record_offset = 45188682
+warc_record_length = 11730
+payload_sha256 = "2482ec2688911238ae6a297886723cfd23a85ade97b0ca8fd79267003fa04879"
+
+[[domains.robots]]
+host = "addons.mozilla.org"
+status = 200
+warc_filename = "crawl-data/CC-MAIN-2026-51/segments/1796106874220.62/robotstxt/CC-MAIN-20261201074856-20261201104856-00119.warc.gz"
+warc_record_offset = 271520
+warc_record_length = 2434
+payload_sha256 = "2e7afc93880107b41b6cd2d07771ecc02efb85952d32b0a92655b59781ba26bb"
+ai_blocked = []
+content_signals = []
+
+[[domains.robots]]
+host = "support.mozilla.org"
+status = 200
+warc_filename = "crawl-data/CC-MAIN-2026-51/segments/1796106874220.62/robotstxt/CC-MAIN-20261201074856-20261201104856-00035.warc.gz"
+warc_record_offset = 900814
+warc_record_length = 3467
+payload_sha256 = "a394aee68a30578c3ead0326fbea12247dc5028ffb4ad42972995c3a736b772c"
+ai_blocked = []
+content_signals = []
+
+[[domains.robots]]
+host = "www.mozilla.org"
+status = 200
+warc_filename = "crawl-data/CC-MAIN-2026-51/segments/1796106874220.62/robotstxt/CC-MAIN-20261201074856-20261201104856-00291.warc.gz"
+warc_record_offset = 1327844
+warc_record_length = 1359
+payload_sha256 = "cf0fd2842659297b0d6fce407bed86bf424ae6666051b881dbd72e871d687fe3"
+ai_blocked = []
+content_signals = []
+
+[[domains]]
+domain = "tdoyunmakineleri.com"
+decision = "reject"
+recommendation = "reject"
+reason = "license_scope"
+crawl = "CC-MAIN-2026-51"
+reviewed = 2026-12-20
+approved = 2026-12-20
+note = "Photo credit only; footer says all rights reserved."
+
+[[domains.license_evidence]]
+url = "https://www.tdoyunmakineleri.com/bilecik/inhisar/oyun-makineleri/"
+warc_filename = "crawl-data/CC-MAIN-2026-51/segments/1796106876196.1/warc/CC-MAIN-20261211022345-20261211052345-00800.warc.gz"
+warc_record_offset = 1058259709
+warc_record_length = 57675
+payload_sha256 = "7033952f08c2c8ff4d8364ed234c15c4bc36edac32f3aca9543c13ed459be8e8"
+
+[[domains.robots]]
+host = "www.tdoyunmakineleri.com"
+status = 200
+warc_filename = "crawl-data/CC-MAIN-2026-51/segments/1796106874600.10/robotstxt/CC-MAIN-20261204100135-20261204130135-00508.warc.gz"
+warc_record_offset = 1400840
+warc_record_length = 772
+payload_sha256 = "0a5716de056e9ee3d98073118b9d7667f5d07b30700c7762a608a7223d5d212d"
+ai_blocked = []
+content_signals = []
+
+[[domains]]
+domain = "malatyasiyaset.com"
+decision = "reject"
+recommendation = "reject"
+reason = "news_publisher"
+crawl = "CC-MAIN-2026-51"
+reviewed = 2026-12-20
+approved = 2026-12-20
+note = "Local news site; CC only credits weather data."
+
+[[domains.license_evidence]]
+url = "https://malatyasiyaset.com/2013-model-satilik-chevrolet-aveo/"
+warc_filename = "crawl-data/CC-MAIN-2026-51/segments/1796106874695.43/warc/CC-MAIN-20261204224250-20261205014250-00083.warc.gz"
+warc_record_offset = 348320635
+warc_record_length = 19917
+payload_sha256 = "df1de60d4507accf71c60c098847e4ac7fe88f6ac09da493facd9db14dc7c29e"
+
+[[domains.robots]]
+host = "malatyasiyaset.com"
+status = 200
+warc_filename = "crawl-data/CC-MAIN-2026-51/segments/1796106874695.43/robotstxt/CC-MAIN-20261204224250-20261205014250-00054.warc.gz"
+warc_record_offset = 933771
+warc_record_length = 693
+payload_sha256 = "561664e2b59e75c03f76897c45b0ce31b770e7062058276b676a22a3a7cfad78"
+ai_blocked = []
+content_signals = []
+
+[[domains]]
+domain = "tensorflow.org"
+decision = "reject"
+recommendation = "reject"
+reason = "machine_generated"
+crawl = "CC-MAIN-2026-51"
+reviewed = 2026-12-20
+approved = 2026-12-20
+note = "Pages say they were translated with the Cloud Translation API."
+
+[[domains.license_evidence]]
+url = "https://www.tensorflow.org/api_docs/java/org/tensorflow/op/core/RiscPool.Options?hl=tr"
+warc_filename = "crawl-data/CC-MAIN-2026-51/segments/1796106874395.37/warc/CC-MAIN-20261203025510-20261203055510-00825.warc.gz"
+warc_record_offset = 856600668
+warc_record_length = 30137
+payload_sha256 = "5c050767d0294c0106515db69367e851174e12362b2905b24feff8f88d6d629f"
+
+[[domains.robots]]
+host = "www.tensorflow.org"
+status = 200
+warc_filename = "crawl-data/CC-MAIN-2026-51/segments/1796106874220.62/robotstxt/CC-MAIN-20261201074856-20261201104856-00486.warc.gz"
+warc_record_offset = 1586996
+warc_record_length = 1004
+payload_sha256 = "76b44d392c9672c6c1e673e63b7fe3a8c79a19ecefb2dbdfcb80db6938e4e618"
+ai_blocked = []
+content_signals = []
+
+[[domains]]
+domain = "nuriaslan.com"
+decision = "reject"
+recommendation = "reject"
+reason = "license_scope"
+crawl = "CC-MAIN-2026-51"
+reviewed = 2026-12-20
+approved = 2026-12-20
+note = "CC BY-SA 3.0 only credits the cover photo; no license for the text."
+
+[[domains.license_evidence]]
+url = "https://nuriaslan.com/akiskanlik-modernitesi/"
+warc_filename = "crawl-data/CC-MAIN-2026-51/segments/1796106874937.78/warc/CC-MAIN-20261207005053-20261207035053-00878.warc.gz"
+warc_record_offset = 419576541
+warc_record_length = 11491
+payload_sha256 = "465869f12d5781cba047500b58d5cb0391b41053cf37ba6f4481c10ad4e6b7f1"
+
+[[domains.robots]]
+host = "nuriaslan.com"
+status = 200
+warc_filename = "crawl-data/CC-MAIN-2026-51/segments/1796106874937.78/robotstxt/CC-MAIN-20261207005053-20261207035053-00446.warc.gz"
+warc_record_offset = 901254
+warc_record_length = 844
+payload_sha256 = "2e7754afa6155ac0adbb9b6e050441156630f7cb7321330e16ccd991fcb54933"
+ai_blocked = []
+content_signals = []
+
+[[domains]]
+domain = "lingvo.club"
+decision = "reject"
+recommendation = "reject"
+reason = "license_scope"
+crawl = "CC-MAIN-2026-51"
+reviewed = 2026-12-20
+approved = 2026-12-20
+note = "Texts adapted from other sources (e.g. Futurity, CC BY 4.0); the site's own notice is a copyright line."
+
+[[domains.license_evidence]]
+url = "https://lingvo.club/tr/articles/2008-resesyonu-ve-sinif-kimliginde-kalici-degisim-7d1d46f4"
+warc_filename = "crawl-data/CC-MAIN-2026-51/segments/1796106876113.55/warc/CC-MAIN-20261209215624-20261210005624-00897.warc.gz"
+warc_record_offset = 332660765
+warc_record_length = 59070
+payload_sha256 = "2b85239a86d9e8baa23a9def923aa3c258c18442130221aa2e2306ac2f38a733"
+
+[[domains.robots]]
+host = "lingvo.club"
+status = 200
+warc_filename = "crawl-data/CC-MAIN-2026-51/segments/1796106874258.79/robotstxt/CC-MAIN-20261201105357-20261201135357-00245.warc.gz"
+warc_record_offset = 655541
+warc_record_length = 1037
+payload_sha256 = "443827be795013fdce5e5cf40dd25a7559e6751aea82a9639b19e19bb92817d4"
+ai_blocked = []
+content_signals = []
+
+[[domains]]
+domain = "ensonmedya.com"
+decision = "reject"
+recommendation = "reject"
+reason = "news_publisher"
+crawl = "CC-MAIN-2026-51"
+reviewed = 2026-12-20
+approved = 2026-12-20
+note = "News site; CC only credits MET Norway weather; all rights reserved."
+
+[[domains.license_evidence]]
+url = "https://ensonmedya.com/178-milyon-emekliye-ocak-2027de-cifte-zam-formulu-bakan-isikhan-ilave-iyilestirmeyi-duyurdu"
+warc_filename = "crawl-data/CC-MAIN-2026-51/segments/1796106876754.63/warc/CC-MAIN-20261211150507-20261211180507-00112.warc.gz"
+warc_record_offset = 199019105
+warc_record_length = 35989
+payload_sha256 = "6a2784a41bb8836ccb8ba7e1663354f16e974d3e793ac048ba9e0d53ffcc6635"
+
+[[domains.robots]]
+host = "ensonmedya.com"
+status = 200
+warc_filename = "crawl-data/CC-MAIN-2026-51/segments/1796106874495.48/robotstxt/CC-MAIN-20261203120916-20261203150916-00404.warc.gz"
+warc_record_offset = 516754
+warc_record_length = 779
+payload_sha256 = "726346ec35b5ef4fc2961158d180c2c4f66bd0674b020cd4d1443054b4de0c0b"
+ai_blocked = []
+content_signals = []
+
+[[domains]]
+domain = "habercarsamba.com"
+decision = "reject"
+recommendation = "reject"
+reason = "license_scope"
+crawl = "CC-MAIN-2026-51"
+reviewed = 2026-12-20
+approved = 2026-12-20
+note = "Photo credit only; same venue directory template as mardinarena.com."
+
+[[domains.license_evidence]]
+url = "https://habercarsamba.com/gezilecek-yerler/gece-hayati"
+warc_filename = "crawl-data/CC-MAIN-2026-51/segments/1796106874937.78/warc/CC-MAIN-20261207005053-20261207035053-00453.warc.gz"
+warc_record_offset = 283717136
+warc_record_length = 41192
+payload_sha256 = "a4ff34c1a60bacf8c4dd4b13814711a3a54e17d201c034854bd46259cfb6e66f"
+
+[[domains.robots]]
+host = "habercarsamba.com"
+status = 200
+warc_filename = "crawl-data/CC-MAIN-2026-51/segments/1796106874619.65/robotstxt/CC-MAIN-20261204131007-20261204161007-00767.warc.gz"
+warc_record_offset = 540622
+warc_record_length = 1687
+payload_sha256 = "574f054cf5896eef661515525e04c5b70e934346374928e9d52595843c48b406"
+ai_blocked = []
+content_signals = []

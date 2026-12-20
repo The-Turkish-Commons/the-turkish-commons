@@ -157,3 +157,44 @@ and hexadecimal values are understood too). Common Crawl stores the payload afte
 and content encodings and rewrites `Content-Length` to match (the original values are kept as
 `X-Crawler-*` headers); the payload digest is over the payload as stored. A record whose digests do
 not match is reported, not retried: the web source will reject it as `digest_mismatch`.
+
+## Domain reviews: `configs/commoncrawl_domains.toml` and `ttc cc-domains`
+
+TTC takes a web page only from a registered domain that was reviewed and approved (phase 3 plan
+§5.6, §6; `content-policy.md`, web pages). Each review is a record in
+`configs/commoncrawl_domains.toml`:
+
+- **What was decided:** `decision` (`accept`, `reject` or `pending`), Claude's `recommendation`
+  (`accept`, `reject` or `suspicious`) and, for a rejection, a `reason`: `news_publisher`,
+  `ugc_platform`, `mirror`, `covered_elsewhere`, `license_scope`, `license_not_allowed`,
+  `machine_generated`, `ai_opt_out` or `personal_data`.
+- **Scope:** the `domain` (Common Crawl's `url_host_registered_domain`), and optionally `hosts`,
+  `include_paths` and `exclude_paths` (path prefixes). Empty means the whole domain.
+- **Evidence, from the crawl only:** `license_evidence` and `owner_evidence` (URL, WARC file,
+  offset, length, payload SHA-256, and for a license statement its position on the page) and
+  `robots` (the crawl's robots.txt for each host: status, WARC location, SHA-256, AI crawlers it
+  blocks, content signals). No request goes to the site.
+- **License and credit:** `license` (an ID on the allow-list in `core/licenses.py`), `owner` and
+  `attribution` as the site itself gives them.
+- **Dates:** `crawl` (the crawl the evidence comes from), `reviewed` (Claude's file) and
+  `approved` (the user's decision).
+
+`core/domains.py` checks the records. An `accept` needs the approval date, an allowed open
+license, at least one located license statement, the owner and attribution line, and robots.txt
+results with no AI opt-out (plan §7.6). A `reject` needs a reason. A `pending` record has no
+approval date and lets nothing in. A `suspicious` recommendation is accepted only by an explicit
+user decision, like any other. A domain appears once.
+
+`DomainReviews.allows(url, crawl)` returns the accepted record that covers a page, or None. An
+approval covers crawls from 12 months before to 12 months after the review date (the crawl's
+date is the Monday of the ISO week in its ID). Each page must still carry the license mark
+itself (`content-policy.md`); that check belongs to the web source (plan PR 15).
+
+```
+uv run ttc cc-domains                          # check the file and print a summary
+uv run ttc cc-domains --export domains.json    # write every record as JSON
+```
+
+The JSON export (`format = "ttc-domain-reviews/1"`) is meant as a side input of the Common Crawl
+run, so that the reviews behind a release are published with its provenance records
+(`provenance.md`). Records hold no page text.
