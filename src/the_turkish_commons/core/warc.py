@@ -118,7 +118,12 @@ def decompress_member(data: bytes, max_size: int = MAX_RECORD_BYTES) -> bytes:
     return output
 
 
-def _parse_fields(lines: list[bytes], encoding: str) -> tuple[tuple[str, str], ...]:
+def _parse_fields(
+    lines: list[bytes], encoding: str, *, strict: bool = True
+) -> tuple[tuple[str, str], ...]:
+    """Named fields; a line that is not ``name: value`` is an error when ``strict``, and is
+    skipped otherwise (HTTP headers are written by any server and read leniently, as browsers
+    do; WARC headers are written by the crawler and read strictly)."""
     fields: list[tuple[str, str]] = []
     for line in lines:
         if line[:1] in (b" ", b"\t") and fields:
@@ -128,6 +133,8 @@ def _parse_fields(lines: list[bytes], encoding: str) -> tuple[tuple[str, str], .
             continue
         key, colon, value = line.partition(b":")
         if not colon or not key.strip():
+            if not strict:
+                continue
             raise WarcFormatError(f"malformed header line {line[:80]!r}")
         fields.append((key.strip().decode(encoding), value.strip().decode(encoding)))
     return tuple(fields)
@@ -168,7 +175,8 @@ def read_gzip_record(data: bytes, max_size: int = MAX_RECORD_BYTES) -> WarcRecor
 def parse_http_response(block: bytes) -> HttpResponse:
     """Split the content block of a ``response`` record into status, headers and payload.
 
-    Header values are decoded as ISO-8859-1, which maps every byte to a character.
+    Header values are decoded as ISO-8859-1, which maps every byte to a character. Header lines
+    that are not ``name: value`` are skipped.
     """
     head_end = block.find(_SEPARATOR)
     if head_end < 0:
@@ -179,7 +187,7 @@ def parse_http_response(block: bytes) -> HttpResponse:
     code, _, reason = rest.partition(" ")
     if not protocol.startswith("HTTP/") or not (len(code) == 3 and code.isdigit()):
         raise WarcFormatError(f"bad HTTP status line {status_line[:80]!r}")
-    headers = _parse_fields(lines[1:], "latin-1")
+    headers = _parse_fields(lines[1:], "latin-1", strict=False)
     payload = block[head_end + len(_SEPARATOR) :]
     return HttpResponse(int(code), reason.strip(), headers, payload)
 
