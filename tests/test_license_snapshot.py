@@ -248,11 +248,11 @@ def test_release_refuses_another_schema_version(tmp_path: Path) -> None:
     path.parent.mkdir(parents=True)
     old_schema = ARROW_SCHEMA.with_metadata({"ttc_schema_version": "0.2.0"})
     pq.write_table(pa.Table.from_pylist([], schema=old_schema), path)
-    with pytest.raises(ReleaseError, match=r"schema 0.2.0, but this code releases schema 0.3.0"):
+    with pytest.raises(ReleaseError, match=r"schema 0.2.0, but this code releases schema 0.4.0"):
         build_release(processed, tmp_path / "out", name="x")
     fewer = pa.schema([field for field in ARROW_SCHEMA if field.name != "content_sha256"])
     pq.write_table(
         pa.Table.from_pylist([], schema=fewer.with_metadata(ARROW_SCHEMA.metadata)), path
     )
-    with pytest.raises(ReleaseError, match=r"columns are not those of schema 0\.3\.0"):
+    with pytest.raises(ReleaseError, match=r"columns are not those of schema 0\.4\.0"):
         build_release(processed, tmp_path / "out", name="x")

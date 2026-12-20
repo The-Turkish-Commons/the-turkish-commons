@@ -1,8 +1,10 @@
 # Document schema
 
-Schema version: **0.3.0** (stored in every Parquet file as the `ttc_schema_version` metadata key).
+Schema version: **0.4.0** (stored in every Parquet file as the `ttc_schema_version` metadata key).
 A release holds documents of one schema version only (`release.md`).
 
+- 0.4.0 added `warc_record`, the Common Crawl record a web document was made from, and
+  `is_translation` (decision F3-11).
 - 0.3.0 added `content_sha256`, `license_url` and `license_snapshot_sha256`: the evidence of each
   document's license as it stood when the document was taken (decision F2-13, `provenance.md`).
 - 0.2.0 added `lid_score`, `non_latin_ratio` and `quality_flags`.
@@ -24,6 +26,7 @@ validation are rejected, not written.
 | `snapshot` | string | no | Dump or snapshot identifier |
 | `fetch_date` | date | no | Download date |
 | `content_sha256` | string | no | Hex SHA-256 of the source content the document was made from, as taken, before any transformation (see below) |
+| `warc_record` | struct | yes | Web documents: the Common Crawl WARC record the document was made from (see below); null for other sources |
 | `rights_basis` | string | no | `public_domain`, `official_text` or `open_license`; must match `license` |
 | `license` | string | no | SPDX identifier or `LicenseRef-*`; must be on the allow-list below |
 | `license_url` | string | yes | Address of the license's legal text (allow-list below); null for the licenses that have none. Set by the validation step and must match `license` |
@@ -32,6 +35,7 @@ validation are rejected, not written.
 | `attribution` | string | yes | Required for CC BY and CC BY-SA licenses |
 | `doc_type` | string | yes | Kind of document within its source: legislation type for `mevzuat` (kanun, yönetmelik, ...); `entry` or `inflected_form` for `wiktionary_tr`; `book`, `cookbook` or `wikijunior` for `wikibooks_tr`; `work` for `wikisource_tr` |
 | `rg_section` | string | yes | Official Gazette section |
+| `is_translation` | bool | yes | `true` if the source says the document is a translation (open-source documentation translated from English); null if the source does not say, which does not mean that it is not one (Wikipedia, web pages, Tatoeba). Machine translations are not included (`content-policy.md`) |
 | `lang` | string | yes | ISO 639-3 code plus script, e.g. `tur_Latn`; null if language identification did not run |
 | `lang_score` | float32 | yes | Confidence in [0, 1]; set together with `lang` |
 | `lid_score` | float32 | yes | Probability of `tur_Latn` in [0, 1], whatever `lang` is; set by the `language` step, null if it did not run or the identifier did not report it |
@@ -58,6 +62,21 @@ license of the day it was taken; the old license is not carried over to it (lice
 
 The digest is taken before mojibake repair, normalization and PII masking, so it does not match the
 published text; the published text differs from the source (`release.md`).
+
+### WARC records
+
+Common Crawl is an independent, lasting archive of the pages it fetched, so for web documents it is
+the dated copy of the source content: `warc_record` says where the record is, and the record can be
+fetched again at any time with an HTTP range request (no copy of it is kept by TTC).
+
+| Key | Type | Notes |
+|---|---|---|
+| `filename` | string | Path of the WARC file relative to `https://data.commoncrawl.org/`, e.g. `crawl-data/CC-MAIN-2026-51/segments/…/warc/….warc.gz` |
+| `offset` | int64 | Byte offset of the record's gzip member in that file |
+| `length` | int64 | Length in bytes of that gzip member |
+| `record_id` | string | The record's `WARC-Record-ID`, e.g. `<urn:uuid:01a23381-2a36-7607-8a3d-29ef69ad47c4>` |
+
+All four keys are present and non-null when the field is set.
 
 ### Stable IDs
 

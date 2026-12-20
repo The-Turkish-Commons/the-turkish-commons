@@ -6,10 +6,12 @@ import pyarrow as pa
 import pytest
 
 from synthetic import as_validated, make_record
+from the_turkish_commons.card import FIELDS as CARD_FIELDS
 from the_turkish_commons.schema import (
     ARROW_SCHEMA,
     FIELD_NAMES,
     SCHEMA_VERSION,
+    is_warc_record_id,
     to_row,
     validate_document,
 )
@@ -129,3 +131,84 @@ def test_docs_list_every_field() -> None:
     docs = DOCS_SCHEMA.read_text(encoding="utf-8")
     for name in FIELD_NAMES:
         assert f"| `{name}` |" in docs, f"{name} missing from docs/schema.md"
+
+
+def test_card_lists_every_field() -> None:
+    assert tuple(name for name, _ in CARD_FIELDS) == FIELD_NAMES
+
+
+WARC_RECORD_ID = "<urn:uuid:01a23381-2a36-7607-8a3d-29ef69ad47c4>"
+
+
+def warc_record(**overrides: Any) -> dict[str, Any]:
+    record: dict[str, Any] = {
+        "filename": "crawl-data/CC-MAIN-2026-51/segments/1/warc/CC-MAIN-1-00000.warc.gz",
+        "offset": 299428256,
+        "length": 38486,
+        "record_id": WARC_RECORD_ID,
+    }
+    return record | overrides
+
+
+class TestSchemaV4:
+    def test_version(self) -> None:
+        assert SCHEMA_VERSION == "0.4.0"
+        assert ARROW_SCHEMA.field("warc_record").nullable
+        assert ARROW_SCHEMA.field("is_translation").type == pa.bool_()
+
+    def test_defaults_are_null(self) -> None:
+        doc_id, text, metadata = valid_parts()
+        assert "warc_record" not in metadata and "is_translation" not in metadata
+        assert validate_document(doc_id, text, metadata) == []
+        row = to_row(doc_id, text, metadata)
+        assert (row["warc_record"], row["is_translation"]) == (None, None)
+
+    @pytest.mark.parametrize("value", [True, False])
+    def test_is_translation(self, value: bool) -> None:
+        assert errors_for(is_translation=value) == set()
+
+    @pytest.mark.parametrize("value", ["true", 1, 0, "yes"])
+    def test_is_translation_must_be_bool(self, value: object) -> None:
+        assert "is_translation:bad_type" in errors_for(is_translation=value)
+
+    def test_warc_record(self) -> None:
+        assert errors_for(warc_record=warc_record()) == set()
+        assert errors_for(warc_record=warc_record(offset=0)) == set()
+
+    @pytest.mark.parametrize(
+        "value",
+        [
+            "crawl-data/x.warc.gz",
+            warc_record(filename=""),
+            warc_record(filename=" crawl-data/x.warc.gz"),
+            warc_record(offset=-1),
+            warc_record(offset=True),
+            warc_record(offset=1.0),
+            warc_record(length=0),
+            warc_record(length="38486"),
+            warc_record(record_id="urn:uuid:01a23381-2a36-7607-8a3d-29ef69ad47c4"),
+            warc_record(record_id="<urn:uuid:01A23381-2A36-7607-8A3D-29EF69AD47C4>"),
+            warc_record(record_id=b"\x01\xa2"),
+            {key: value for key, value in warc_record().items() if key != "record_id"},
+            warc_record(digest="sha1:ABC"),
+        ],
+    )
+    def test_bad_warc_record(self, value: object) -> None:
+        assert "warc_record:bad_value" in errors_for(warc_record=value)
+
+    def test_to_row(self) -> None:
+        doc_id, text, metadata = valid_parts(
+            warc_record=warc_record(), is_translation=True, url="https://example.org/a"
+        )
+        assert validate_document(doc_id, text, metadata) == []
+        row = to_row(doc_id, text, metadata)
+        assert row["warc_record"] == warc_record()
+        assert row["is_translation"] is True
+        table = pa.Table.from_pylist([row], schema=ARROW_SCHEMA)
+        assert table.column("warc_record").to_pylist() == [warc_record()]
+        assert table.schema.metadata[b"ttc_schema_version"] == b"0.4.0"
+
+    def test_record_id_format(self) -> None:
+        assert is_warc_record_id(WARC_RECORD_ID)
+        assert not is_warc_record_id(WARC_RECORD_ID[1:-1])
+        assert not is_warc_record_id(None)
