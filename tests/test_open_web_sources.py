@@ -182,6 +182,46 @@ def test_kadikoy_static_guides_are_allowed_but_api_is_not() -> None:
     assert not PROFILES["kadikoy"].allows_path("/api/3/action/package_list")
 
 
+def test_konya_dataset_preview_rows_are_removed(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    robots = "User-agent: *\nAllow: /\n"
+    profile = dataclasses.replace(
+        PROFILES["konya"],
+        host="example.test",
+        robots_sha256=hashlib.sha256(robots.encode()).hexdigest(),
+        minimum_interval=0.0,
+    )
+    from the_turkish_commons.sources import open_web
+
+    monkeypatch.setattr(open_web, "PROFILES", {"test": profile})
+    robots_path = tmp_path / "robots.txt"
+    robots_path.write_text(robots, encoding="utf-8")
+    paths = tmp_path / "inputs.txt"
+    paths.write_text("pages.jsonl\n", encoding="utf-8")
+    reader = LicensedWebReader(tmp_path, paths, profile, robots_path.name, "2026-12-22")
+    html = (
+        "<html><body><main><h1>Konya veri kümesi</h1>"
+        "<p>Bu açıklama korpusta kalmalıdır.</p>"
+        '<div id="onizleme"><h2>Önizleme</h2><table>'
+        "<tr><th>Ad</th><th>Adres</th></tr>"
+        "<tr><td>Örnek Kişi</td><td>Örnek Mahallesi</td></tr>"
+        "</table></div></main><footer>"
+        '<a rel="license" href="https://creativecommons.org/licenses/by/4.0/">'
+        "CC BY 4.0</a></footer></body></html>"
+    ).encode()
+    row = raw_page(
+        html,
+        url="https://example.test/tr/dataset/test",
+        kind="dataset_description",
+    )
+    document = reader._document(row, "pages.jsonl", 1)
+    assert "Bu açıklama korpusta kalmalıdır." in document.text
+    assert "Örnek Kişi" not in document.text
+    assert "Örnek Mahallesi" not in document.text
+    assert rejection(document) is None
+
+
 def test_kilavuz_code_is_removed_from_cc_by_sa_prose(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
