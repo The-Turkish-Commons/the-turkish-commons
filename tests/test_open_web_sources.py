@@ -209,7 +209,7 @@ def test_konya_dataset_preview_rows_are_removed(
         "</table></div></main><footer>"
         '<a rel="license" href="https://creativecommons.org/licenses/by/4.0/">'
         "CC BY 4.0</a></footer></body></html>"
-    ).encode("utf-8")
+    ).encode()
     row = raw_page(
         html,
         url="https://example.test/tr/dataset/test",
