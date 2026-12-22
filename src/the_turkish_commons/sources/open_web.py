@@ -74,6 +74,14 @@ def _without_code_markup(html: str) -> str:
     return str(lxml_html.tostring(root, encoding="unicode", method="html"))
 
 
+def _without_konya_dataset_preview(html: str) -> str:
+    """Remove CKAN's ``#onizleme`` block, which contains dataset rows, from Konya pages."""
+    root = lxml_html.fromstring(html)
+    for node in root.xpath('//*[@id="onizleme"]'):
+        node.drop_tree()
+    return str(lxml_html.tostring(root, encoding="unicode", method="html"))
+
+
 @dataclass(frozen=True, slots=True)
 class OpenWebProfile:
     source: str
@@ -369,6 +377,8 @@ class LicensedWebReader(JsonlReader):
         metadata["doc_type"] = content_kind
         if profile.source_id == "kilavuzlar":
             html = _without_code_markup(html)
+        elif profile.source_id == "opendata_konya" and content_kind == "dataset_description":
+            html = _without_konya_dataset_preview(html)
         document.text = extract_text(html)
         if not document.text.strip():
             mark_rejected(document, READER_STEP, "empty_text", None)
