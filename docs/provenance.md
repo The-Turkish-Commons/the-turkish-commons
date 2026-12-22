@@ -35,6 +35,12 @@ continued: a copy comes from one response.
 |---|---|---|
 | `wikipedia`, `wiktionary`, `wikibooks` | https://dumps.wikimedia.org/legal.html | the same page |
 | `tatoeba` | https://tatoeba.org/en/downloads | the same page |
+| `open_web_zemin` | https://zemindergi.com/index.php/pub/openaccesspolicy | the same page |
+| `open_web_kilavuzlar` | https://zaryob.github.io/kilavuzlar/about/?lang=tr | the same page |
+| `open_web_kadikoy` | https://acikveri.kadikoy.bel.tr/tr/license | the same page |
+| `open_web_konya` | https://acikveri.konya.bel.tr/license | the same page |
+| `open_web_tuzla` | https://veri.tuzla.bel.tr/pages/license | the same page |
+| `openstreetmap_wiki` | https://wiki.openstreetmap.org/wiki/Wiki_content_license | the same page |
 | `mevzuat` | the page of Law No. 5846 (FSEK) on mevzuat.gov.tr | the frame that holds the law's text (`/anasayfa/MevzuatFihristDetayIframe?...`), since the page itself only frames it |
 | `wikisource` | `docs/wikisource.md#works` | none: the evidence is the reviewed list in this repository, at the commit in `pipeline_version` |
 | `jsonl` | given in the input | none |

@@ -100,6 +100,13 @@ Any one signal is enough.
   License List); the author and sentence ID are kept for every sentence.
 - **Wikisource:** original Turkish works only, by authors who died in 1955 or earlier. No
   translations. No transliterations from Ottoman Turkish.
+- **Directly sourced open web pages:** the v0.2.1 review accepts Zemin research articles and notes,
+  current Kılavuzlar guides, public-data catalog descriptions from Kadıköy/Konya/Tuzla, and
+  Turkish namespace-0 pages from the OpenStreetMap Wiki dump. HTML pages must carry their exact
+  source license mark; Zemin pages also need article-author metadata for CC BY attribution. The
+  Wiki dump is covered by its verified CC BY-SA 2.0 site license, with marked per-page exceptions
+  rejected. Robots rules and page-level AI/TDM opt-outs are checked; individual source limits are
+  in [open-web.md](open-web.md) and [openstreetmap-wiki.md](openstreetmap-wiki.md).
 
 Excluded sources: Wikiquote (copyrighted quotations), Wikinews (news), Common Voice sentences
 (platform terms and provenance concerns), parliamentary proceedings (FSEK Art. 32 limits reuse to
