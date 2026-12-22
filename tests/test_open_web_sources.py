@@ -273,7 +273,7 @@ def test_open_web_capture_resumes_from_completed_gzip_members(
         del timeout
         request_urls.append(request.full_url)
         if len(request_urls) == 2:
-            raise URLError("temporary failure")
+            raise HTTPError(request.full_url, 404, "Not Found", HTTPMessage(), None)
         return Response(request.full_url)
 
     monkeypatch.setattr(open_web, "urlopen", fetch)
@@ -342,6 +342,10 @@ def test_open_web_capture_retries_temporary_server_errors(
         attempts += 1
         if attempts == 1:
             raise HTTPError(url, 502, "Bad Gateway", HTTPMessage(), None)
+        if attempts == 2:
+            raise URLError("temporary connection failure")
+        if attempts == 3:
+            raise TimeoutError("temporary read timeout")
         return Response()
 
     monkeypatch.setattr(open_web, "urlopen", fetch)
@@ -350,8 +354,8 @@ def test_open_web_capture_retries_temporary_server_errors(
         "test", urls, robots, tmp_path / "capture.jsonl.gz", fetch_date="2026-12-22"
     )
     assert result["pages"] == 1
-    assert attempts == 2
-    assert delays == [1.0]
+    assert attempts == 4
+    assert delays == [1.0, 2.0, 4.0]
 
 
 def test_osm_reader_streams_only_turkish_content_namespace(
