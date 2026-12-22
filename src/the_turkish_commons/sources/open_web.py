@@ -558,7 +558,15 @@ def capture_pages(
                     error.close()
                     retry_delay = max(profile.minimum_interval, min(30.0, 2.0**attempt))
                     time.sleep(retry_delay)
-                except (URLError, TimeoutError, OSError) as error:
+                except (URLError, TimeoutError) as error:
+                    last_request = time.monotonic()
+                    if attempt == _CAPTURE_RETRIES:
+                        raise ValueError(
+                            f"{url_list}:{line_number}: request failed: {error}"
+                        ) from error
+                    retry_delay = max(profile.minimum_interval, min(30.0, 2.0**attempt))
+                    time.sleep(retry_delay)
+                except OSError as error:
                     raise ValueError(
                         f"{url_list}:{line_number}: request failed: {error}"
                     ) from error
