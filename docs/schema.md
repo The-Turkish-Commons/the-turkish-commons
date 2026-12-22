@@ -96,7 +96,7 @@ published subset and whether attribution is required.
 | `CC0-1.0` | `open_license` | `cc0` | no | https://creativecommons.org/publicdomain/zero/1.0/legalcode |
 | `CC-BY-3.0`, `CC-BY-4.0` | `open_license` | `cc_by` | yes | https://creativecommons.org/licenses/by/3.0/legalcode, .../by/4.0/legalcode |
 | `LicenseRef-CC-BY-2.0-FR` | `open_license` | `cc_by` | yes | https://creativecommons.org/licenses/by/2.0/fr/legalcode |
-| `CC-BY-SA-3.0`, `CC-BY-SA-4.0` | `open_license` | `cc_by_sa` | yes | https://creativecommons.org/licenses/by-sa/3.0/legalcode, .../by-sa/4.0/legalcode |
+| `CC-BY-SA-2.0`, `CC-BY-SA-3.0`, `CC-BY-SA-4.0` | `open_license` | `cc_by_sa` | yes | https://creativecommons.org/licenses/by-sa/2.0/legalcode, .../by-sa/3.0/legalcode, .../by-sa/4.0/legalcode |
 
 CC BY 2.0 France (used by Tatoeba) is not on the SPDX License List, so it is recorded as a
 `LicenseRef`. Adding a license is a content-policy change (see `content-policy.md`).

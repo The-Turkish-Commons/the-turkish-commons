@@ -73,6 +73,9 @@ ALLOWED_LICENSES: Mapping[str, LicenseRule] = MappingProxyType(
         "CC-BY-SA-3.0": LicenseRule(
             RightsBasis.OPEN_LICENSE, Subset.CC_BY_SA, True, f"{_CC}/licenses/by-sa/3.0/legalcode"
         ),
+        "CC-BY-SA-2.0": LicenseRule(
+            RightsBasis.OPEN_LICENSE, Subset.CC_BY_SA, True, f"{_CC}/licenses/by-sa/2.0/legalcode"
+        ),
         "CC-BY-SA-4.0": LicenseRule(
             RightsBasis.OPEN_LICENSE, Subset.CC_BY_SA, True, f"{_CC}/licenses/by-sa/4.0/legalcode"
         ),
