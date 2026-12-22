@@ -52,6 +52,7 @@ from the_turkish_commons.core.domains import DomainReviews
 from the_turkish_commons.core.licenses import license_rule
 from the_turkish_commons.core.minhash import BANDS, band_hashes, cluster, signature
 from the_turkish_commons.core.release import (
+    COMMONCRAWL_SOURCES,
     WEB_SOURCES,
     keep_order,
     near_duplicate_order,
@@ -119,7 +120,7 @@ def build_release(
                 if row["id"] in incoming_ids:
                     raise ReleaseError(f"repeated incoming document ID: {row['id']}")
                 incoming_ids.add(row["id"])
-            if row["source_id"] in WEB_SOURCES:
+            if row["source_id"] in COMMONCRAWL_SOURCES:
                 if domains is None:
                     raise ReleaseError(
                         f"{path}: web documents need the domain review records (--domains)"
@@ -232,7 +233,7 @@ def build_release(
                         counts[(subset, source, "documents")] += 1
                         counts[(subset, source, "lid_scored")] += row["lid_score"] is not None
                         counts[(subset, source, "translations")] += row["is_translation"] is True
-                        if source in WEB_SOURCES and domains is not None:
+                        if source in COMMONCRAWL_SOURCES and domains is not None:
                             review = domains.allows(row["url"], row["snapshot"])
                             if review is not None:
                                 web_domains[review.domain] += 1

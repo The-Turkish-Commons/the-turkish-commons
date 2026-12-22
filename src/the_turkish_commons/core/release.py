@@ -48,9 +48,23 @@ def keep_order(rights_basis: str, doc_id: str) -> tuple[int, str]:
     return RIGHTS_PRIORITY.get(rights_basis, len(RIGHTS_PRIORITY)), doc_id
 
 
-WEB_SOURCES = frozenset({"commoncrawl"})
-"""Sources of web pages: their copies give way to other sources' (plan §8.1), and only they are
-checked against the negative index (plan §8.3)."""
+COMMONCRAWL_SOURCES = frozenset({"commoncrawl"})
+"""Web sources whose documents require the Common Crawl domain review records."""
+
+LICENSED_WEB_SOURCES = frozenset(
+    {
+        "zemin",
+        "kilavuzlar",
+        "opendata_kadikoy",
+        "opendata_konya",
+        "opendata_tuzla",
+        "openstreetmap_wiki_tr",
+    }
+)
+"""Directly acquired pages with source-specific license, robots and path checks."""
+
+WEB_SOURCES = COMMONCRAWL_SOURCES | LICENSED_WEB_SOURCES
+"""Web documents give way to non-web sources and are checked against the negative index."""
 
 
 def near_duplicate_order(rights_basis: str, source_id: str, doc_id: str) -> tuple[int, int, str]:

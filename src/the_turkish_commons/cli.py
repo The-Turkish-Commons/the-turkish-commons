@@ -55,6 +55,8 @@ from the_turkish_commons.sources.fedora_fetch import FedoraFetchError, downloade
 from the_turkish_commons.sources.fedora_fetch import fetch as fedora_fetch
 from the_turkish_commons.sources.fedora_fetch import pack as fedora_pack
 from the_turkish_commons.sources.mevzuat_fetch import fetch_list, fetch_pages, pack
+from the_turkish_commons.sources.open_web import PROFILES as OPEN_WEB_PROFILES
+from the_turkish_commons.sources.open_web import capture_pages
 from the_turkish_commons.sources.registry import available_sources, get_source
 from the_turkish_commons.sources.tatoeba import fetch_license_exceptions
 from the_turkish_commons.sources.wikipedia import QLEVER_ENDPOINT, fetch_wikidata_humans
@@ -121,6 +123,17 @@ def _parser() -> argparse.ArgumentParser:
         required=True,
         help="date the files were downloaded (YYYY-MM-DD), recorded as each document's fetch_date",
     )
+    open_web = commands.add_parser(
+        "open-web-capture",
+        help="capture an approved, source-specific URL list under the reviewed robots policy",
+    )
+    open_web.add_argument("source", choices=sorted(OPEN_WEB_PROFILES))
+    open_web.add_argument("urls", type=Path, help="JSONL with URL, source_doc_id and content_kind")
+    open_web.add_argument("robots", type=Path, help="the pinned robots.txt snapshot")
+    open_web.add_argument("output", type=Path, help=".jsonl.gz raw input to create")
+    open_web.add_argument("--fetch-date", type=_iso_date, required=True)
+    open_web.add_argument("--timeout", type=float, default=30.0)
+    open_web.add_argument("--resume", action="store_true", help="resume a matching checkpoint")
     release = commands.add_parser(
         "release", help="title and deduplicate a processed version into a release directory"
     )
@@ -523,6 +536,25 @@ def _fedora(args: argparse.Namespace) -> int:
     return 0
 
 
+def _open_web_capture(args: argparse.Namespace) -> int:
+    configure_logging()
+    try:
+        result = capture_pages(
+            args.source,
+            args.urls,
+            args.robots,
+            args.output,
+            fetch_date=args.fetch_date.isoformat(),
+            timeout=args.timeout,
+            resume=args.resume,
+        )
+    except (FileExistsError, OSError, ValueError) as error:
+        print(f"ttc: error: {error}", file=sys.stderr)
+        return 1
+    print(json.dumps({"output": str(args.output), **result}, indent=2, ensure_ascii=False))
+    return 0
+
+
 def _tatoeba_licenses(output: Path) -> int:
     configure_logging()
     try:
@@ -577,6 +609,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         return _mevzuat(args)
     if args.command in ("fedora-fetch", "fedora-pack"):
         return _fedora(args)
+    if args.command == "open-web-capture":
+        return _open_web_capture(args)
     if args.command == "release":
         return _release(args)
     if args.command == "baseline-index":

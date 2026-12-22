@@ -15,7 +15,7 @@ from typing import Any
 
 from the_turkish_commons.core.licenses import CC_BY_2_0_FR, FSEK_31, PUBLIC_DOMAIN, license_rule
 from the_turkish_commons.core.minhash import BANDS, MIN_WORDS, NGRAM, ROWS
-from the_turkish_commons.core.release import WEB_SOURCES
+from the_turkish_commons.core.release import COMMONCRAWL_SOURCES, WEB_SOURCES
 
 REPOSITORY = "https://github.com/The-Turkish-Commons/the-turkish-commons"
 DOCS = f"{REPOSITORY}/blob/main/docs"
@@ -226,6 +226,75 @@ SOURCES: Mapping[str, SourceInfo] = {
             "In long lists set as tables, section captions stay as rows of the table. A cell "
             "written over several lines in the source can keep a `; ` inside a phrase "
             "(`Dondurulmuş Meyve; ve sebze`).",
+        ),
+    ),
+    "zemin": SourceInfo(
+        name="Zemin: Edebiyat, Dil ve Kültür Araştırmaları",
+        home="https://zemindergi.com",
+        license="CC BY 4.0",
+        license_id="CC-BY-4.0",
+        doc="open-web.md",
+        notes=(
+            "Only source-classified research articles and research notes are considered. Book "
+            "reviews, document editions, notices and corrections are excluded; quotations and "
+            "participant-level personal data may still require page review.",
+        ),
+    ),
+    "kilavuzlar": SourceInfo(
+        name="Kılavuzlar by Süleyman Poyraz",
+        home="https://zaryob.github.io/kilavuzlar/",
+        license="CC BY-SA 4.0",
+        license_id="CC-BY-SA-4.0",
+        doc="open-web.md",
+        notes=(
+            "Current guide pages and overviews only; archived or unverified pages and site code "
+            "are excluded.",
+        ),
+    ),
+    "opendata_kadikoy": SourceInfo(
+        name="Kadıköy Open Data Portal descriptions",
+        home="https://acikveri.kadikoy.bel.tr",
+        license="CC BY 4.0",
+        license_id="CC-BY-4.0",
+        doc="open-web.md",
+        notes=(
+            "Human-written catalog descriptions and portal guides only; "
+            "dataset payloads are excluded.",
+        ),
+    ),
+    "opendata_konya": SourceInfo(
+        name="Konya Open Data Portal descriptions",
+        home="https://acikveri.konya.bel.tr",
+        license="CC BY 4.0",
+        license_id="CC-BY-4.0",
+        doc="open-web.md",
+        notes=(
+            "Human-written catalog descriptions and portal guides only; dataset payloads, API, "
+            "ratings, revision and history paths are excluded. Requests use a 10-second interval.",
+        ),
+    ),
+    "opendata_tuzla": SourceInfo(
+        name="Tuzla Open Data Portal descriptions",
+        home="https://veri.tuzla.bel.tr",
+        license="CC BY 4.0",
+        license_id="CC-BY-4.0",
+        doc="open-web.md",
+        notes=(
+            "Human-written catalog descriptions and portal guides only; dataset payloads, API, "
+            "ratings, revision and history paths are excluded. Requests use a 10-second interval.",
+        ),
+    ),
+    "openstreetmap_wiki_tr": SourceInfo(
+        name="OpenStreetMap Wiki, Turkish pages",
+        home="https://wiki.openstreetmap.org",
+        license="CC BY-SA 2.0",
+        license_id="CC-BY-SA-2.0",
+        doc="openstreetmap-wiki.md",
+        notes=(
+            "Namespace-0 pages prefixed `Tr:` from the allowed XML dump only. Media is stripped; "
+            "third-party quotations may remain where no exception is marked on the page. Standard "
+            "PII masking does not remove names or postal addresses; review samples and takedown "
+            "requests remain important.",
         ),
     ),
 }
@@ -489,6 +558,10 @@ def _web_sources(sources: list[Mapping[str, Any]]) -> list[Mapping[str, Any]]:
     return [entry for entry in sources if entry["source_id"] in WEB_SOURCES]
 
 
+def _commoncrawl_sources(sources: list[Mapping[str, Any]]) -> list[Mapping[str, Any]]:
+    return [entry for entry in sources if entry["source_id"] in COMMONCRAWL_SOURCES]
+
+
 def _near_duplicate_lines(record: Mapping[str, Any], sources: list[Mapping[str, Any]]) -> list[str]:
     """The processing bullets of the near-duplicate step and the web re-checks, if they ran."""
     settings: Mapping[str, Any] = record.get("near_duplicates") or {}
@@ -549,29 +622,83 @@ def _translation_lines(sources: list[Mapping[str, Any]]) -> list[str]:
 
 
 def _web_lines(record: Mapping[str, Any], sources: list[Mapping[str, Any]]) -> list[str]:
-    """The web section: method, approved domains, AI opt-outs and requests from site owners."""
+    """The web section for Common Crawl and directly acquired licensed pages."""
     web = _web_sources(sources)
     if not web:
         return []
-    crawls = sorted({snapshot for entry in web for snapshot in entry.get("snapshots", [])})
+    crawls = sorted(
+        {
+            snapshot
+            for entry in _commoncrawl_sources(sources)
+            for snapshot in entry.get("snapshots", [])
+        }
+    )
+    direct = [entry for entry in web if entry["source_id"] not in COMMONCRAWL_SOURCES]
+    if direct:
+        if crawls:
+            introduction = (
+                "Web text comes from two reviewed paths. Common Crawl pages ("
+                + ", ".join(f"`{crawl}`" for crawl in crawls)
+                + ") are limited to individually reviewed domains with a site-wide open license; "
+                "news publishers, forums and other user content, Wikipedia mirrors and academic "
+                "journal platforms are excluded. Each page must carry its license mark and must "
+                "not be a news page. Its `warc_record`, `license_evidence` and "
+                "`license_snapshot_sha256` preserve the crawl record and license evidence. The "
+                "review records are in "
+                f"[`configs/commoncrawl_domains.toml`]({REPOSITORY}/blob/main/configs/"
+                "commoncrawl_domains.toml) and in `provenance/` "
+                f"([Common Crawl method]({DOCS}/commoncrawl.md))."
+            )
+        else:
+            introduction = (
+                "Direct-source pages are included only under source-specific path, license and "
+                "robots checks. Each document carries its source URL, license evidence and "
+                "snapshot provenance."
+            )
+    else:
+        introduction = (
+            "Web pages come from Common Crawl ("
+            + ", ".join(f"`{crawl}`" for crawl in crawls)
+            + ") and only from domains that were reviewed one by one and approved. A domain is "
+            "approved only if its owner states an open license for the whole site; news "
+            "publishers, forums and other user content, Wikipedia mirrors and academic journal "
+            "platforms are left out. Each page must also carry the license mark itself, and news "
+            "pages are left out. The evidence for a review is the crawl's own copy of the site; "
+            "no request was sent to the sites. Each web document's `warc_record` gives the Common "
+            "Crawl record it was made from, and `license_evidence` and `license_snapshot_sha256` "
+            "the license page and its copy in the crawl. The review records are in "
+            f"[`configs/commoncrawl_domains.toml`]({REPOSITORY}/blob/main/configs/"
+            "commoncrawl_domains.toml) and in `provenance/` "
+            f"([web source]({DOCS}/commoncrawl.md))."
+        )
+    if direct:
+        removal = (
+            "**Removal requests.** Site owners and rightsholders can use the "
+            f"[takedown process]({DOCS}/takedown.md). Common Crawl domains are checked against "
+            "current review records; removal of a previously released direct-source page "
+            "requires a corrective release."
+        )
+    else:
+        removal = (
+            "**Site owners.** To have a site left out, write to the address in the "
+            f"[takedown process]({DOCS}/takedown.md). The domain's approval is withdrawn "
+            "(`owner_request`), and every release checks its web pages against the review "
+            "records again, so the site's pages leave with the next release."
+        )
     lines = [
         "",
         "## Web pages",
         "",
-        "Web pages come from Common Crawl ("
-        + ", ".join(f"`{crawl}`" for crawl in crawls)
-        + ") and only from domains that were reviewed one by one and approved. A domain is "
-        "approved only if its owner states an open license for the whole site; news "
-        "publishers, forums and other user content, Wikipedia mirrors and academic journal "
-        "platforms are left out. Each page must also carry the license mark itself, and news "
-        "pages are left out. The evidence for a review is the crawl's own copy of the site; no "
-        "request was sent to the sites. Each web document's `warc_record` gives the Common "
-        "Crawl record it was made from, and `license_evidence` and `license_snapshot_sha256` "
-        "the license page and its copy in the crawl. The review records are in "
-        f"[`configs/commoncrawl_domains.toml`]({REPOSITORY}/blob/main/configs/"
-        "commoncrawl_domains.toml) and in `provenance/` "
-        f"([web source]({DOCS}/commoncrawl.md)).",
+        introduction,
     ]
+    if direct:
+        lines.append(
+            "Directly acquired pages come only from source-specific paths, content kinds and "
+            "license marks recorded in each document's `license_evidence`; the acquisition "
+            "tool checks the pinned robots.txt rules and source request interval. See "
+            f"[open web methods]({DOCS}/open-web.md) and "
+            f"[OpenStreetMap Wiki method]({DOCS}/openstreetmap-wiki.md)."
+        )
     domains: list[Mapping[str, Any]] = record.get("web_domains", [])
     if domains:
         lines += [
@@ -592,16 +719,12 @@ def _web_lines(record: Mapping[str, Any], sources: list[Mapping[str, Any]]) -> l
             )
     lines += [
         "",
-        "**AI opt-outs.** A site that asks AI crawlers to stay away is left out. Its whole domain "
-        "is left out when the crawl's copy of its robots.txt closes it to an AI training "
-        "crawler, or says `Content-Signal: ai-train=no` or `Content-Usage: train-ai=n`; a page "
-        "is left out when it has `noai` in a robots meta tag or `X-Robots-Tag` header, or "
-        f"`tdm-reservation: 1` ([web signals]({DOCS}/web-signals.md)).",
+        "**AI opt-outs.** A site or page with a detected AI-training/TDM opt-out is excluded. "
+        "Checks include AI crawler rules and content signals in robots.txt, page-level `noai` "
+        "and `X-Robots-Tag` headers, and `tdm-reservation: 1` "
+        f"([web signals]({DOCS}/web-signals.md)).",
         "",
-        "**Site owners.** To have a site left out, write to the address in the "
-        f"[takedown process]({DOCS}/takedown.md). The domain's approval is withdrawn "
-        "(`owner_request`), and every release checks its web pages against the review records "
-        "again, so the site's pages leave with the next release.",
+        removal,
     ]
     return lines
 

@@ -1,0 +1,37 @@
+# Turkish OpenStreetMap Wiki pages from the allowed XML dump; see docs/openstreetmap-wiki.md.
+
+source = "openstreetmap_wiki"
+snapshot = "2026-12-01"
+run_id = "openstreetmap-wiki-2026-12-22-a"
+version = "v0.2.1-dev"
+data_dir = "../data"
+license_snapshot = "osm-wiki-license-2026-12-22.html"
+
+[run]
+tasks = 1
+workers = 1
+
+[download]
+min_interval = 1.0
+
+[[inputs]]
+url = "https://wiki.openstreetmap.org/dump/dump.xml.gz"
+
+[[inputs]]
+path = "../data/robots/osm-wiki-robots-2026-12-22.txt"
+
+[[inputs]]
+path = "../data/license-pages/osm-wiki-license-2026-12-22.html"
+
+[[inputs]]
+path = "../data/license-pages/osm-wiki-license-2026-12-22.html.json"
+
+[source_options]
+robots_file = "osm-wiki-robots-2026-12-22.txt"
+
+[language]
+model = "../models/glotlid/model_v4.bin"
+sha256 = "8885cf6216d3da75aa684fd9f829737f54dc6f26ad865fd1eca85cdbc1358e3c"
+mode = "drop"
+min_score = 0.875
+min_chars = 1

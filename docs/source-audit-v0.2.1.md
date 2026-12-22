@@ -1,0 +1,45 @@
+# v0.2.1 source review
+
+Reviewed: 2026-12-22. The review checked each source's current license statement, robots.txt,
+AI-specific exclusions, stated bulk-access terms, likely origin of text and personal-data risks.
+Only the six sources explicitly marked **accept** are in the code/configuration. No permission
+request is part of this review.
+
+| Source | License and bulk access | robots / AI opt-out | Originality and personal-data risk | Decision |
+|---|---|---|---|---|
+| Zemin | CC BY 4.0 applies to published articles; full-text reading, downloading, copying and distribution are stated as allowed. No bulk ban found. | `Disallow: /cache/`; no AI training block or content signal. Editorial AI policy concerns confidential manuscripts and editorial work, not published content training. | Research articles/notes are stated to be original. Exclude reviews, document editions and notices; public article text may mention participants, so apply PII masking and sample review. | **Accept**: only research articles and notes, per-page license mark required. |
+| Kılavuzlar | Guide text CC BY-SA 4.0; source code GPL-3.0-or-later. No bulk ban found. | `Allow: /`; sitemap available; no AI opt-out found. | Author's own Turkish work notes. Archive pages are explicitly old or awaiting verification; exclude them. Remove code and third-party blocks; mask contact details. | **Accept**: current edited guides and overviews only. |
+| Kadıköy Open Data | Portal materials are CC BY 4.0; copying, adapting and redistribution are permitted with attribution. Public FAQ says selected records avoid personal, confidential and security data. No bulk ban found. | `Allow: /`; no AI opt-out found. | Dataset records can still be structured or provider-supplied. The adapter takes only human-written catalog descriptions and guidance, not dataset payloads; PII masking and sample review remain. | **Accept**: descriptions/guides only. |
+| Konya Open Data | Portal materials are CC BY 4.0 and may be reused commercially with attribution. No bulk ban found. | Disallows `/api/`, `/dataset/rate/`, `/revision/` and history; crawl-delay 10 seconds; no AI opt-out found. | Portal descriptions are likely municipality-authored; downloadable rows can contain sensitive or provider-level data. Only prose descriptions/guides enter the corpus. | **Accept**: static allowed HTML paths only, 10-second interval. |
+| Tuzla Open Data | Portal materials are CC BY 4.0. Terms say the municipality retains IP and grants a non-exclusive reuse license; this is not a transfer of ownership and does not itself prohibit bulk access. | Same API/rating/revision/history exclusions and 10-second crawl-delay; no AI opt-out found. | Same catalog-versus-data distinction as Konya; terms prohibit attempts to re-identify anonymized data. Do not ingest dataset payloads; retain attribution. | **Accept**: static allowed HTML paths only, 10-second interval. |
+| Ulakbilge | Open-access policy permits TDM under each article's license, but the stated CC BY 4.0 start date conflicts: the policy says 2 October 2026, while the homepage says issue 98 (2026/1). Issues 98–100 were dated March 31, August 31 and September 30, all before October 2. No currently published post-cutoff article is established. | Robots allows article pages, blocks issue-download paths and asks for a 2-second delay; no AI-specific opt-out found. | Human-authored scholarly articles, but works before the valid cutoff are NC-ND and therefore disallowed. Article references and participant details require page-level review. | **Reject**: license date conflict and no verified eligible article. |
+| Daron Yöndem Turkish Blog Archive | Repository README states CC BY-SA 4.0 for the author's 2007–2018 Turkish blog archive. | GitHub's AI crawler group disallows raw, archive, tree, tarball and zipball paths used for bulk retrieval. Do not use a Git clone, API or mirror to bypass that restriction. | Mostly authored blog posts, but the archive includes events, announcements and dated/personal posts; some are obsolete and some mention named people or health. | **Reject**: source hosting path restrictions trigger the project's AI opt-out rule. |
+| OpenStreetMap Wiki | Wiki text CC BY-SA 2.0; the license page describes page-history attribution and page-specific rights exceptions. No blanket bulk ban found. | `/dump/dump.xml.gz` is allowed; `/w/`, `/api/`, Special and `/index.php/` are disallowed. No AI training block or content signal observed on the dump path. | Community-written and edited. Pages may include incompatible third-party text or media; select Turkish content namespace only, strip media, reject explicit license exceptions, mask PII and review a stratified sample. | **Accept**: XML dump only, Turkish namespace-0, latest revision. |
+
+## Pinned robots snapshots
+
+The source adapters verify these SHA-256 values against their run inputs:
+
+| Host | SHA-256 | Key handling |
+|---|---|---|
+| `zemindergi.com` | `6cfef1df93bdfdf0c17b735d2bfe6344136e0936c9014eb12efd7bacb80a72bf` | `/cache/` excluded |
+| `zaryob.github.io` | `2144364f9ea10bba86b67275fa46545713f0711f57c4a4d9b854281307c3174d` | public guide pages allowed |
+| `acikveri.kadikoy.bel.tr` | `16ceb5ee3e0dc13aa9adf31a3ebbe45a1d965b8c2b9f72eaf84e5911e140ed95` | public pages allowed |
+| `acikveri.konya.bel.tr` | `303131eb2304dd489a86493199d7a46b22fad2c98b796bcb2c92968222b891c2` | API/revision/history excluded; 10 s |
+| `veri.tuzla.bel.tr` | `6d6055b3c1aec1be2dc478f18250a0d805ba39e2c256b8f63f34a9042fc46533` | API/revision/history excluded; 10 s |
+| `wiki.openstreetmap.org` | `66a4e381993281c9d2aa71b57cc037ad2d741b5895adb154245af156dd0bcb75` | dump path allowed; API/article paths excluded |
+
+The adapter rechecks robots for the exact requested path and current source profile. Any changed
+snapshot fails closed until the review and hash are updated. The files are not included in the
+public corpus; their hashes and the run manifests are.
+
+## Primary source pages
+
+- [Zemin open access policy](https://zemindergi.com/index.php/pub/openaccesspolicy) and [submission guidance](https://www.zemindergi.com/index.php/pub/submissionguidelines)
+- [Kılavuzlar about and content license](https://zaryob.github.io/kilavuzlar/about/?lang=tr)
+- [Kadıköy license](https://acikveri.kadikoy.bel.tr/tr/license) and [FAQ](https://acikveri.kadikoy.bel.tr/en/faq)
+- [Konya license](https://acikveri.konya.bel.tr/license)
+- [Tuzla license](https://veri.tuzla.bel.tr/pages/license) and [terms](https://veri.tuzla.bel.tr/pages/terms-of-use)
+- [Ulakbilge open-access policy](https://ulakbilge.com/en/acik-erisim-politikasi), [copyright and licensing](https://ulakbilge.com/tr/telif-hakki-ve-lisans), and [issue archive](https://ulakbilge.com/tr/issue/archive)
+- [Daron archive README](https://github.com/daronyondem/daron-turkce-blog) and [GitHub robots.txt](https://github.com/robots.txt)
+- [OpenStreetMap Wiki content license](https://wiki.openstreetmap.org/wiki/Wiki_content_license), [robots.txt](https://wiki.openstreetmap.org/robots.txt), and [dump directory](https://wiki.openstreetmap.org/dump/)

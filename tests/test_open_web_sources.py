@@ -1,0 +1,281 @@
+"""Source gates for directly sourced open web pages and the OpenStreetMap Wiki dump."""
+
+from __future__ import annotations
+
+import base64
+import dataclasses
+import gzip
+import hashlib
+import json
+from pathlib import Path
+from typing import Any, ClassVar
+from urllib.error import URLError
+
+import pytest
+
+from the_turkish_commons.core.licenses import license_rule
+from the_turkish_commons.dt.steps import REJECTION_KEY
+from the_turkish_commons.sources.open_web import PROFILES, LicensedWebReader, capture_pages
+from the_turkish_commons.sources.openstreetmap_wiki import OpenStreetMapWikiReader
+from the_turkish_commons.sources.registry import available_sources, get_source
+
+PROSE = (
+    "Bu Türkçe kılavuz, açık veri kataloğunun kullanımını ve kaynakların güvenli biçimde "
+    "yeniden kullanılmasını açıklayan özgün bir metindir."
+)
+LICENSE_LINK = '<a rel="license" href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>'
+
+
+def page(*, head: str = "", license_link: str = LICENSE_LINK) -> bytes:
+    return (
+        "<html><head><title>Türkçe kılavuz</title>"
+        '<meta name="citation_author" content="Aylin Yılmaz">'
+        + head
+        + "</head><body><main><article><h1>Türkçe kılavuz</h1><p>"
+        + PROSE
+        + "</p></article></main><footer>"
+        + license_link
+        + "</footer></body></html>"
+    ).encode("utf-8")
+
+
+def reader_for(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    robots: str = "User-agent: *\nAllow: /\n",
+) -> LicensedWebReader:
+    profile = dataclasses.replace(
+        PROFILES["zemin"],
+        host="example.test",
+        path_prefixes=("/index.php/pub/article/view/",),
+        robots_sha256=hashlib.sha256(robots.encode()).hexdigest(),
+        minimum_interval=0.0,
+    )
+    robots_path = tmp_path / "robots.txt"
+    robots_path.write_text(robots, encoding="utf-8")
+    from the_turkish_commons.sources import open_web
+
+    monkeypatch.setattr(open_web, "PROFILES", {"test": profile})
+    paths = tmp_path / "inputs.txt"
+    paths.write_text("pages.jsonl\n", encoding="utf-8")
+    return LicensedWebReader(tmp_path, paths, profile, robots_path.name, "2026-12-22")
+
+
+def raw_page(
+    html: bytes | None = None,
+    *,
+    url: str = "https://example.test/index.php/pub/article/view/12",
+    kind: str = "research_article",
+    status: int = 200,
+    head: str = "",
+    license_link: str = LICENSE_LINK,
+) -> dict[str, Any]:
+    payload = html if html is not None else page(head=head, license_link=license_link)
+    return {
+        "url": url,
+        "source_doc_id": "12",
+        "content_kind": kind,
+        "fetch_date": "2026-12-22",
+        "http_status": status,
+        "headers": [["Content-Type", "text/html; charset=utf-8"]],
+        "html_base64": base64.b64encode(payload).decode("ascii"),
+    }
+
+
+def rejection(document: Any) -> str | None:
+    info = document.metadata.get(REJECTION_KEY)
+    return None if info is None else str(info["reason"])
+
+
+def test_every_approved_source_has_a_pinned_license_spec() -> None:
+    expected = {
+        "open_web_zemin",
+        "open_web_kilavuzlar",
+        "open_web_kadikoy",
+        "open_web_konya",
+        "open_web_tuzla",
+        "openstreetmap_wiki",
+    }
+    assert expected <= set(available_sources())
+    for name in expected:
+        spec = get_source(name)
+        assert spec.license_page is not None
+        assert spec.required_options == {"robots_file"}
+    assert license_rule("CC-BY-SA-2.0") is not None
+
+
+def test_licensed_page_is_extracted_with_provenance(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    reader = reader_for(tmp_path, monkeypatch)
+    document = reader._document(raw_page(), "pages.jsonl", 1)
+    assert document.text
+    assert document.metadata["source_id"] == "zemin"
+    assert document.metadata["license"] == "CC-BY-4.0"
+    assert document.metadata["license_evidence"] == PROFILES["zemin"].evidence
+    assert document.metadata["content_sha256"] == hashlib.sha256(page()).hexdigest()
+    assert document.metadata["snapshot"] == "2026-12-22"
+    assert document.metadata["attribution"].startswith("Aylin Yılmaz; Zemin:")
+    assert rejection(document) is None
+
+
+def test_page_level_ai_optout_is_rejected(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    reader = reader_for(tmp_path, monkeypatch)
+    document = reader._document(raw_page(head='<meta name="robots" content="noai">'), "p", 1)
+    assert rejection(document) == "ai_opt_out"
+
+
+def test_zemin_article_without_author_credit_is_rejected(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    reader = reader_for(tmp_path, monkeypatch)
+    html = page().replace(b'<meta name="citation_author" content="Aylin Y\xc4\xb1lmaz">', b"")
+    document = reader._document(raw_page(html), "p", 1)
+    assert rejection(document) == "author_attribution_missing"
+
+
+def test_ai_crawler_robots_rule_is_rejected(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    robots = "User-agent: GPTBot\nDisallow: /index.php/pub/article/view/\nUser-agent: *\nAllow: /\n"
+    reader = reader_for(tmp_path, monkeypatch, robots)
+    document = reader._document(raw_page(), "p", 1)
+    assert rejection(document) == "ai_opt_out"
+
+
+def test_wrong_license_and_out_of_scope_paths_are_rejected(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    reader = reader_for(tmp_path, monkeypatch)
+    wrong = reader._document(
+        raw_page(
+            license_link=(
+                '<a rel="license" href="https://creativecommons.org/licenses/by-nc/4.0/">'
+                "CC BY-NC 4.0</a>"
+            )
+        ),
+        "p",
+        1,
+    )
+    excluded = reader._document(
+        raw_page(url="https://example.test/index.php/pub/announcement/view/3"), "p", 2
+    )
+    assert rejection(wrong) == "license_mismatch"
+    assert rejection(excluded) == "source_path_excluded"
+
+
+def test_kilavuz_archive_path_is_excluded() -> None:
+    assert not PROFILES["kilavuzlar"].allows_path("/kilavuzlar/arsiv/linux/old.html")
+    assert PROFILES["kilavuzlar"].allows_path("/kilavuzlar/linux/current.html")
+
+
+def test_open_web_capture_resumes_from_completed_gzip_members(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from the_turkish_commons.sources import open_web
+
+    robots_text = "User-agent: *\nAllow: /\n"
+    profile = dataclasses.replace(
+        PROFILES["zemin"],
+        host="example.test",
+        robots_sha256=hashlib.sha256(robots_text.encode()).hexdigest(),
+        minimum_interval=0.0,
+    )
+    monkeypatch.setattr(open_web, "PROFILES", {"test": profile})
+    robots = tmp_path / "robots.txt"
+    robots.write_text(robots_text, encoding="utf-8")
+    urls = tmp_path / "urls.jsonl"
+    entries = [
+        {
+            "url": f"https://example.test/index.php/pub/article/view/{page_id}",
+            "source_doc_id": page_id,
+            "content_kind": "research_article",
+        }
+        for page_id in ("1", "2")
+    ]
+    urls.write_text("".join(json.dumps(entry) + "\n" for entry in entries), encoding="utf-8")
+    output = tmp_path / "capture.jsonl.gz"
+    request_urls: list[str] = []
+
+    class Response:
+        status = 200
+        headers: ClassVar[dict[str, str]] = {"Content-Type": "text/html; charset=utf-8"}
+
+        def __init__(self, url: str) -> None:
+            self.url = url
+
+        def __enter__(self) -> Response:
+            return self
+
+        def __exit__(self, *_args: object) -> None:
+            return None
+
+        def geturl(self) -> str:
+            return self.url
+
+        def read(self, _size: int) -> bytes:
+            return page()
+
+    def fetch(request: Any, *, timeout: float) -> Response:
+        del timeout
+        request_urls.append(request.full_url)
+        if len(request_urls) == 2:
+            raise URLError("temporary failure")
+        return Response(request.full_url)
+
+    monkeypatch.setattr(open_web, "urlopen", fetch)
+    with pytest.raises(ValueError, match="request failed"):
+        capture_pages("test", urls, robots, output, fetch_date="2026-12-22")
+    partial = output.with_name(output.name + ".partial")
+    assert not output.exists()
+    assert partial.exists()
+    result = capture_pages("test", urls, robots, output, fetch_date="2026-12-22", resume=True)
+    assert result["pages"] == 2
+    assert request_urls == [entries[0]["url"], entries[1]["url"], entries[1]["url"]]
+    assert output.exists()
+    assert not partial.with_name(partial.name + ".state.json").exists()
+
+
+def test_osm_reader_streams_only_turkish_content_namespace(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from the_turkish_commons.sources import openstreetmap_wiki
+
+    robots_text = "User-agent: *\nAllow: /dump/\nDisallow: /w/\nDisallow: /api/\n"
+    robots = tmp_path / "robots.txt"
+    robots.write_text(robots_text, encoding="utf-8")
+    monkeypatch.setattr(
+        openstreetmap_wiki, "ROBOTS_SHA256", hashlib.sha256(robots_text.encode()).hexdigest()
+    )
+    xml = """<?xml version="1.0" encoding="UTF-8"?>
+    <mediawiki xmlns="http://www.mediawiki.org/xml/export-0.11/">
+      <page><title>Tr:Deneme</title><ns>0</ns><id>123</id><revision><id>456</id>
+        <text>Bu, Türkçe açık wiki sayfasında yer alan, insan tarafından yazılmış uzun bir
+        açıklamadır. [[File:Map.png|harita]] [[Category:Test]]</text>
+      </revision></page>
+      <page><title>English page</title><ns>0</ns><id>789</id><revision><id>999</id>
+        <text>English content.</text></revision></page>
+    </mediawiki>""".encode()
+    dump = tmp_path / "dump.xml.gz"
+    with gzip.open(dump, "wb") as handle:
+        handle.write(xml)
+    paths = tmp_path / "inputs.txt"
+    paths.write_text("dump.xml.gz\n", encoding="utf-8")
+    reader = OpenStreetMapWikiReader(tmp_path, paths, "2026-12-01", robots.name)
+    documents = list(reader.read_file(dump.name))
+    assert len(documents) == 1
+    assert documents[0].metadata["source_id"] == "openstreetmap_wiki_tr"
+    assert documents[0].metadata["license"] == "CC-BY-SA-2.0"
+    assert documents[0].metadata["fetch_date"] == "2026-12-01"
+    assert documents[0].metadata["source_doc_id"] == "123:456"
+    assert "oldid=456" in documents[0].metadata["url"]
+    assert "action=history" in documents[0].metadata["attribution"]
+    assert "File:Map.png" not in documents[0].text
+    assert "Category:Test" not in documents[0].text
+
+
+def test_osm_reader_rejects_a_page_with_an_explicit_incompatible_license() -> None:
+    from the_turkish_commons.sources.openstreetmap_wiki import _clean_wikitext
+
+    with pytest.raises(ValueError, match="explicit_nonfree_template"):
+        _clean_wikitext("Türkçe metin. {{CC-BY-SA-4.0}}")

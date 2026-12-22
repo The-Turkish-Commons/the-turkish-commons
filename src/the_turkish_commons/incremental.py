@@ -14,7 +14,7 @@ from typing import Any
 from the_turkish_commons.baseline import Baseline, open_baseline_index, verify_baseline
 from the_turkish_commons.card import dataset_card
 from the_turkish_commons.core.domains import DomainReviews
-from the_turkish_commons.core.release import WEB_SOURCES
+from the_turkish_commons.core.release import COMMONCRAWL_SOURCES, WEB_SOURCES
 from the_turkish_commons.layout import source_of
 from the_turkish_commons.provenance import sha256_file, write_json_atomic
 from the_turkish_commons.provenance_records import REJECTION_FIELDS
@@ -25,7 +25,7 @@ def _check_parent_web(baseline: Baseline, domains: DomainReviews | None) -> None
     """An additive release is not a takedown mechanism. Refuse revoked parent content."""
     for shard in baseline.shards:
         path = baseline.root / shard.path
-        if source_of(path) not in WEB_SOURCES:
+        if source_of(path) not in COMMONCRAWL_SOURCES:
             continue
         if domains is None:
             raise ReleaseError("parent web documents require current --domains records")
