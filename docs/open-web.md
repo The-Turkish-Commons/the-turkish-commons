@@ -65,7 +65,8 @@ does not fall back to the journal alone.
   adapter extracts rendered text only and removes `pre`, `code`, `kbd` and `samp` elements before
   extraction. Archived and unverified pages are excluded.
 - Municipal datasets are not ingested as files or rows. Only human-written dataset descriptions
-  and portal guidance are considered. Each page still has to display the matching license mark.
+  and portal guidance are considered. Konya's CKAN `#onizleme` section is removed because it
+  contains preview rows. Each page still has to display the matching license mark.
   The capture list must not contain a blocked API, rating, revision or history path. PII masking
   covers email, phone, Turkish identity numbers and IBANs; it does not identify names or addresses.
 - The portals' downloadable open data may contain structured records with different privacy or
