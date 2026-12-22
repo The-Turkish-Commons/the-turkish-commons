@@ -35,6 +35,7 @@ from urllib.request import Request, urlopen
 import orjson
 from datatrove.data import Document
 from datatrove.pipeline.readers.jsonl import JsonlReader
+from lxml import html as lxml_html  # type: ignore[import-untyped]
 
 from the_turkish_commons.commoncrawl.extract import extract_text
 from the_turkish_commons.core.ids import document_id
@@ -56,7 +57,21 @@ from the_turkish_commons.provenance import write_json_atomic
 from the_turkish_commons.sources.registry import LicensePage, SourceInputs, SourceSpec
 
 _MAX_HTML_BYTES = 24 * 1024 * 1024
+_CAPTURE_RETRIES = 3
+_RETRYABLE_HTTP_STATUSES = frozenset({429, 500, 502, 503, 504})
 _SHA256 = re.compile(r"[0-9a-f]{64}")
+_CODE_XPATH = "//pre | //code | //kbd | //samp"
+
+
+def _without_code_markup(html: str) -> str:
+    """Remove code examples from guide pages whose prose has a separate license."""
+    try:
+        root = lxml_html.fromstring(html)
+    except (ValueError, TypeError):
+        return html
+    for node in root.xpath(_CODE_XPATH):
+        node.drop_tree()
+    return str(lxml_html.tostring(root, encoding="unicode", method="html"))
 
 
 @dataclass(frozen=True, slots=True)
@@ -126,7 +141,13 @@ PROFILES: Mapping[str, OpenWebProfile] = {
         attribution="Kadıköy Belediyesi Açık Veri Portalı",
         robots_sha256="16ceb5ee3e0dc13aa9adf31a3ebbe45a1d965b8c2b9f72eaf84e5911e140ed95",
         minimum_interval=1.0,
-        path_prefixes=("/tr/dataset/", "/tr/showcase/", "/tr/pages/"),
+        path_prefixes=(
+            "/tr/dataset/",
+            "/tr/showcase/",
+            "/tr/pages/",
+            "/tr/faq",
+            "/tr/user-guide",
+        ),
         allowed_content_kinds=frozenset({"dataset_description", "portal_guide"}),
         excluded_paths=("/api/", "/revision/", "/history", "/dataset/rate/"),
     ),
@@ -141,7 +162,18 @@ PROFILES: Mapping[str, OpenWebProfile] = {
         attribution="Konya Büyükşehir Belediyesi Açık Veri Portalı",
         robots_sha256="303131eb2304dd489a86493199d7a46b22fad2c98b796bcb2c92968222b891c2",
         minimum_interval=10.0,
-        path_prefixes=("/dataset/", "/pages/", "/showcase/"),
+        # The current portal sitemap serves its localized catalog under /tr/.
+        # Retain the root routes as well for pages that do not redirect.
+        path_prefixes=(
+            "/dataset/",
+            "/pages/",
+            "/showcase/",
+            "/tr/dataset/",
+            "/tr/pages/",
+            "/tr/showcase/",
+            "/tr/faq",
+            "/tr/user-guide",
+        ),
         allowed_content_kinds=frozenset({"dataset_description", "portal_guide"}),
         excluded_paths=("/api/", "/revision/", "/history", "/dataset/rate/"),
     ),
@@ -335,6 +367,8 @@ class LicensedWebReader(JsonlReader):
             else f"{profile.attribution}, {url}"
         )
         metadata["doc_type"] = content_kind
+        if profile.source_id == "kilavuzlar":
+            html = _without_code_markup(html)
         document.text = extract_text(html)
         if not document.text.strip():
             mark_rejected(document, READER_STEP, "empty_text", None)
@@ -506,15 +540,31 @@ def capture_pages(
             if count and delay > 0:
                 time.sleep(delay)
             request = Request(url, headers={"User-Agent": default_user_agent()})
-            try:
-                with urlopen(request, timeout=timeout) as response:
-                    status = response.status
-                    final_url = response.geturl()
-                    headers = [[str(name), str(value)] for name, value in response.headers.items()]
-                    payload = response.read(_MAX_HTML_BYTES + 1)
-            except (HTTPError, URLError, TimeoutError, OSError) as error:
-                raise ValueError(f"{url_list}:{line_number}: request failed: {error}") from error
-            last_request = time.monotonic()
+            for attempt in range(_CAPTURE_RETRIES + 1):
+                try:
+                    with urlopen(request, timeout=timeout) as response:
+                        status = response.status
+                        final_url = response.geturl()
+                        headers = [
+                            [str(name), str(value)] for name, value in response.headers.items()
+                        ]
+                        payload = response.read(_MAX_HTML_BYTES + 1)
+                except HTTPError as error:
+                    last_request = time.monotonic()
+                    if error.code not in _RETRYABLE_HTTP_STATUSES or attempt == _CAPTURE_RETRIES:
+                        raise ValueError(
+                            f"{url_list}:{line_number}: request failed: {error}"
+                        ) from error
+                    error.close()
+                    retry_delay = max(profile.minimum_interval, min(30.0, 2.0**attempt))
+                    time.sleep(retry_delay)
+                except (URLError, TimeoutError, OSError) as error:
+                    raise ValueError(
+                        f"{url_list}:{line_number}: request failed: {error}"
+                    ) from error
+                else:
+                    last_request = time.monotonic()
+                    break
             final = urlsplit(final_url)
             if (
                 status != 200

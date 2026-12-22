@@ -124,6 +124,9 @@ class OpenStreetMapWikiReader(JsonlReader):
         if namespace != "0" or not title.lower().startswith("tr:"):
             self.stat_update("out_of_scope_pages")
             return None
+        if re.match(r"(?i)^tr:(?:user|user[ _]talk)(?::|/|$)", title):
+            self.stat_update("excluded_user_pages")
+            return None
         page_id = page_id or ""
         if not page_id.isdigit():
             self.stat_update("invalid_page_id")

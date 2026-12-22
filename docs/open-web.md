@@ -11,7 +11,7 @@ headers and metadata, and robots rules. The capture file's SHA-256 is recorded i
 | Zemin | `zemin` | CC BY 4.0 | 1 s | Research articles and research notes under `/index.php/pub/article/view/` |
 | Kılavuzlar | `kilavuzlar` | CC BY-SA 4.0 | 1 s | Current guides and guide overviews under `/kilavuzlar/`; archive excluded |
 | Kadıköy | `opendata_kadikoy` | CC BY 4.0 | 1 s | Dataset descriptions and portal guides; API, revisions and history excluded |
-| Konya | `opendata_konya` | CC BY 4.0 | 10 s | Dataset descriptions and portal guides; API, ratings, revisions and history excluded |
+| Konya | `opendata_konya` | CC BY 4.0 | 10 s | Dataset descriptions and portal guides under `/tr/dataset/`, `/tr/pages/`, and `/tr/showcase/`; API, ratings, revisions and history excluded |
 | Tuzla | `opendata_tuzla` | CC BY 4.0 | 10 s | Dataset descriptions and portal guides; API, ratings, revisions and history excluded |
 
 The robots snapshot SHA-256 is pinned in `sources/open_web.py`. A changed file fails closed and
@@ -42,7 +42,9 @@ uv run ttc open-web-capture zemin data/urls/zemin.jsonl data/robots/zemin.txt \
 Each completed page is a closed gzip member in a hidden `.partial` checkpoint. If a request
 fails, rerun the same command with `--resume`; it verifies the URL-list hash, source profile,
 robots snapshot, fetch date and every completed URL before continuing. A changed input requires a
-new output path.
+new output path. Temporary HTTP 429, 500, 502, 503 and 504 responses are retried up to three times
+with backoff, while respecting the source's minimum request interval. Other request failures stop
+the capture and leave the checkpoint resumable.
 
 The `html_base64` response payload is compressed in the bundle. The adapter hashes those original
 HTML bytes, extracts main text with the Common Crawl trafilatura settings, and publishes no raw
@@ -60,7 +62,8 @@ does not fall back to the journal alone.
   with participant-level personal data are outside the selected kinds. The editor's AI policy is
   about manuscript review and editorial use; it is not treated as an AI-training opt-out.
 - Kılavuzlar says the guide text is CC BY-SA 4.0 and the site's code is GPL-3.0-or-later. The
-  adapter extracts rendered text only. Archived, unverified pages and code are excluded.
+  adapter extracts rendered text only and removes `pre`, `code`, `kbd` and `samp` elements before
+  extraction. Archived and unverified pages are excluded.
 - Municipal datasets are not ingested as files or rows. Only human-written dataset descriptions
   and portal guidance are considered. Each page still has to display the matching license mark.
   The capture list must not contain a blocked API, rating, revision or history path. PII masking

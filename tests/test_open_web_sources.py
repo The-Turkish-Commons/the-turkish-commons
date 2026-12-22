@@ -7,9 +7,10 @@ import dataclasses
 import gzip
 import hashlib
 import json
+from http.client import HTTPMessage
 from pathlib import Path
 from typing import Any, ClassVar
-from urllib.error import URLError
+from urllib.error import HTTPError, URLError
 
 import pytest
 
@@ -169,6 +170,58 @@ def test_kilavuz_archive_path_is_excluded() -> None:
     assert PROFILES["kilavuzlar"].allows_path("/kilavuzlar/linux/current.html")
 
 
+def test_konya_localized_catalog_paths_are_allowed_but_api_is_not() -> None:
+    assert PROFILES["konya"].allows_path("/tr/dataset/hastane-yatak-sayilari")
+    assert PROFILES["konya"].allows_path("/tr/showcase/dashboards")
+    assert not PROFILES["konya"].allows_path("/api/3/action/package_list")
+
+
+def test_kadikoy_static_guides_are_allowed_but_api_is_not() -> None:
+    assert PROFILES["kadikoy"].allows_path("/tr/user-guide")
+    assert PROFILES["kadikoy"].allows_path("/tr/faq")
+    assert not PROFILES["kadikoy"].allows_path("/api/3/action/package_list")
+
+
+def test_kilavuz_code_is_removed_from_cc_by_sa_prose(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    robots = "User-agent: *\nAllow: /\n"
+    profile = dataclasses.replace(
+        PROFILES["kilavuzlar"],
+        host="example.test",
+        robots_sha256=hashlib.sha256(robots.encode()).hexdigest(),
+        minimum_interval=0.0,
+    )
+    from the_turkish_commons.sources import open_web
+
+    monkeypatch.setattr(open_web, "PROFILES", {"test": profile})
+    robots_path = tmp_path / "robots.txt"
+    robots_path.write_text(robots, encoding="utf-8")
+    paths = tmp_path / "inputs.txt"
+    paths.write_text("pages.jsonl\n", encoding="utf-8")
+    reader = LicensedWebReader(tmp_path, paths, profile, robots_path.name, "2026-12-22")
+    html = (
+        "<html><head><title>Özgün kılavuz</title></head><body><main><article>"
+        "<p>Bu metinde komut örnekleri çıkarılmalıdır.</p>"
+        "<p>Örnek <code>INLINE_SECRET_COMMAND</code> metni.</p>"
+        "<pre>BLOCK_SECRET_COMMAND</pre>"
+        '</article></main><footer><a rel="license" '
+        'href="https://creativecommons.org/licenses/by-sa/4.0/">'
+        "CC BY-SA 4.0</a></footer></body></html>"
+    ).encode()
+    row = raw_page(
+        html,
+        url="https://example.test/kilavuzlar/docker/current/",
+        kind="guide",
+    )
+    row["source_doc_id"] = "docker-current"
+    document = reader._document(row, "pages.jsonl", 1)
+    assert "Bu metinde komut örnekleri çıkarılmalıdır." in document.text
+    assert "INLINE_SECRET_COMMAND" not in document.text
+    assert "BLOCK_SECRET_COMMAND" not in document.text
+    assert rejection(document) is None
+
+
 def test_open_web_capture_resumes_from_completed_gzip_members(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -236,6 +289,71 @@ def test_open_web_capture_resumes_from_completed_gzip_members(
     assert not partial.with_name(partial.name + ".state.json").exists()
 
 
+def test_open_web_capture_retries_temporary_server_errors(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from the_turkish_commons.sources import open_web
+
+    robots_text = "User-agent: *\nAllow: /\n"
+    profile = dataclasses.replace(
+        PROFILES["zemin"],
+        host="example.test",
+        robots_sha256=hashlib.sha256(robots_text.encode()).hexdigest(),
+        minimum_interval=0.0,
+    )
+    monkeypatch.setattr(open_web, "PROFILES", {"test": profile})
+    robots = tmp_path / "robots.txt"
+    robots.write_text(robots_text, encoding="utf-8")
+    urls = tmp_path / "urls.jsonl"
+    url = "https://example.test/index.php/pub/article/view/1"
+    urls.write_text(
+        json.dumps(
+            {
+                "url": url,
+                "source_doc_id": "1",
+                "content_kind": "research_article",
+            }
+        )
+        + "\n",
+        encoding="utf-8",
+    )
+    attempts = 0
+    delays: list[float] = []
+
+    class Response:
+        status = 200
+        headers: ClassVar[dict[str, str]] = {"Content-Type": "text/html; charset=utf-8"}
+
+        def __enter__(self) -> Response:
+            return self
+
+        def __exit__(self, *_args: object) -> None:
+            return None
+
+        def geturl(self) -> str:
+            return url
+
+        def read(self, _size: int) -> bytes:
+            return page()
+
+    def fetch(_request: Any, *, timeout: float) -> Response:
+        nonlocal attempts
+        del timeout
+        attempts += 1
+        if attempts == 1:
+            raise HTTPError(url, 502, "Bad Gateway", HTTPMessage(), None)
+        return Response()
+
+    monkeypatch.setattr(open_web, "urlopen", fetch)
+    monkeypatch.setattr("the_turkish_commons.sources.open_web.time.sleep", delays.append)
+    result = capture_pages(
+        "test", urls, robots, tmp_path / "capture.jsonl.gz", fetch_date="2026-12-22"
+    )
+    assert result["pages"] == 1
+    assert attempts == 2
+    assert delays == [1.0]
+
+
 def test_osm_reader_streams_only_turkish_content_namespace(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -255,6 +373,10 @@ def test_osm_reader_streams_only_turkish_content_namespace(
       </revision></page>
       <page><title>English page</title><ns>0</ns><id>789</id><revision><id>999</id>
         <text>English content.</text></revision></page>
+      <page><title>Tr:User:Alerque</title><ns>0</ns><id>790</id><revision><id>1000</id>
+        <text>Personal website and location: İzmir.</text></revision></page>
+      <page><title>Tr:User talk:Alerque</title><ns>0</ns><id>791</id><revision><id>1001</id>
+        <text>Personal discussion.</text></revision></page>
     </mediawiki>""".encode()
     dump = tmp_path / "dump.xml.gz"
     with gzip.open(dump, "wb") as handle:
