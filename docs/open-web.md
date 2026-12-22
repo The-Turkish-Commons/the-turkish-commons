@@ -42,9 +42,9 @@ uv run ttc open-web-capture zemin data/urls/zemin.jsonl data/robots/zemin.txt \
 Each completed page is a closed gzip member in a hidden `.partial` checkpoint. If a request
 fails, rerun the same command with `--resume`; it verifies the URL-list hash, source profile,
 robots snapshot, fetch date and every completed URL before continuing. A changed input requires a
-new output path. Temporary HTTP 429, 500, 502, 503 and 504 responses are retried up to three times
-with backoff, while respecting the source's minimum request interval. Other request failures stop
-the capture and leave the checkpoint resumable.
+new output path. Temporary HTTP 429, 500, 502, 503 and 504 responses, connection errors and
+timeouts are retried up to three times with backoff, while respecting the source's minimum request
+interval. Other request failures stop the capture and leave the checkpoint resumable.
 
 The `html_base64` response payload is compressed in the bundle. The adapter hashes those original
 HTML bytes, extracts main text with the Common Crawl trafilatura settings, and publishes no raw
