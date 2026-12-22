@@ -132,3 +132,31 @@ The raw inputs of those runs go to the private repository (`provenance.md`, "Raw
 The release of the v0.1 test outputs in the workspace covered Wikipedia, Wiktionary and Tatoeba:
 1,885,004 documents in, 1,884,988 out. The 16 copies left out are Tatoeba sentences. It took 3 min
 and at most 1.3 GB of memory.
+
+## Preparing an immutable parent for incremental releases
+
+The first step towards additive releases is to verify the published parent and index its
+already-titled text. Obtain `release.json` and the data shards from a pinned Hub commit,
+or reuse the previously verified local release. Obtain the manifest's SHA-256 from the
+pinned revision independently; do not trust a digest computed solely from an unverified
+local directory.
+
+```bash
+uv run ttc baseline-index data/release/v0.2 data/private/v0.2-index.sqlite \
+  --revision <parent-commit-sha> --manifest-sha256 <trusted-release-json-sha256>
+```
+
+The command checks every manifest-listed corpus file's SHA-256, schema and row count,
+as well as source and subset totals. It does not reprocess parent documents or change
+their bytes. Provenance Parquet files are not corpus shards. The private SQLite index
+stores document IDs, exact text fingerprints and the existing 14 MinHash band hashes
+where applicable. Each shard commits atomically; restarting the same command resumes
+the partial index only for an identical parent and algorithm. Use one builder per index.
+A finished index is never overwritten; remove it explicitly or use a different path
+to rebuild. Keep indexes outside the public release and never upload them.
+
+The index provides read-only candidate lookup: ID, exact titled text, then existing
+LSH band matching (respecting within-source exemptions). LSH is a candidate signal
+and requires review. This command is infrastructure only: the existing `ttc release`
+command does not yet merge an additive release with this index. No Hub publishing
+behaviour changes in this step.
