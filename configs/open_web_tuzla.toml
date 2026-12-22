@@ -1,0 +1,37 @@
+# Dataset descriptions and public portal guides only; no dataset payloads.
+
+source = "open_web_tuzla"
+snapshot = "2026-12-22"
+run_id = "opendata-tuzla-2026-12-22-a"
+version = "v0.2.1-dev"
+data_dir = "../data"
+license_snapshot = "tuzla-license-2026-12-22.html"
+
+[run]
+tasks = 1
+workers = 1
+
+[download]
+min_interval = 10.0
+
+[[inputs]]
+path = "../data/open-web/tuzla-2026-12-22.jsonl.gz"
+
+[[inputs]]
+path = "../data/robots/tuzla-robots-2026-12-22.txt"
+
+[[inputs]]
+path = "../data/license-pages/tuzla-license-2026-12-22.html"
+
+[[inputs]]
+path = "../data/license-pages/tuzla-license-2026-12-22.html.json"
+
+[source_options]
+robots_file = "tuzla-robots-2026-12-22.txt"
+
+[language]
+model = "../models/glotlid/model_v4.bin"
+sha256 = "8885cf6216d3da75aa684fd9f829737f54dc6f26ad865fd1eca85cdbc1358e3c"
+mode = "drop"
+min_score = 0.875
+min_chars = 1
