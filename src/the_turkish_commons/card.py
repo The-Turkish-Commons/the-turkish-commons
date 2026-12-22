@@ -386,6 +386,16 @@ def dataset_card(record: Mapping[str, Any]) -> str:
         "kept, then the one with the smallest ID.",
         *_near_duplicate_lines(record, sources),
     ]
+    if incremental := record.get("incremental"):
+        parent = incremental["parent"]
+        lines.append(
+            f"- Additive release from {parent['name']} (commit `{parent['revision']}`). "
+            f"All {parent['documents']:,} parent documents and shards are unchanged. "
+            f"{incremental['added_documents']:,} documents were added. Parent documents "
+            "always win ID, exact and MinHash candidate matches, regardless of rights priority; "
+            "the stated rights ordering applies within the incoming batch. Parent processing "
+            "and provenance are inherited."
+        )
     lines += _translation_lines(sources)
     lines += _web_lines(record, sources)
     notes = [

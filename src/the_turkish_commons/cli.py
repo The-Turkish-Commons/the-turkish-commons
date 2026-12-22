@@ -23,6 +23,7 @@ from __future__ import annotations
 import argparse
 import datetime as dt
 import json
+import sqlite3
 import sys
 from collections.abc import Sequence
 from pathlib import Path
@@ -42,6 +43,7 @@ from the_turkish_commons.domain_reviews import DEFAULT_PATH as DOMAIN_REVIEWS_PA
 from the_turkish_commons.domain_reviews import export_reviews, load_domain_reviews
 from the_turkish_commons.domain_reviews import summary as domain_summary
 from the_turkish_commons.download import DownloadError
+from the_turkish_commons.incremental import build_incremental_release
 from the_turkish_commons.license_snapshot import fetch_license_snapshot
 from the_turkish_commons.log import configure_logging
 from the_turkish_commons.provenance import ManifestMismatchError, write_json_atomic
@@ -148,6 +150,10 @@ def _parser() -> argparse.ArgumentParser:
         help="domain review records (configs/commoncrawl_domains.toml); needed for web documents, "
         "which are kept only while an accepted review covers them",
     )
+    release.add_argument("--parent", type=Path, help="local pinned parent release")
+    release.add_argument("--parent-revision", help="immutable parent dataset commit SHA")
+    release.add_argument("--parent-manifest-sha256", help="trusted parent manifest SHA-256")
+    release.add_argument("--baseline-index", type=Path, help="completed private parent index")
     baseline = commands.add_parser(
         "baseline-index",
         help="verify a pinned parent release and build a private duplicate index",
@@ -377,16 +383,47 @@ def _release(args: argparse.Namespace) -> int:
     configure_logging()
     try:
         domains = load_domain_reviews(args.domains) if args.domains is not None else None
-        result = build_release(
-            args.processed,
-            args.output,
-            name=args.name,
-            near_duplicates=not args.no_near_duplicates,
-            exempt_sources=frozenset(args.exempt),
-            negative_index=args.negative_index,
-            domains=domains,
+        parent_args = (
+            args.parent,
+            args.parent_revision,
+            args.parent_manifest_sha256,
+            args.baseline_index,
         )
-    except (ReleaseError, DomainReviewError, OSError) as error:
+        if any(value is not None for value in parent_args):
+            if any(value is None for value in parent_args) or args.no_near_duplicates:
+                raise ReleaseError(
+                    "additive releases require all four parent options and near dedup"
+                )
+            result = build_incremental_release(
+                args.processed,
+                args.output,
+                name=args.name,
+                parent_dir=args.parent,
+                parent_revision=args.parent_revision,
+                parent_manifest_sha256=args.parent_manifest_sha256,
+                index=args.baseline_index,
+                exempt_sources=frozenset(args.exempt),
+                negative_index=args.negative_index,
+                domains=domains,
+            )
+        else:
+            result = build_release(
+                args.processed,
+                args.output,
+                name=args.name,
+                near_duplicates=not args.no_near_duplicates,
+                exempt_sources=frozenset(args.exempt),
+                negative_index=args.negative_index,
+                domains=domains,
+            )
+    except (
+        ReleaseError,
+        BaselineError,
+        DomainReviewError,
+        OSError,
+        ValueError,
+        sqlite3.Error,
+    ) as error:
         print(f"ttc: error: {error}", file=sys.stderr)
         return 1
     summary = {"output": str(result.output_dir), "subsets": result.record["subsets"]}
