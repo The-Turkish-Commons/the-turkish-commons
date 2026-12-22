@@ -11,7 +11,7 @@ headers and metadata, and robots rules. The capture file's SHA-256 is recorded i
 | Zemin | `zemin` | CC BY 4.0 | 1 s | Research articles and research notes under `/index.php/pub/article/view/` |
 | Kılavuzlar | `kilavuzlar` | CC BY-SA 4.0 | 1 s | Current guides and guide overviews under `/kilavuzlar/`; archive excluded |
 | Kadıköy | `opendata_kadikoy` | CC BY 4.0 | 1 s | Dataset descriptions and portal guides; API, revisions and history excluded |
-| Konya | `opendata_konya` | CC BY 4.0 | 10 s | Dataset descriptions and portal guides under `/tr/dataset/`, `/tr/pages/`, and `/tr/showcase/`; API, ratings, revisions and history excluded |
+| Konya | `opendata_konya` | CC BY 4.0 | 10 s | Dataset descriptions and portal guides under `/dataset/`, `/pages/`, `/tr/dataset/`, and `/tr/pages/`; API, showcases, ratings, revisions and history excluded |
 | Tuzla | `opendata_tuzla` | CC BY 4.0 | 10 s | Dataset descriptions and portal guides; API, ratings, revisions and history excluded |
 
 The robots snapshot SHA-256 is pinned in `sources/open_web.py`. A changed file fails closed and
@@ -66,7 +66,8 @@ does not fall back to the journal alone.
   extraction. Archived and unverified pages are excluded.
 - Municipal datasets are not ingested as files or rows. Only human-written dataset descriptions
   and portal guidance are considered. Konya's CKAN `#onizleme` section is removed because it
-  contains preview rows. Each page still has to display the matching license mark.
+  contains preview rows. User-submitted showcase stories are excluded. Each page still has to
+  display the matching license mark.
   The capture list must not contain a blocked API, rating, revision or history path. PII masking
   covers email, phone, Turkish identity numbers and IBANs; it does not identify names or addresses.
 - The portals' downloadable open data may contain structured records with different privacy or

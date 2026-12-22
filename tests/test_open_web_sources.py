@@ -172,7 +172,8 @@ def test_kilavuz_archive_path_is_excluded() -> None:
 
 def test_konya_localized_catalog_paths_are_allowed_but_api_is_not() -> None:
     assert PROFILES["konya"].allows_path("/tr/dataset/hastane-yatak-sayilari")
-    assert PROFILES["konya"].allows_path("/tr/showcase/dashboards")
+    assert not PROFILES["konya"].allows_path("/tr/showcase/dashboards")
+    assert not PROFILES["konya"].allows_path("/showcase/dashboards")
     assert not PROFILES["konya"].allows_path("/api/3/action/package_list")
 
 
