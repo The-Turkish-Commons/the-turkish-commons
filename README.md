@@ -10,8 +10,9 @@ which terms it can be reused.
 
 > **Status:** releases are published on Hugging Face as
 > [the-turkish-commons/the-turkish-commons](https://huggingface.co/datasets/the-turkish-commons/the-turkish-commons);
-> the dataset card gives the current version, its sources and counts. The pipelines are under
-> active development.
+> **v0.2 (2026-12-22)** contains 2,077,688 documents and 215,196,102 words from 13 sources.
+> See the [release notes](docs/releases/v0.2.md) and the dataset card for details and limitations.
+> The pipelines are under active development.
 
 ## Principles
 
@@ -43,6 +44,16 @@ The sources of the current release:
 | Turkish Wikibooks | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/legalcode) | `cc_by_sa` |
 | Tatoeba Turkish sentences (per-sentence attribution) | [CC BY 2.0 FR](https://creativecommons.org/licenses/by/2.0/fr/legalcode) | `cc_by` |
 | Turkish Wikisource (original Turkish works by authors who died in 1955 or earlier) | Public domain | `pd_official` |
+| Turkish Wikivoyage | CC BY-SA 4.0 | `cc_by_sa` |
+| PHP manual (Turkish translation) | CC BY 3.0 or later | `cc_by` |
+| Godot documentation (Turkish translation) | CC BY 3.0 | `cc_by` |
+| Comprehensive Rust (Turkish translation) | CC BY 4.0 | `cc_by` |
+| React documentation (Turkish translation) | CC BY 4.0 | `cc_by` |
+| Fedora guides (Turkish translation) | CC BY-SA 3.0 or 4.0 | `cc_by_sa` |
+| Common Crawl (reviewed, allow-listed pilot) | Open license verified per document | By license |
+
+See [OSS documentation](docs/oss-docs.md), [Fedora guides](docs/fedora-docs.md),
+[Wikivoyage](docs/wikivoyage.md) and [Common Crawl](docs/commoncrawl.md) for source-specific rules.
 
 ## Repository layout
 
@@ -65,7 +76,8 @@ configs/       # run configurations (e.g. wikipedia_tr.toml)
 
 Data never lives in this repository. On processing hosts it is kept under `data/raw/`,
 `data/interim/` and `data/processed/`, kept strictly separate. The raw inputs behind each release
-are archived in a private Hugging Face repository (`docs/provenance.md`).
+are archived in a private Hugging Face repository (`docs/provenance.md`); the v0.2 release notes
+and dataset provenance describe the two reconstructed archives and their verification limits.
 
 ## Development
 
