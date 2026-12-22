@@ -35,6 +35,10 @@ The earlier Ulakbilge rejection cited a 2 October 2026 license start date from a
 
 Primary pages checked: [open-access policy](https://ulakbilge.com/en/acik-erisim-politikasi), [publication policy](https://ulakbilge.com/tr/yayin-politikasi), [copyright and licensing](https://ulakbilge.com/tr/telif-hakki-ve-lisans), [issue 98](https://ulakbilge.com/tr/issue/view/358), and a [sample article](https://ulakbilge.com/tr/article/view/3320). The AI policy requires authors to disclose generative AI use for writing or translation; it is a publication-integrity policy, not an AI training opt-out.
 
+The Tuzla capture contained 92 portal pages. The portal-wide license page says CC BY 4.0, but 91 captured pages marked only generic CC BY without a version and the FAQ had no license mark. The page-level gate requires the same explicit license mark as the reviewed source profile, so all 92 were rejected and no Tuzla document enters v0.2.1. This does not change the site's review status or relax the page-level rule; a later capture can include pages that display CC BY 4.0 explicitly.
+
+The first Konya processing pass showed that its CKAN `#onizleme` blocks contain preview rows, not just descriptions; sampled rows included names and postal addresses. Those rows are out of scope and the first processed Konya Parquet file must not be published. The adapter now removes the whole `#onizleme` block from dataset descriptions, and Konya must be reprocessed and sampled again before release. Kadıköy's `section#dataset-resources` table contains catalog metadata, not resource rows; it remains in scope.
+
 The adapter rechecks robots for the exact requested path and current source profile. Any changed
 snapshot fails closed until the review and hash are updated. The files are not included in the
 public corpus; their hashes and the run manifests are.
