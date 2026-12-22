@@ -28,6 +28,7 @@ from collections.abc import Sequence
 from pathlib import Path
 from typing import Any
 
+from the_turkish_commons.baseline import BaselineError, build_baseline_index, verify_baseline
 from the_turkish_commons.commoncrawl.client import CommonCrawlClient, CommonCrawlError
 from the_turkish_commons.commoncrawl.index import ScanError, measure_footers, scan_turkish
 from the_turkish_commons.commoncrawl.inputs import fetch_records, write_inputs
@@ -147,6 +148,14 @@ def _parser() -> argparse.ArgumentParser:
         help="domain review records (configs/commoncrawl_domains.toml); needed for web documents, "
         "which are kept only while an accepted review covers them",
     )
+    baseline = commands.add_parser(
+        "baseline-index",
+        help="verify a pinned parent release and build a private duplicate index",
+    )
+    baseline.add_argument("parent", type=Path, help="local published release directory")
+    baseline.add_argument("output", type=Path, help="private SQLite index to create")
+    baseline.add_argument("--revision", required=True, help="immutable parent dataset commit SHA")
+    baseline.add_argument("--manifest-sha256", required=True, help="trusted release.json SHA-256")
     negative = commands.add_parser(
         "negative-index",
         help="hash texts that v0.1 left out on purpose, for the release's negative index",
@@ -385,6 +394,20 @@ def _release(args: argparse.Namespace) -> int:
     return 0
 
 
+def _baseline_index(args: argparse.Namespace) -> int:
+    configure_logging()
+    try:
+        baseline = verify_baseline(
+            args.parent, revision=args.revision, manifest_sha256=args.manifest_sha256
+        )
+        summary = build_baseline_index(baseline, args.output)
+    except (BaselineError, OSError, ValueError) as error:
+        print(f"ttc: error: {error}", file=sys.stderr)
+        return 1
+    print(json.dumps(summary, indent=2))
+    return 0
+
+
 def _negative_index(args: argparse.Namespace) -> int:
     configure_logging()
     inputs = []
@@ -519,6 +542,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         return _fedora(args)
     if args.command == "release":
         return _release(args)
+    if args.command == "baseline-index":
+        return _baseline_index(args)
     if args.command == "negative-index":
         return _negative_index(args)
     if args.command == "review-sample":
