@@ -13,6 +13,10 @@ converted to plain text; templates, comments, files, images and categories are r
 explicit nonfree, NC/ND, CC0, GFDL or other CC BY-SA version templates are rejected. The text is
 then passed through the standard PII, language, quality and deduplication stages.
 
+Namespace-0 pages under `Tr:User:` and `Tr:User talk:` are excluded. A sampled user profile
+contained a personal website and location, so profile and discussion pages are outside the corpus
+scope even when they appear beneath the Turkish title prefix.
+
 The wiki license page warns that individual pages may carry other licenses and that media can
 have separate rights. The reader therefore rejects common explicit exception templates and does
 not extract media. That rule cannot establish the rights of unattributed quotations or copied text

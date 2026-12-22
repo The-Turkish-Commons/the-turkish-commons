@@ -2,7 +2,7 @@
 
 source = "openstreetmap_wiki"
 snapshot = "2026-12-01"
-run_id = "openstreetmap-wiki-2026-12-22-a"
+run_id = "openstreetmap-wiki-2026-12-22-b"
 version = "v0.2.1-dev"
 data_dir = "../data"
 license_snapshot = "osm-wiki-license-2026-12-22.html"
