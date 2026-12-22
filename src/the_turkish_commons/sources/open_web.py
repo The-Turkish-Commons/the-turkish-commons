@@ -175,10 +175,8 @@ PROFILES: Mapping[str, OpenWebProfile] = {
         path_prefixes=(
             "/dataset/",
             "/pages/",
-            "/showcase/",
             "/tr/dataset/",
             "/tr/pages/",
-            "/tr/showcase/",
             "/tr/faq",
             "/tr/user-guide",
         ),
