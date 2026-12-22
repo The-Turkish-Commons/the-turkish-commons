@@ -34,6 +34,7 @@ import contextlib
 import gzip
 import json
 import logging
+import sqlite3
 from collections import Counter
 from collections.abc import Iterator
 from dataclasses import dataclass
@@ -45,6 +46,7 @@ import numpy as np
 import pyarrow as pa
 import pyarrow.parquet as pq
 
+from the_turkish_commons.baseline import BaselineMatch, find_match
 from the_turkish_commons.card import dataset_card
 from the_turkish_commons.core.domains import DomainReviews
 from the_turkish_commons.core.licenses import license_rule
@@ -68,6 +70,7 @@ DUPLICATE_REASON = "exact_duplicate"
 NEAR_DUPLICATE_REASON = "near_duplicate"
 EXCLUDED_REASON = "matches_excluded_text"
 NOT_APPROVED_REASON = "not_approved"
+BASELINE_REASONS = ("baseline_id", "baseline_exact", "baseline_near")
 REVIEW_SHARE = 0.10
 """A source that loses more than this share of its documents to near-duplicates gets 20 of
 its clusters listed for a hand check (plan §8.1)."""
@@ -94,6 +97,7 @@ def build_release(
     exempt_sources: frozenset[str] = frozenset(),
     negative_index: Path | None = None,
     domains: DomainReviews | None = None,
+    parent_index: sqlite3.Connection | None = None,
 ) -> ReleaseResult:
     """Title, deduplicate and copy the processed documents into a release directory."""
     inputs = _inputs(processed_dir)
@@ -105,10 +109,16 @@ def build_release(
     keepers: dict[bytes, tuple[int, str]] = {}
     withdrawn: dict[str, str] = {}
     """Web documents no accepted review covers any more: ``id -> registered domain``."""
+    parent_matches: dict[str, BaselineMatch] = {}
+    incoming_ids: set[str] = set()
     for path in inputs:
         columns = ["id", "title", "text", "rights_basis", "source_id", "license", "url", "snapshot"]
         for row in _rows(path, columns):
             _check_place(path, row)
+            if parent_index is not None:
+                if row["id"] in incoming_ids:
+                    raise ReleaseError(f"repeated incoming document ID: {row['id']}")
+                incoming_ids.add(row["id"])
             if row["source_id"] in WEB_SOURCES:
                 if domains is None:
                     raise ReleaseError(
@@ -118,7 +128,19 @@ def build_release(
                     review = domains.for_url(row["url"])
                     withdrawn[row["id"]] = review.domain if review is not None else ""
                     continue
-            key = text_key(titled_text(row["title"], row["text"]))
+            text = titled_text(row["title"], row["text"])
+            if parent_index is not None:
+                match = find_match(
+                    parent_index,
+                    doc_id=row["id"],
+                    source=row["source_id"],
+                    text=text,
+                    exempt_sources=exempt_sources,
+                )
+                if match is not None:
+                    parent_matches[row["id"]] = match
+                    continue
+            key = text_key(text)
             order = keep_order(row["rights_basis"], row["id"])
             if key not in keepers or order < keepers[key]:
                 keepers[key] = order
@@ -130,6 +152,7 @@ def build_release(
         inputs, keepers, near_duplicates, exempt_sources, negative_index
     )
 
+    baseline_counts: Counter[str] = Counter()
     counts: Counter[tuple[str, str, str]] = Counter()
     characters: Counter[tuple[str, str]] = Counter()
     flags: Counter[tuple[str, str]] = Counter()
@@ -148,6 +171,7 @@ def build_release(
                 NEAR_DUPLICATE_REASON,
                 EXCLUDED_REASON,
                 NOT_APPROVED_REASON,
+                *(BASELINE_REASONS if parent_index is not None else ()),
             )
         }
         for path in inputs:
@@ -167,6 +191,17 @@ def build_release(
                         if row["id"] in withdrawn:
                             reason, detail = NOT_APPROVED_REASON, withdrawn[row["id"]]
                             counter = "not_approved"
+                        elif row["id"] in parent_matches:
+                            parent_match = parent_matches[row["id"]]
+                            reason, detail = parent_match.reason, parent_match.document_id
+                            counter = (
+                                "near_duplicates" if reason == "baseline_near" else "duplicates"
+                            )
+                            baseline_counts[reason] += 1
+                            if reason == "baseline_near":
+                                sample = clusters.setdefault(source, [])
+                                if len(sample) < REVIEW_CLUSTERS:
+                                    sample.append([detail, row["id"]])
                         elif key in written or row["id"] != keepers[key][1]:
                             reason, detail = DUPLICATE_REASON, keepers[key][1]
                             counter = "duplicates"
@@ -253,6 +288,8 @@ def build_release(
             "review": _review_needed(counts, clusters),
         },
     }
+    if parent_index is not None:
+        record["baseline_matches"] = dict(sorted(baseline_counts.items()))
     write_json_atomic(partial / "release.json", record)
     (partial / "README.md").write_text(dataset_card(record), encoding="utf-8")
     partial.rename(output_dir)

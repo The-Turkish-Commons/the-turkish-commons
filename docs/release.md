@@ -160,3 +160,42 @@ LSH band matching (respecting within-source exemptions). LSH is a candidate sign
 and requires review. This command is infrastructure only: the existing `ttc release`
 command does not yet merge an additive release with this index. No Hub publishing
 behaviour changes in this step.
+
+## Additive releases (phase 4)
+
+An additive release appends **new source IDs only** to a pinned, near-deduplicated published
+release. Download the complete parent directory, including release metadata, rejection logs and
+public provenance, at its immutable Hub commit. Record the trusted manifest SHA-256 separately.
+Use a private, resumable SQLite baseline index:
+
+```bash
+uv run ttc baseline-index data/release/v0.2 data/private/v0.2.sqlite \
+  --revision "$PARENT_COMMIT" --manifest-sha256 "$PARENT_MANIFEST_SHA256"
+uv run ttc release data/processed/v0.2.1-dev data/release/v0.2.1 --name v0.2.1 \
+  --parent data/release/v0.2 --parent-revision "$PARENT_COMMIT" \
+  --parent-manifest-sha256 "$PARENT_MANIFEST_SHA256" \
+  --baseline-index data/private/v0.2.sqlite --domains configs/commoncrawl_domains.toml
+uv run ttc provenance data/release/v0.2.1 data/release/v0.2.1/provenance/v0.2.1 \
+  --run data/interim/NEW_SOURCE/RUN_ID
+bash scripts/publish-release.sh data/release/v0.2.1 --check-only
+```
+
+Each parent shard is copied byte for byte and checked against its pinned digest. Only incoming
+documents are titled and filtered; parent matches always win (ID, exact text, or MinHash band
+candidate). These decisions are recorded separately in text-free rejection logs. The manifest
+records the parent identity, archived manifest, incoming sources and shard list, added documents
+and baseline matches. Existing source statistics, rejection logs and public provenance are
+carried forward. Run provenance collection only for new sources. Review the incoming
+near-duplicate candidates before publication; MinHash band collisions are not measured similarity.
+
+The parent cannot be overwritten. A failed assembly leaves the private index reusable and no
+published output. Assembly itself restarts on failure. Allow disk space for the complete parent
+and the incoming release. New web sources require the parent's negative index if used; current
+domain reviews must still approve all parent web documents. Source refreshes, a changed schema,
+takedowns and corrections require a separate corrective full release, not this additive route.
+
+When explicitly ready to publish, run the same script without `--check-only`. The additive
+publication path verifies Hub HEAD and the pinned parent manifest and shards, then creates a
+single compare-and-swap Hub commit containing only new shards, metadata, rejection history and
+new provenance. It never deletes a parent shard. Tag the parent separately if desired. The
+private SQLite index and raw/intermediate texts must not be copied into the public release.

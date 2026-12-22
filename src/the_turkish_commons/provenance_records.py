@@ -110,7 +110,14 @@ def build_provenance(
             files.append({**entry, "sha256": side.sha256})
 
     name = str(release["name"])
-    (partial / "README.md").write_text(_readme(name, runs, withheld), encoding="utf-8")
+    readme = _readme(name, runs, withheld)
+    if incremental := release.get("incremental"):
+        readme += (
+            "\nThis records only newly added sources. Previous runs remain under "
+            "`provenance/`; the pinned parent release manifest is at "
+            f"`{incremental['parent']['manifest_path']}`.\n"
+        )
+    (partial / "README.md").write_text(readme, encoding="utf-8")
     sums = sorted(path for path in partial.rglob("*") if path.is_file())
     (partial / "SHA256SUMS").write_text(
         "".join(f"{sha256_file(path)}  {path.relative_to(partial).as_posix()}\n" for path in sums),
@@ -177,6 +184,11 @@ def _check_runs(release: dict[str, Any], runs: Sequence[Run]) -> None:
                 f"but the release was built from {version!r}"
             )
     released = {str(entry["source_id"]) for entry in release["sources"]}
+    if incremental := release.get("incremental"):
+        added = set(incremental["added_sources"])
+        if not added or not added <= released:
+            raise ProvenanceError("invalid additive source list")
+        released = added
     given = [run.source_id for run in runs]
     twice = sorted({source for source in given if given.count(source) > 1})
     if twice:
