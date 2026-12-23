@@ -244,6 +244,7 @@ data protection law (KVKK).
 The `mask_pii` step replaces:
 
 - e-mail addresses with `<EMAIL>`,
+- ORCID iDs that pass the ISO 7064 MOD 11-2 check, with their `orcid.org` address, with `<ORCID>`,
 - IBANs that pass the mod-97 check with `<IBAN>`,
 - TC identity numbers that pass the checksum with `<TCKN>`,
 - Turkish landline and mobile numbers with `<PHONE>`. Corporate (0850), toll-free (0800) and
