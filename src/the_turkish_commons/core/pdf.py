@@ -43,6 +43,9 @@ PDF_SIGNATURE = b"%PDF-"
 HYPHEN_FLAG = "\x02"
 GARBLED_MAX = 0.005
 """Share of broken characters above which a document's text is rejected (``garbled_text``)."""
+LETTER_SHARE_MIN = 0.5
+"""Text whose non-space characters are less than half letters is a broken character map (glyphs
+read as punctuation and digits) and counts as fully garbled."""
 MIN_TEXT_CHARS = 200
 """Fewer extracted characters than this per page, on average, means no usable text layer."""
 REPEATED_SHARE = 0.4
@@ -261,6 +264,39 @@ def remove_tables(lines: Sequence[PdfLine]) -> tuple[list[PdfLine], int]:
     return kept, removed
 
 
+_CONTACT = re.compile(
+    r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+|\bORC[İI]D\b|orcid\.org|"
+    r"\b(?:e-?mail|e-?posta|elmek)\s*:",
+    re.I,
+)
+_AFFILIATION = re.compile(
+    r"Üniversite|University|Universit[äé]t?|Fakülte|Faculty|Enstitü|Institut|Bölümü|Department|"
+    r"Anabilim|Yüksekokul|School\s+of|College|Lisansüstü|\b(?:Prof|Doç|Dr|Arş\.?\s*Gör|"
+    r"Öğr\.?\s*(?:Gör|Üyesi)|Assoc|Asst|Lecturer|Research\s+Assistant|Öğrencisi|Student)\b",
+    re.I,
+)
+AUTHOR_LINE_MAX = 200
+"""Longer lines are body text even when they mention an address or an affiliation."""
+_AUTHOR_CONTEXT = 3
+"""Affiliation lines up to this many lines above a contact line belong to its block."""
+
+
+def remove_author_lines(lines: Sequence[PdfLine]) -> tuple[list[PdfLine], int]:
+    """Drop author information: short lines with an e-mail address, an ORCID or a contact label,
+    and the affiliation lines (university, faculty, title) directly above them."""
+    short = [len(line.text) <= AUTHOR_LINE_MAX for line in lines]
+    drop = {i for i, line in enumerate(lines) if short[i] and _CONTACT.search(line.text)}
+    for index in sorted(drop):
+        for offset in range(1, _AUTHOR_CONTEXT + 1):
+            other = index - offset
+            if other < 0 or other in drop:
+                continue
+            if not (short[other] and _AFFILIATION.search(lines[other].text)):
+                break
+            drop.add(other)
+    return [line for i, line in enumerate(lines) if i not in drop], len(drop)
+
+
 def _is_heading(text: str) -> bool:
     stripped = text.replace(HYPHEN_FLAG, "").strip()
     return len(stripped) <= 60 and bool(
@@ -331,6 +367,8 @@ def article_text(pages: Sequence[PdfPage]) -> ArticleText:
         removed["footnote"] += len(notes)
         lines, tables = remove_tables(lines)
         removed["table_or_caption"] += tables
+        lines, authors = remove_author_lines(lines)
+        removed["author_info"] += authors
         paragraphs.append(join_lines([line.text for line in lines]))
     text = _join_pages(paragraphs)
     return ArticleText(text, len(pages), {key: value for key, value in removed.items() if value})
@@ -403,6 +441,53 @@ _DECLARATION = re.compile(
 funding, thanks): article apparatus, removed whatever their length."""
 _METADATA_MAX = 400
 """Longer paragraphs are body text even if they mention one of the metadata words."""
+_INFORMANTS = re.compile(
+    r"^(?:\d+\.?\s*)?(?:Kaynak\s+Ki[şs]iler|KAYNAK\s+Kİ[ŞS]İLER|Kaynak\s+Ki[şs]i\s+Listesi|"
+    r"Görüşülen\s+Ki[şs]iler|GÖRÜŞÜLEN\s+Kİ[ŞS]İLER|Derleme\s+Yapılan\s+Ki[şs]iler|Informants|"
+    r"INFORMANTS)\b"
+)
+"""A list of the people interviewed in fieldwork (names, ages, places): removed like the
+references when it comes in the last part of the article."""
+_INFORMANTS_FROM = 0.6
+"""Share of the text that must come before an informant list for it to count as one."""
+_INFORMANT_FIELD = re.compile(
+    r"Kaynak\s+Ki[şs]i(?:si)?\s*:\s*.{0,150}?"
+    r"(?=\s*(?:Görüşme\s+Tarihi|Derleme\s+Tarihi|Derleyen|Tarih\s*:)|\n|$)"
+)
+"""An informant named in a catalogue entry (``Kaynak Kişi: name, age, birthplace``)."""
+_REFERENCE_ENTRY = re.compile(
+    r"[A-ZÇĞİÖŞÜÂÎÛ][^\s,()]{1,30}, (?:[A-ZÇĞİÖŞÜÂÎÛ]\.\s?)+"
+    r"(?:,? (?:&|ve|and|cana) [^()]{1,60})?\s?\((?:\d{4}[a-z]?|t\.y\.|n\.d\.)\)[.:]"
+)
+_TAIL_REFERENCES_MIN = 5
+_TAIL_REFERENCES_SPACING = 350
+"""A reference list without a heading: from some entry ``Surname, A. (2020).`` to the end of the
+text, at least this many entries and at most this many characters per entry on average. When
+such a run starts in the first half of the text, the article is itself a bibliography (a
+literature survey) and nothing is cut."""
+_TAIL_REFERENCES_FROM = 0.5
+
+
+def _drop_trailing_heading(text: str) -> str:
+    """Remove the capitalised words (``KAYNAKÇA``, ``LITERATURE``) at the end of ``text``."""
+    words = text.rstrip().split(" ")
+    while words and len(words[-1].strip(".:")) >= 2 and words[-1].strip(".:").isupper():
+        words.pop()
+    return " ".join(words).rstrip()
+
+
+def _cut_tail_references(text: str) -> tuple[str, bool]:
+    """Cut a reference list that has no recognised heading from the end of the text, with the
+    capitalised heading words just before it."""
+    starts = [match.start() for match in _REFERENCE_ENTRY.finditer(text)]
+    for number, start in enumerate(starts):
+        count = len(starts) - number
+        spacing = (len(text) - start) / count
+        if count >= _TAIL_REFERENCES_MIN and spacing <= _TAIL_REFERENCES_SPACING:
+            if start < len(text) * _TAIL_REFERENCES_FROM:
+                return text, False  # the article itself is a bibliography: kept whole
+            return _drop_trailing_heading(text[:start]), True
+    return text, False
 
 
 def strip_apparatus(text: str) -> tuple[str, dict[str, int]]:
@@ -421,7 +506,14 @@ def strip_apparatus(text: str) -> tuple[str, dict[str, int]]:
     kept: list[str] = []
     skipping: str | None = None
     skipped = 0
+    total = sum(len(paragraph) for paragraph in paragraphs)
+    seen = 0
     for paragraph in paragraphs:
+        seen += len(paragraph)
+        if _INFORMANTS.match(paragraph) and seen - len(paragraph) >= total * _INFORMANTS_FROM:
+            skipping = "informants"
+            removed["informants"] += 1
+            continue
         if _REFERENCES.match(paragraph) or _REFERENCES.match(paragraph.split("\n")[0]):
             skipping = "references"
             removed["references"] += 1
@@ -450,10 +542,10 @@ def strip_apparatus(text: str) -> tuple[str, dict[str, int]]:
                 ):
                     skipping = None
                 continue
-        if skipping in ("references", "extended_abstract"):
+        if skipping in ("references", "extended_abstract", "informants"):
             if skipping == "extended_abstract" and _SECTION_START.match(paragraph):
                 skipping = None
-            elif skipping == "references" and _EXTENDED.match(paragraph):
+            elif skipping in ("references", "informants") and _EXTENDED.match(paragraph):
                 skipping = "extended_abstract"
                 removed["extended_abstract"] += 1
                 continue
@@ -466,8 +558,15 @@ def strip_apparatus(text: str) -> tuple[str, dict[str, int]]:
         if len(paragraph) <= _METADATA_MAX and _METADATA.search(paragraph):
             removed["metadata"] += 1
             continue
+        fields = len(_INFORMANT_FIELD.findall(paragraph))
+        if fields:
+            removed["informant_field"] += fields
+            paragraph = _INFORMANT_FIELD.sub("", paragraph)
         kept.append(paragraph)
-    return "\n\n".join(kept), {key: value for key, value in removed.items() if value}
+    text, cut = _cut_tail_references("\n\n".join(kept))
+    if cut:
+        removed["references"] += 1
+    return text, {key: value for key, value in removed.items() if value}
 
 
 # -- characters -------------------------------------------------------------------------------
@@ -483,9 +582,11 @@ _PRIVATE_USE = re.compile("[\ue000-\uf8ff]")
 def garbled_ratio(text: str) -> float:
     """Share of broken characters: ``(cid:N)`` codes, control characters, private-use and
     replacement characters, Latin-5 confusion letters and letters spelled with a digit
-    (``Der1isi``), per letter of the text."""
+    (``Der1isi``), per letter of the text; 1.0 when less than half of the visible characters
+    are letters."""
     letters = sum(char.isalpha() for char in text)
-    if not letters:
+    visible = sum(not char.isspace() for char in text)
+    if not letters or letters < visible * LETTER_SHARE_MIN:
         return 1.0
     bad = (
         len(_CID.findall(text)) * 3
