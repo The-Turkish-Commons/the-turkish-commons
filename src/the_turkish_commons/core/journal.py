@@ -39,7 +39,7 @@ notes: book reviews, review articles, editorials, interviews, translations, docu
 notices, corrections, obituaries and news."""
 
 RESEARCH_SECTION = re.compile(
-    r"^(?:makaleler|makale|araştırma\s+makalesi|araştırma\s+makaleleri|hakemli\s+araştırma\s+"
+    r"^(?:makaleler\s*\((?:dosya|özel\s+sayı|special\s+issue)\)|makaleler|makale|araştırma\s+makalesi|araştırma\s+makaleleri|hakemli\s+araştırma\s+"
     r"makalesi|araştırma\s+notu|araştırma\s+notları|research\s+articles?|research\s+article\s*"
     r"\(general\s+section\)|research\s+notes?|articles?)$",
     re.I,
