@@ -56,7 +56,8 @@ def _page_lines(page: Any) -> list[dict[str, Any]]:
 
         for index in range(textpage.count_chars()):
             code = pdfium_c.FPDFText_GetUnicode(textpage.raw, index)
-            char = chr(code) if 0 < code < 0x110000 else "\ufffd"
+            # lone surrogates and out-of-range codes cannot be encoded: they count as broken
+            char = chr(code) if 0 < code < 0x110000 and not 0xD800 <= code <= 0xDFFF else "\ufffd"
             if char == "\n":
                 close()
                 continue
@@ -113,7 +114,7 @@ def main() -> int:
         result = read(data, max_pages)
     except Exception as error:
         result = {"error": "unreadable", "detail": f"{type(error).__name__}: {error}"[:300]}
-    sys.stdout.write(json.dumps(result, ensure_ascii=False))
+    sys.stdout.buffer.write(json.dumps(result, ensure_ascii=False).encode("utf-8", "replace"))
     return 0
 
 

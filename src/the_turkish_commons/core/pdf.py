@@ -534,22 +534,29 @@ _AI_TOOL = (
     r"ChatGPT|GPT-?\d|Gemini|Claude|Copilot|DeepL|Bard|LLM|büyük\s+dil\s+model|"
     r"large\s+language\s+model|language\s+model)"
 )
+_TR_SELF = r"(?:\bbu|işbu)\s+(?:makale|çalışma|araştırma|metin|yazı|eser|çeviri)\w*"
+_TR_DONE = (
+    r"(?:yazılmış|çevrilmiş|tercüme\s+edilmiş|üretilmiş|oluşturulmuş|hazırlanmış|kaleme\s+alınmış)"
+    r"(?:tır|tir|tur|tür|dır|dir|dur|dür)\b"
+)
 _AI_MADE_TR = re.compile(
-    rf"{_AI_TOOL}[^.]{{0,120}}?(?:ile|kullanılarak|yardımıyla|aracılığıyla|tarafından)[^.]{{0,60}}?"
-    r"(?:üretil|oluşturul|yazıl|çevril|tercüme\s+edil)",
+    rf"{_TR_SELF}[^.]{{0,160}}?{_AI_TOOL}[^.]{{0,80}}?"
+    r"(?:ile|kullanılarak|yardımıyla|aracılığıyla|tarafından)[^.]{0,60}?" + _TR_DONE,
     re.I,
 )
+"""The article says of itself, with a finite verb, that its text was written, translated or
+produced with an AI tool ("Bu makale ChatGPT kullanılarak çevrilmiştir"). A participle
+("yapay zekâ ile oluşturulan metinler") is about other texts and does not count."""
 _AI_MADE_EN = re.compile(
-    rf"(?:generated|written|translated|produced|drafted)\s+(?:entirely\s+|fully\s+|partly\s+)?"
-    rf"(?:by|with|using|through)\s+[^.]{{0,40}}?{_AI_TOOL}",
+    rf"\b(?:this|the)\s+(?:article|paper|manuscript|text|translation|study)\b[^.]{{0,60}}?"
+    r"\b(?:was|were|has\s+been|have\s+been|is)\s+(?:\w+\s+){0,2}?"
+    rf"(?:generated|written|translated|produced|drafted)\s+(?:by|with|using|through)\s+"
+    rf"[^.]{{0,40}}?{_AI_TOOL}"
+    rf"|\b(?:we|the\s+authors?)\s+(?:used|employed|utili[sz]ed)\s+[^.]{{0,40}}?{_AI_TOOL}"
+    r"[^.]{0,40}?\bto\s+(?:write|translate|generate|draft|produce)\b",
     re.I,
 )
-_SELF = re.compile(
-    r"\bbu\s+(?:makale|çalışma|araştırma|metin|yazı|eser)|makalenin|çalışmanın|metnin|"
-    r"yazar(?:lar)?(?:ın|ımız)?\s|tarafımızca|\bthis\s+(?:article|paper|manuscript|study|text|work)|"
-    r"\bthe\s+authors?\b|\bwe\b|\bI\b",
-    re.I,
-)
+_ABOUT_IMAGES = re.compile(r"görsel|resim|fotoğraf|şekil|image|figure|illustration|picture", re.I)
 _NEGATION = re.compile(
     r"kullanılmamış|kullanılmadı|kullanılmamaktadır|yararlanılmamış|başvurulmamış|"
     r"bulunmamaktadır|yoktur|\bnot\b|\bno\b|\bnever\b|\bwithout\b|\bnone\b",
@@ -558,11 +565,12 @@ _NEGATION = re.compile(
 
 
 def ai_generation_statement(text: str) -> str | None:
-    """The sentence in which the article states that it was itself generated or translated with
-    AI, or None. The sentence must refer to the article or its authors (a study about AI does
-    not count), and statements that AI was not used do not count."""
+    """The sentence in which the article states that its own text was generated, written or
+    translated with AI, or None. The statement must be about the article itself (a study about
+    AI-generated texts, or AI-made images in an article, does not count), and statements that AI
+    was not used do not count."""
     for sentence in re.split(r"(?<=[.!?])\s+", text):
         made = _AI_MADE_TR.search(sentence) or _AI_MADE_EN.search(sentence)
-        if made and _SELF.search(sentence) and not _NEGATION.search(sentence):
+        if made and not _NEGATION.search(sentence) and not _ABOUT_IMAGES.search(made.group()):
             return sentence.strip()[:300]
     return None
