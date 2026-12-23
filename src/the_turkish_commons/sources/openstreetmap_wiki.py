@@ -54,18 +54,70 @@ def _text(element: ET.Element | None) -> str | None:
     return None if element is None else element.text
 
 
+# Narrow, explicit translation disclosures; lack of a signal remains unknown.
+_TRANSLATION_DISCLOSURE = re.compile(
+    r"(?i)Türkçe (?:bir )?(?:çevirisi|özeti)dir|"
+    r"İngilizce sayfanın (?:birebir )?(?:kopyası|çevirisi)dır|"
+    r"this page (?:is|was) (?:a |the )?translation of"
+)
+_MACHINE_TRANSLATION_DISCLOSURE = re.compile(
+    r"(?i)bu (?:sayfa|metin) (?:makine|otomatik) çevirisi(?:dir)?|"
+    r"bu (?:sayfa|metin) otomatik olarak çevrilmiştir|"
+    r"this page (?:is|was) (?:machine|automatically) translated"
+)
+_TRANSLATION_TEMPLATES = frozenset({"translated page", "translated from", "çeviri sayfası"})
+_MACHINE_TRANSLATION_TEMPLATES = frozenset(
+    {"machine translation", "machine translated", "otomatik çeviri"}
+)
+_REMOVED = "\ue000"
+_RESIDUAL_MARKUP = re.compile(r"\[\[|\]\]|\{\{|\}\}|<\/?(?:nowiki|ref|gallery)\b", re.I)
+
+
+def _translation_mark(raw: str) -> bool | None:
+    if _MACHINE_TRANSLATION_DISCLOSURE.search(raw):
+        raise ValueError("machine_generated")
+    code = mwparserfromhell.parse(raw)
+    names = {str(t.name).replace("_", " ").strip().casefold() for t in code.filter_templates()}
+    if names & _MACHINE_TRANSLATION_TEMPLATES:
+        raise ValueError("machine_generated")
+    if names & _TRANSLATION_TEMPLATES:
+        return True
+    return True if _TRANSLATION_DISCLOSURE.search(raw) else None
+
+
 def _clean_wikitext(raw: str) -> str:
     code = mwparserfromhell.parse(raw)
-    for template in list(code.filter_templates(recursive=True)):
-        name = str(template.name).strip()
-        if _NONFREE_TEMPLATE.search(name):
+    templates = list(code.filter_templates(recursive=True))
+    for template in templates:
+        if _NONFREE_TEMPLATE.search(str(template.name).strip()):
             raise ValueError("explicit_nonfree_template")
+    # Mark omitted inline constructs and drop the affected line rather than mutilate prose.
+    for template in templates:
+        if code.contains(template):
+            code.replace(template, _REMOVED)
+    for tag in list(code.filter_tags(recursive=True)):
+        if str(tag.tag).strip().lower() == "ref" and code.contains(tag):
+            code.remove(tag)
+            continue
+        if str(tag.tag).strip().lower() in {
+            "nowiki",
+            "gallery",
+            "math",
+            "syntaxhighlight",
+            "source",
+            "code",
+        } and code.contains(tag):
+            code.replace(tag, _REMOVED)
     for link in list(code.filter_wikilinks(recursive=True)):
         target = str(link.title).strip().lower()
         if target.startswith(("file:", "image:", "category:", "kategoria:", "dosya:")):
             code.remove(link)
     cleaned = code.strip_code(normalize=True, collapse=True)
-    return "\n".join(line.rstrip() for line in cleaned.splitlines()).strip()
+    return "\n".join(
+        line.rstrip()
+        for line in cleaned.splitlines()
+        if _REMOVED not in line and not _RESIDUAL_MARKUP.search(line)
+    ).strip()
 
 
 class OpenStreetMapWikiReader(JsonlReader):
@@ -184,6 +236,7 @@ class OpenStreetMapWikiReader(JsonlReader):
         }
         document = Document(text="", id=document_id(SOURCE_ID, source_doc_id), metadata=metadata)
         try:
+            document.metadata["is_translation"] = _translation_mark(raw)
             document.text = _clean_wikitext(raw)
         except ValueError as error:
             mark_rejected(document, READER_STEP, str(error), None)

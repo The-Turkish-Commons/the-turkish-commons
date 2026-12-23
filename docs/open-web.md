@@ -62,13 +62,16 @@ does not fall back to the journal alone.
   with participant-level personal data are outside the selected kinds. The editor's AI policy is
   about manuscript review and editorial use; it is not treated as an AI-training opt-out.
 - Kılavuzlar says the guide text is CC BY-SA 4.0 and the site's code is GPL-3.0-or-later. The
-  adapter extracts rendered text only and removes `pre`, `code`, `kbd` and `samp` elements before
-  extraction. Archived and unverified pages are excluded.
+  adapter removes code blocks and prose/list/table blocks containing inline code rather than
+  leaving broken sentences. Adjacent code introductions ending in a colon are removed; unknown
+  inline code contexts fail closed. No replacement code is fabricated. Archived and unverified pages are excluded.
 - Municipal datasets are not ingested as files or rows. Only human-written dataset descriptions
   and portal guidance are considered. Konya dataset descriptions are extracted only from the verified
   `kv-detail-head__d` class; missing or ambiguous fields are rejected without fallback.
-  Preview rows, tables, navigation, duplicate page headings and resource filenames are excluded. Konya's
-  repetition check uses the standard top-n-gram thresholds only for n-grams that occur more
+  Kadıköy dataset descriptions are extracted only from the unique CKAN `notes` field,
+  excluding resource-level notes, empty fields and title-only text. The 2026-12-23 capture had
+  119 nonempty notes among 161 dataset pages. Preview rows, tables, navigation, duplicate page
+  headings and resource filenames are excluded. Both municipal catalog sources' repetition checks use the standard top-n-gram thresholds only for n-grams that occur more
   than once: a single occurrence is not repetition. Other repetition gates and all other
   sources' quality rules are unchanged. User-submitted showcase stories are excluded. Each page still has to
   display the matching license mark.
