@@ -304,6 +304,64 @@ SOURCES: Mapping[str, SourceInfo] = {
     ),
 }
 
+
+_JOURNALS: tuple[tuple[str, str, str], ...] = (
+    (
+        "dede_korkut",
+        "Dede Korkut Türk Dili ve Edebiyatı Araştırmaları Dergisi",
+        "dedekorkutdergisi.com.tr",
+    ),
+    ("nesir", "Nesir: Journal of Literary Studies", "nesirdergisi.com"),
+    (
+        "language_and_awareness",
+        "International Journal of Language and Awareness",
+        "journals.gen.tr",
+    ),
+    ("turk_dunyasi_ve_turkce_ogretimi", "Türk Dünyası ve Türkçe Öğretimi", "tdtodergisi.com"),
+    ("ijesos", "International Journal of Educational and Social Sciences", "ijesos.com"),
+    ("turkad", "Türkiye Araştırmaları Dergisi", "turkad.org"),
+    ("sosyal_gelisim", "Sosyal Gelişim Dergisi", "sosyalgelisimdergisi.com"),
+    (
+        "dil_ve_kultur_calismalari",
+        "Disiplinlerarası Dil ve Kültür Çalışmaları",
+        "dilkulturcalismalari.com",
+    ),
+    ("tdei", "Türk Dili ve Edebiyatı İncelemeleri Dergisi", "tdeidergisi.com"),
+    ("burana", "BURANA - Türkoloji Araştırmaları Dergisi", "buranadergisi.com"),
+    ("tamga", "TAMGA - Türkiye Göstergebilim Araştırmaları Dergisi", "e-tamga.com"),
+    ("jomra", "Journal of the Music Research Association", "jomra.org"),
+    ("ulakdil", "UlakDil", "ulakdil.com"),
+    (
+        "sublime_porte",
+        "Sublime Porte: Journal of Studies in the Transmissions of Thought",
+        "sublimeporte.org",
+    ),
+    ("turkeri", "Türkeri Dil ve Edebiyat Dergisi", "turkeridergisi.com"),
+    ("balkan_spectrum", "Balkan Spectrum Journal", "balkansj.com"),
+    ("ulakbilge", "Ulakbilge Sosyal Bilimler Dergisi", "ulakbilge.com"),
+    ("idil", "idil Sanat ve Dil Dergisi", "idildergisi.com"),
+)
+"""Open-access journals read from their article PDFs (``journals.md``): key, name, host."""
+
+SOURCES = {
+    **SOURCES,
+    **{
+        f"journal_{key}": SourceInfo(
+            name=name,
+            home=f"https://{host}",
+            license="CC BY 4.0",
+            license_id="CC-BY-4.0",
+            doc="journals.md",
+            notes=(
+                "Research articles and notes only, read from the article's own PDF; each article "
+                "page must carry its own CC BY 4.0 mark. References, abstracts in other "
+                "languages, footnotes and tables are removed.",
+            ),
+        )
+        for key, name, host in _JOURNALS
+    },
+}
+
 SUBSETS: Mapping[str, str] = {
     "pd_official": "Public-domain and official texts. No attribution is required, though naming "
     "the source is good practice.",
