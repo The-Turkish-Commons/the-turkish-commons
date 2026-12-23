@@ -1,0 +1,221 @@
+{
+  "purpose": "Preserve historical branch pointers and exact pipeline commits before branch cleanup. This archive branch is not a development branch.",
+  "created": "2026-12-23",
+  "main": "02ef581f496b0c73930681dcec58f746824d5f53",
+  "branches": [
+    {
+      "branch": "claude/card-web-section",
+      "sha": "ffc2d463b6ee2210b8f95ef5dfc848ea700399d0",
+      "merged_prs": [
+        87
+      ]
+    },
+    {
+      "branch": "claude/cc-access",
+      "sha": "d61b6ca25d969a46458ded032db03aaea85b5628",
+      "merged_prs": [
+        78
+      ]
+    },
+    {
+      "branch": "claude/cc-detectors",
+      "sha": "5258fa3ff1c977b26ed4e7ad17ff0544f7b39f33",
+      "merged_prs": [
+        79
+      ]
+    },
+    {
+      "branch": "claude/cc-domain-reviews",
+      "sha": "1ca387fefaba77cacd205dfbd59a855a431a1fb7",
+      "merged_prs": [
+        80
+      ]
+    },
+    {
+      "branch": "claude/commoncrawl-source",
+      "sha": "7e0f9ce9971ef87907d1c3f8fc5ab8d60d7b35dd",
+      "merged_prs": [
+        85
+      ]
+    },
+    {
+      "branch": "claude/fedora-docs",
+      "sha": "faff93c1ffde72ab9a1abfbcf5421b6b7063b9f3",
+      "merged_prs": [
+        88
+      ]
+    },
+    {
+      "branch": "claude/fedora-headings",
+      "sha": "88f059b84a8d4f3b2642a13f388762c29e71be9a",
+      "merged_prs": [
+        97
+      ]
+    },
+    {
+      "branch": "claude/near-duplicates",
+      "sha": "03f0b405694bab870d6aac37f1eb2401d43fcc48",
+      "merged_prs": [
+        86
+      ]
+    },
+    {
+      "branch": "claude/oss-docs",
+      "sha": "6de122fde059ba36101458df664a151f12b6e68a",
+      "merged_prs": [
+        84,
+        83,
+        82
+      ]
+    },
+    {
+      "branch": "claude/oss-docs-md",
+      "sha": "3bc94227305861dcfa639a52c4549aef1409dd50",
+      "merged_prs": [
+        83
+      ]
+    },
+    {
+      "branch": "claude/oss-docs-php",
+      "sha": "7b3b3d8f643c4242b28b5da6f4192450d1b25657",
+      "merged_prs": [
+        84
+      ]
+    },
+    {
+      "branch": "claude/schema-0.4.0",
+      "sha": "f08fe313c010fbc400eae33893c4d64085c68b35",
+      "merged_prs": [
+        77
+      ]
+    },
+    {
+      "branch": "claude/wikivoyage",
+      "sha": "34e6adf7441d36de7ef3691c94fc678e5756c60e",
+      "merged_prs": [
+        81
+      ]
+    },
+    {
+      "branch": "codex/exclude-konya-user-showcases",
+      "sha": "c4d1d6099123981cba87788f43018bf56a8fcd35",
+      "merged_prs": [
+        96
+      ]
+    },
+    {
+      "branch": "codex/exclude-open-data-previews",
+      "sha": "463588b7a47341c720af726471d39606710d8787",
+      "merged_prs": [
+        95
+      ]
+    },
+    {
+      "branch": "codex/konya-catalog-repetition",
+      "sha": "697899087f4f97b485195479172b7d523719ec9e",
+      "merged_prs": [
+        99
+      ]
+    },
+    {
+      "branch": "codex/konya-description-extraction",
+      "sha": "8727897aee3c4e5231f3dad4dd6c4f6ddd96126c",
+      "merged_prs": [
+        98
+      ]
+    },
+    {
+      "branch": "codex/open-web-title-cleanup",
+      "sha": "72d47011df90e4ea33dd872cfc68d227cd47fb31",
+      "merged_prs": [
+        100
+      ]
+    },
+    {
+      "branch": "codex/ulakbilge-audit-followup",
+      "sha": "7fb7f3aaf5828c9883aad7e9aa96522acea3988c",
+      "merged_prs": [
+        93
+      ]
+    },
+    {
+      "branch": "codex/v0.2.1-capture-hardening",
+      "sha": "e1f9d5913ed69b7d3168c88ead7c2cd31c777f34",
+      "merged_prs": [
+        94
+      ]
+    },
+    {
+      "branch": "codex/v0.2.1-source-integrations",
+      "sha": "2252cc31abf4e9a6246964c34a5823d0299019c5",
+      "merged_prs": [
+        92
+      ]
+    },
+    {
+      "branch": "codex/v021-kilavuzlar-layout",
+      "sha": "4ed1fcbe113077f128400bbb2b563543b80710fe",
+      "merged_prs": [
+        102
+      ]
+    },
+    {
+      "branch": "codex/v021-source-quality",
+      "sha": "992de7820e27ef2d2687c15ba8c469386cd77423",
+      "merged_prs": [
+        101
+      ]
+    },
+    {
+      "branch": "codex/v021-vps-kilavuzlar-layout",
+      "sha": "1ce6030650d86ba2d57cd82913ebe3565bc3be7a",
+      "merged_prs": []
+    },
+    {
+      "branch": "codex/v021-vps-konya-fix",
+      "sha": "efb5b1c349d14a6162c02588406d3c0d0feae7a3",
+      "merged_prs": []
+    },
+    {
+      "branch": "codex/v021-vps-konya-repetition",
+      "sha": "bf2dabd2520118090ae45389061d9e6c30136ba3",
+      "merged_prs": []
+    },
+    {
+      "branch": "codex/v021-vps-quality-cleanup",
+      "sha": "fc9eed366421a498aaba61728bcabe9782707044",
+      "merged_prs": []
+    },
+    {
+      "branch": "codex/v021-vps-recovery",
+      "sha": "a87c92975529b0b2d45f4b68f04a709f70296e2a",
+      "merged_prs": []
+    },
+    {
+      "branch": "codex/v021-vps-title-cleanup",
+      "sha": "efd5d48347c145538d9c44477d3372f80daec254",
+      "merged_prs": []
+    },
+    {
+      "branch": "docs/v0.2-release-notes",
+      "sha": "6652a010ebbeb201154db59bd26076b64d0a8bf6",
+      "merged_prs": [
+        89
+      ]
+    },
+    {
+      "branch": "feat/incremental-baseline-index",
+      "sha": "c8f80356b11de6b453f8dc70a250327035a7402c",
+      "merged_prs": [
+        90
+      ]
+    },
+    {
+      "branch": "feat/incremental-release",
+      "sha": "26df43182773e22987e887c7af13c17ff732ef06",
+      "merged_prs": [
+        91
+      ]
+    }
+  ]
+}
