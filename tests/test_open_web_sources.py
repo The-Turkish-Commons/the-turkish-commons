@@ -578,6 +578,29 @@ def test_kilavuz_removes_dependent_list_items_and_code_intros() -> None:
     assert "Son açıklama." in result
 
 
+def test_kilavuz_layout_code_does_not_reject_all_prose() -> None:
+    from the_turkish_commons.sources.open_web import _without_code_markup
+
+    raw = (
+        "<html><body><nav><div>Menu <code>command</code></div></nav>"
+        "<main><article><p>Independent prose.</p>"
+        "<div>Use <span><code>secret</code></span> to run it.</div>"
+        "<p>Another explanation.</p></article></main>"
+        "<footer>Build <code>revision</code></footer></body></html>"
+    )
+    result = _without_code_markup(raw)
+    assert "Independent prose." in result
+    assert "Another explanation." in result
+    for removed in ("command", "secret", "revision", "to run it", "<code"):
+        assert removed not in result
+
+
+def test_kilavuz_unbounded_inline_code_still_fails_closed() -> None:
+    from the_turkish_commons.sources.open_web import _without_code_markup
+
+    assert _without_code_markup("<article>Use <code>command</code> here.</article>") == ""
+
+
 def test_osm_removes_wiki_markup_without_partial_lines() -> None:
     from the_turkish_commons.sources.openstreetmap_wiki import _clean_wikitext
 
