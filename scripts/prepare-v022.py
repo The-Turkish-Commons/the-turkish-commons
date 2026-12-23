@@ -195,9 +195,9 @@ def rejections(run: Path) -> dict[str, int]:
     for path in sorted((run / "rejections").rglob("*.jsonl.gz")):
         with gzip.open(path, "rt", encoding="utf-8") as handle:
             for line in handle:
-                metadata = json.loads(line).get("metadata", {})
-                info = metadata.get("ttc_rejection") or {}
-                counts[str(info.get("reason") or path.parent.name)] += 1
+                record = json.loads(line)
+                step = record.get("step") or path.parent.name
+                counts[f"{step}:{record.get('reason')}"] += 1
     return dict(counts.most_common())
 
 
