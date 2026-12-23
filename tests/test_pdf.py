@@ -22,6 +22,7 @@ from the_turkish_commons.core.pdf import (
     join_lines,
     pdf_license_conflicts,
     read_pdf,
+    remove_author_lines,
     remove_tables,
     strip_apparatus,
 )
@@ -258,6 +259,8 @@ def test_garbled_ratio_counts_broken_character_maps() -> None:
     assert garbled_ratio("Türkçe metin düzgün okunuyor ve hiçbir sorun yok.") == 0.0
     assert garbled_ratio("Araştırma Der1isi, Geo1raphy ve (cid:12)(cid:13) bozuk.") > 0.2
     assert garbled_ratio("1234 5678") == 1.0
+    # glyphs read as punctuation and digits: few letters among the visible characters
+    assert garbled_ratio("Öz 6-( . -).3 7) 8/9 -(./( /( 80 0:0 <8 8)-)./9 /=8/( )2(.( .>") == 1.0
 
 
 def test_pdf_license_conflicts() -> None:
@@ -320,3 +323,92 @@ def test_orcid_ids_are_masked_when_their_check_character_is_valid() -> None:
     masked = mask_pii("ORCID: https://orcid.org/0000-0002-1825-0097, kod 1234-5678-9012-3456")
     assert masked.text == "ORCID: <ORCID>, kod 1234-5678-9012-3456"
     assert masked.changes == {"orcid": 1}
+
+
+def _line(text: str) -> PdfLine:
+    return PdfLine(text, 11.0, 0.0)
+
+
+def test_author_contact_lines_and_their_affiliations_are_removed() -> None:
+    lines = [
+        _line("Makale Başlığı Üzerine Bir İnceleme"),
+        _line("Ad SOYAD"),
+        _line("Dr. Öğr. Üyesi, Örnek Üniversitesi, Edebiyat Fakültesi, Tarih Bölümü,"),
+        _line("ad.soyad@ornek.edu.tr, ORCID: 0000-0002-1825-0097"),
+        _line("Bu makale bir üniversitede yapılan çalışmayı anlatır ve sürer."),
+        _line("Gövde metni burada devam eder ve @kullanici adı geçer."),
+    ]
+    kept, removed = remove_author_lines(lines)
+    assert [line.text for line in kept] == [
+        "Makale Başlığı Üzerine Bir İnceleme",
+        "Ad SOYAD",
+        "Bu makale bir üniversitede yapılan çalışmayı anlatır ve sürer.",
+        "Gövde metni burada devam eder ve @kullanici adı geçer.",
+    ]
+    assert removed == 2
+
+
+def test_informant_list_at_the_end_is_removed_with_what_follows() -> None:
+    body = [f"Gövde paragrafı {i} uzun bir cümleyle sürüp gider ve konu işlenir." for i in range(8)]
+    text = "\n\n".join(
+        [
+            *body,
+            "Kaynak Kişiler Ali VELİ, 65 yaşında, ilkokul mezunu, Köyde ikâmet etmektedir.",
+            "Ayşe YILMAZ, 70 yaşında, ev hanımı, Köyde ikâmet etmektedir.",
+        ]
+    )
+    stripped, removed = strip_apparatus(text)
+    assert stripped == "\n\n".join(body)
+    assert removed == {"informants": 2}
+
+
+def test_an_early_informants_heading_is_body_text() -> None:
+    text = "\n\n".join(["Kaynak Kişiler", "Derlemede on iki kişiyle görüşüldü.", "Gövde."])
+    stripped, removed = strip_apparatus(text)
+    assert stripped == text
+    assert removed == {}
+
+
+def test_informant_fields_in_catalogue_entries_are_removed() -> None:
+    entry = (
+        "Ürünün Yöredeki Adı: Atkılı Kaynak Kişi: Fadime ATİK, 68 yaşında, Antalya doğumlu "
+        "Görüşme Tarihi: 18.10.2003 Dal Yanış: motif açıklaması sürer."
+    )
+    stripped, removed = strip_apparatus(entry)
+    assert "Fadime" not in stripped
+    assert "Görüşme Tarihi: 18.10.2003 Dal Yanış" in stripped
+    assert removed == {"informant_field": 1}
+
+
+def test_a_reference_list_without_heading_is_cut_from_the_end() -> None:
+    body = [
+        f"Gövde paragrafı {i} uzun bir cümleyle sürüp gider ve konu işlenir." for i in range(12)
+    ]
+    references = " ".join(
+        f"Yazar{i}, A. (20{10 + i}). Kitap adı {i}. Ankara: Yayınevi." for i in range(6)
+    )
+    text = "\n\n".join([*body, "Son paragraf sonuçla biter. KAYNAKÇA " + references])
+    stripped, removed = strip_apparatus(text)
+    assert stripped == "\n\n".join([*body, "Son paragraf sonuçla biter."])
+    assert removed == {"references": 1}
+
+
+def test_citations_in_the_body_are_not_a_reference_list() -> None:
+    body = " ".join(
+        f"Bu görüşü Yazar{i}, A. (2020) da paylaşır ve uzun bir tartışmayla açıklar, "
+        "konunun ayrıntıları burada sayfalarca sürer ve okuyucuya yeni bilgiler sunar."
+        for i in range(10)
+    )
+    stripped, removed = strip_apparatus(body)
+    assert stripped == body
+    assert removed == {}
+
+
+def test_a_bibliography_article_is_not_cut_in_half() -> None:
+    entries = [
+        f"Yazar{i}, A. (20{10 + i % 10}). Kitap adı {i}. Ankara: Yayınevi." for i in range(40)
+    ]
+    text = "\n\n".join(["Giriş paragrafı kısa bir açıklama yapar.", " ".join(entries)])
+    stripped, removed = strip_apparatus(text)
+    assert stripped == text
+    assert removed == {}

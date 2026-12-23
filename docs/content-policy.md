@@ -256,7 +256,8 @@ The `mask_pii` step replaces:
 Numbers are only masked when they match these formats and checks, so that law numbers, dates, amounts
 and tax numbers are left alone. Names and postal addresses are not masked by this step; sources where
 they matter are excluded or filtered at source level (for example, Wikipedia biographies of living
-people and the personal-data sections of the Official Gazette).
+people and the personal-data sections of the Official Gazette, and in journal articles the author
+information block and the names, ages and places of fieldwork informants; see [pdf.md](pdf.md)).
 
 ## Publication
 
