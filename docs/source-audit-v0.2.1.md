@@ -72,3 +72,52 @@ prose blocks rather than only the code token. OSM rejects explicit machine-trans
 marks explicit translations, and drops lines made incomplete by omitted inline Wiki constructs.
 Unmarked translation status remains unknown. Konya and Zemin outputs are unchanged. All three
 modified sources require a fresh run and sample review before upload.
+
+## Follow-up review (2026-12-23)
+
+The evidence for this follow-up comes only from Common Crawl copies: the URL index and WARC
+records on `data.commoncrawl.org`, with their WARC digests checked. No request was sent to either
+site.
+
+### Tuzla: closed with no documents
+
+- CC-MAIN-2026-51 holds 23 Tuzla dataset pages, fetched from 2026-12-08 to 2026-12-10. All 23 carry
+  one license mark: CKAN's default `cc-by` license, shown as "Creative Commons Attribution" and
+  linked (`rel="dc:rights"`) to `http://www.opendefinition.org/licenses/cc-by`. None names a
+  version.
+- The crawl's `robots.txt` (fetched 2026-12-12) still has the pinned SHA-256 `6d6055b3…`.
+- A new capture would meet the same versionless mark. The gap is the portal's per-dataset license
+  setting, not the capture.
+- **Decision (project owner, 2026-12-23):** no Tuzla-specific exception. The open-web page rule
+  stays as it is, and Tuzla contributes no documents until its dataset pages display CC BY 4.0
+  explicitly. The source's review status is unchanged.
+- Note: the `commoncrawl` web source counts a versionless mark of the reviewed family as the
+  reviewed license, because there the domain review's license page fixes the version
+  (`sources/commoncrawl.py`, `_approved`). The open-web reader requires the exact mark. Aligning
+  the two would admit these pages; that would be a separate, recorded decision.
+
+### Ulakbilge: deferred to phase 4
+
+- `robots.txt` (CC-MAIN-2026-51, fetched 2026-12-11; 587 bytes; SHA-256
+  `5c0ac80d0f6c2abf337ddc94d17bf9c705e489dbc93c018e83e989a8c93b85de`): `Crawl-delay: 2`; article
+  pages and article PDFs allowed; issue-level files (`/*/issue/download/`, `/*/issue/view/*/`)
+  disallowed; no AI-crawler group and no content signal.
+- Articles: issues 98 (2026/1, issue ID 358), 99 (2026/2, 359) and 100 (2026/3, 363) list 11, 9
+  and 3 research articles in the issue pages fetched on 2026-11-14, 2026-12-02 and 2026-12-09.
+  Issue 100 may have grown since.
+- License per article: 21 of the 23 landing pages are in Common Crawl. Each states CC BY 4.0 in
+  its own license block and in `DC.Rights`, names the author as copyright holder and has the type
+  "Araştırma Makalesi". The other two (3666, 3674) appear only in the issue page.
+- Full text is published only as PDF galleys (`/article/download/<article>/<galley>`). The HTML
+  landing page holds the Turkish and English abstracts, the keywords and the reference list.
+  Common Crawl holds 9 of the 23 PDFs.
+- Older articles carry CC BY-NC-ND 4.0 in their own license block, while every page's footer says
+  that articles from issue 98 onward are CC BY 4.0 and links that license. The open-web reader
+  accepts a page when the source's license is among its marks, so it would accept those older
+  pages. A reader for this journal must take the license from the article's own block or
+  `DC.Rights` and reject a page that also carries a different license.
+- **Decision (project owner, 2026-12-23):** defer to phase 4, where PDF text extraction is built
+  for academic articles. The article list, with WARC locations and payload SHA-256 for every
+  capture used here, is in [`evidence/ulakbilge-2026-12-23.json`](evidence/ulakbilge-2026-12-23.json).
+  Before a capture: compare the live `robots.txt` with this hash, refresh the issue list, and
+  exclude articles that disclose AI-generated or AI-translated text.
