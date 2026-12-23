@@ -475,3 +475,33 @@ def test_osm_reader_rejects_a_page_with_an_explicit_incompatible_license() -> No
 
     with pytest.raises(ValueError, match="explicit_nonfree_template"):
         _clean_wikitext("Türkçe metin. {{CC-BY-SA-4.0}}")
+
+
+@pytest.mark.parametrize(
+    "description",
+    [
+        "Hava Kalitesi İstasyonları konum bilgileridir.",
+        "Toplu Ulaşım otobüs hat bilgileridir.",
+        "Akıllı durak ekranları bulunan durakların konumları ve enerji tipi bilgisidir.",
+    ],
+)
+def test_konya_short_unique_descriptions_are_not_repetition(description: str) -> None:
+    from the_turkish_commons.sources.open_web_konya import SOURCE
+
+    rules = dict(SOURCE.filters({}))
+    assert rules["gopher_repetition"](description).keep
+
+
+@pytest.mark.parametrize(
+    "description",
+    [
+        "hava kalitesi hava kalitesi hava kalitesi",
+        "Akıllı durak.\nAkıllı durak.\nAkıllı durak.",
+        "bir iki üç dört beş altı yedi sekiz dokuz on " * 4,
+        "",
+    ],
+)
+def test_konya_still_rejects_actual_repetition_and_empty_text(description: str) -> None:
+    from the_turkish_commons.sources.open_web_konya import SOURCE
+
+    assert not dict(SOURCE.filters({}))["gopher_repetition"](description).keep
