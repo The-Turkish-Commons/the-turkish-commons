@@ -1,0 +1,119 @@
+{
+  "source_key": "A19",
+  "journal": "Ulakbilge (issue 98 onward)",
+  "reviewed": "2026-12-23",
+  "group": "A",
+  "decision": "pass (issue 98+ only)",
+  "findings": [
+    "robots.txt unchanged: SHA-256 equals the pin in ulakbilge-2026-12-23.json; Crawl-delay 2.",
+    "Issue 98 article 3320 carries DC.Rights CC BY 4.0.",
+    "Old article 2100 (2013) carries DC.Rights CC BY-NC-ND 4.0 in its article block while the site footer shows CC BY: the footer trap is real; footer marks must not count."
+  ],
+  "method": "Direct requests from the TTC user agent, one at a time, at least 1 s apart per host (2 s for ulakbilge.com and idildergisi.com). Bodies are kept privately; this file holds addresses, HTTP status, retrieval time and the SHA-256 of each body as served.",
+  "requests": [
+    {
+      "kind": "article-page-old",
+      "url": "https://ulakbilge.com/tr/article/view/2100",
+      "final_url": "https://ulakbilge.com/tr/article/view/2100",
+      "status": 200,
+      "retrieved_at": "2026-12-23T10:38:16Z",
+      "size": 47809,
+      "sha256": "a56b0fe7740b0baffa050d21cda21d3b04c9ec68e293f8c20ed4f96379111ab3",
+      "license_check": {
+        "dc_rights": [
+          "Telif Hakkı (c) 2013 Ulakbilge Sosyal Bilimler Dergisi",
+          "https://creativecommons.org/licenses/by-nc-nd/4.0/"
+        ],
+        "dc_type": [
+          "Araştırma Makalesi"
+        ],
+        "license_nonfooter": [
+          "CC-BY-NC-ND-4.0"
+        ],
+        "license_footer": [
+          "CC-BY-4.0",
+          "CC-BY-NC-ND-4.0"
+        ],
+        "restrictive_words": [
+          "noderiv",
+          "noncommercial"
+        ],
+        "page_opt_outs": [],
+        "date": "2013/12/21",
+        "language": "en"
+      }
+    },
+    {
+      "kind": "article-page",
+      "url": "https://ulakbilge.com/tr/article/view/3320",
+      "final_url": "https://ulakbilge.com/tr/article/view/3320",
+      "status": 200,
+      "retrieved_at": "2026-12-23T10:37:46Z",
+      "size": 50829,
+      "sha256": "e3d4cb2b3e7a00c0b0c4118ebf6790491f55fe1dca3a9c8ca15d64c3e933a066",
+      "license_check": {
+        "dc_rights": [
+          "Telif Hakkı (c) 2026 Günay Bakırcılar",
+          "https://creativecommons.org/licenses/by/4.0/"
+        ],
+        "dc_type": [
+          "Araştırma Makalesi"
+        ],
+        "license_nonfooter": [
+          "CC-BY-4.0"
+        ],
+        "license_footer": [
+          "CC-BY-4.0"
+        ],
+        "restrictive_words": [],
+        "page_opt_outs": [],
+        "date": "2026/03/31",
+        "language": "tr"
+      }
+    },
+    {
+      "kind": "license-page",
+      "url": "https://ulakbilge.com/tr/telif-hakki-ve-lisans",
+      "final_url": "https://ulakbilge.com/tr/telif-hakki-ve-lisans",
+      "status": 200,
+      "retrieved_at": "2026-12-23T10:33:39Z",
+      "size": 18983,
+      "sha256": "5102ffa4dd04e35649bc161118b5176359f0e83faa325a4a5ab453520b59a0dd"
+    },
+    {
+      "kind": "oai-identify",
+      "url": "https://ulakbilge.com/tr/oai?verb=Identify",
+      "final_url": "https://ulakbilge.com/tr/oai?verb=Identify",
+      "status": 200,
+      "retrieved_at": "2026-12-23T10:35:18Z",
+      "size": 1901,
+      "sha256": "a05e78d207b24e6f1203feff99d6672310d8f549dd89d463c111cf224b066307"
+    },
+    {
+      "kind": "oai-listidentifiers-1",
+      "url": "https://ulakbilge.com/tr/oai?verb=ListIdentifiers&metadataPrefix=oai_dc",
+      "final_url": "https://ulakbilge.com/tr/oai?verb=ListIdentifiers&metadataPrefix=oai_dc",
+      "status": 200,
+      "retrieved_at": "2026-12-23T10:35:21Z",
+      "size": 96609,
+      "sha256": "c924db63c97865333f4cda70fcd21b66ef495243d3b93d007294b122d110cc5a"
+    },
+    {
+      "kind": "robots_txt",
+      "url": "https://ulakbilge.com/robots.txt",
+      "final_url": "https://ulakbilge.com/robots.txt",
+      "status": 200,
+      "retrieved_at": "2026-12-23T10:32:43Z",
+      "size": 587,
+      "sha256": "5c0ac80d0f6c2abf337ddc94d17bf9c705e489dbc93c018e83e989a8c93b85de",
+      "robots": {
+        "groups": 1,
+        "ai_training_crawlers_blocked": [],
+        "content_signal_opt_outs": [],
+        "crawler_list_version": "2026-12-20",
+        "crawl_delay": "2",
+        "note": null
+      }
+    }
+  ]
+}

@@ -1,0 +1,80 @@
+{
+  "source_key": "B3",
+  "journal": "TEAD",
+  "reviewed": "2026-12-23",
+  "group": "B",
+  "decision": "pass",
+  "findings": [
+    "robots.txt answers HTTP 200 with an HTML page (no robots groups): no rules apply. This differs from the guide, which expected an error page.",
+    "Copyright page states CC BY 4.0.",
+    "Sampled article 18948 has its own 'LICENSE: This work is licensed under a Creative Commons Attribution 4.0 International License' block, absent from archive and issue pages."
+  ],
+  "method": "Direct requests from the TTC user agent, one at a time, at least 1 s apart per host (2 s for ulakbilge.com and idildergisi.com). Bodies are kept privately; this file holds addresses, HTTP status, retrieval time and the SHA-256 of each body as served.",
+  "requests": [
+    {
+      "kind": "archive",
+      "url": "https://tea-der.com/archive",
+      "final_url": "https://tea-der.com/archive",
+      "status": 200,
+      "retrieved_at": "2026-12-23T10:38:32Z",
+      "size": 7150,
+      "sha256": "10601390b4e803788ab77bf31f3e7d5593ede368e99a1bcea65a304dafc3d4e2"
+    },
+    {
+      "kind": "article-page",
+      "url": "https://tea-der.com/article/thematic-interpretation-of-the-story-of-joseph-in-the-novel-my-name-is-red-18948",
+      "final_url": "https://tea-der.com/article/thematic-interpretation-of-the-story-of-joseph-in-the-novel-my-name-is-red-18948",
+      "status": 200,
+      "retrieved_at": "2026-12-23T10:38:53Z",
+      "size": 23717,
+      "sha256": "7a5c078d94894ce3a9be574eb9ef2b765a3d7e96a2b6331d41c1ab2efb716de4",
+      "license_check": {
+        "dc_rights": [],
+        "dc_type": [],
+        "license_nonfooter": [
+          "CC-BY-4.0"
+        ],
+        "license_footer": [],
+        "restrictive_words": [],
+        "page_opt_outs": [],
+        "date": "",
+        "language": "english"
+      }
+    },
+    {
+      "kind": "issue-v6",
+      "url": "https://tea-der.com/volume-6/issue-1",
+      "final_url": "https://tea-der.com/volume-6/issue-1",
+      "status": 200,
+      "retrieved_at": "2026-12-23T10:38:43Z",
+      "size": 8186,
+      "sha256": "3158dac93959d2868381a3f6f571f991ba772343b54f83fe5cd3f94d1d149bfa"
+    },
+    {
+      "kind": "license-page",
+      "url": "https://tea-der.com/home/copyright-and-access",
+      "final_url": "https://tea-der.com/home/copyright-and-access",
+      "status": 200,
+      "retrieved_at": "2026-12-23T10:33:42Z",
+      "size": 7563,
+      "sha256": "a499989a6be7fb6e9a0f9272e5e87fe395beeb40177b782e5f5be8a4d07fa893"
+    },
+    {
+      "kind": "robots_txt",
+      "url": "https://tea-der.com/robots.txt",
+      "final_url": "https://tea-der.com/robots.txt",
+      "status": 200,
+      "retrieved_at": "2026-12-23T10:32:45Z",
+      "size": 6951,
+      "sha256": "7cbf612660178f39eff4911ec0d991d6fffd1c389180171b81dfb32ab1f245df",
+      "robots": {
+        "groups": 0,
+        "ai_training_crawlers_blocked": [],
+        "content_signal_opt_outs": [],
+        "crawler_list_version": "2026-12-20",
+        "crawl_delay": null,
+        "note": "served HTML, no robots groups"
+      }
+    }
+  ]
+}

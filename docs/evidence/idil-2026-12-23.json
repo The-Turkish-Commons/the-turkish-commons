@@ -1,0 +1,126 @@
+{
+  "source_key": "B4",
+  "journal": "idil (issue 123 onward)",
+  "reviewed": "2026-12-23",
+  "group": "B",
+  "decision": "pass (issue 123+ only)",
+  "findings": [
+    "robots.txt: Crawl-delay 2; issue downloads and issue/view/*/ closed.",
+    "Issue 123 article 3267 carries DC.Rights CC BY 4.0.",
+    "Old article 60 (2012) carries CC BY-NC-ND 4.0, as the guide says."
+  ],
+  "method": "Direct requests from the TTC user agent, one at a time, at least 1 s apart per host (2 s for ulakbilge.com and idildergisi.com). Bodies are kept privately; this file holds addresses, HTTP status, retrieval time and the SHA-256 of each body as served.",
+  "requests": [
+    {
+      "kind": "article-page-old",
+      "url": "https://idildergisi.com/tr/article/view/60",
+      "final_url": "https://idildergisi.com/tr/article/view/60",
+      "status": 200,
+      "retrieved_at": "2026-12-23T10:38:18Z",
+      "size": 45188,
+      "sha256": "c6192ee5fca5b022f002387be590e4b230d7bde9c0ae5cb7d55e7ed3616ae7c5",
+      "license_check": {
+        "dc_rights": [
+          "https://creativecommons.org/licenses/by-nc-nd/4.0/"
+        ],
+        "dc_type": [
+          "Araştırma Makalesi"
+        ],
+        "license_nonfooter": [
+          "CC-BY-NC-ND-4.0"
+        ],
+        "license_footer": [
+          "CC-BY-NC-ND-4.0"
+        ],
+        "restrictive_words": [
+          "noderiv",
+          "noncommercial"
+        ],
+        "page_opt_outs": [],
+        "date": "2012/01/01",
+        "language": "tr"
+      }
+    },
+    {
+      "kind": "article-page",
+      "url": "https://idildergisi.com/tr/article/view/3267",
+      "final_url": "https://idildergisi.com/tr/article/view/3267",
+      "status": 200,
+      "retrieved_at": "2026-12-23T10:38:14Z",
+      "size": 44364,
+      "sha256": "dfbca43d1cb2f6e8ebc1f591e59a750eb60a85f7e80867dfe963a175f04ae633",
+      "license_check": {
+        "dc_rights": [
+          "Telif Hakkı (c) 2026 Ali Kerim Öner",
+          "https://creativecommons.org/licenses/by/4.0/"
+        ],
+        "dc_type": [
+          "Araştırma Makalesi"
+        ],
+        "license_nonfooter": [
+          "CC-BY-4.0"
+        ],
+        "license_footer": [
+          "CC-BY-4.0"
+        ],
+        "restrictive_words": [],
+        "page_opt_outs": [],
+        "date": "2026/06/30",
+        "language": "tr"
+      }
+    },
+    {
+      "kind": "issue-123",
+      "url": "https://idildergisi.com/tr/issue/view/362",
+      "final_url": "https://idildergisi.com/tr/issue/view/362",
+      "status": 200,
+      "retrieved_at": "2026-12-23T10:37:47Z",
+      "size": 31607,
+      "sha256": "d697be6332f0cc9c27c6701c62af70390d9c4fa6fc09c8cfb2f7defbbba76bc2"
+    },
+    {
+      "kind": "license-page",
+      "url": "https://idildergisi.com/tr/telif-hakki",
+      "final_url": "https://idildergisi.com/tr/telif-hakki",
+      "status": 200,
+      "retrieved_at": "2026-12-23T10:33:44Z",
+      "size": 14533,
+      "sha256": "513d8272ece60f10e6e87d3f9b3a2b6411b5f49d7af29afcdab8cc9883b996c2"
+    },
+    {
+      "kind": "oai-identify",
+      "url": "https://idildergisi.com/tr/oai?verb=Identify",
+      "final_url": "https://idildergisi.com/tr/oai?verb=Identify",
+      "status": 200,
+      "retrieved_at": "2026-12-23T10:35:34Z",
+      "size": 1899,
+      "sha256": "d535ab790c2dca30b381bc7ce232e9f791974017b7edb78a7f3213b0fe96989e"
+    },
+    {
+      "kind": "oai-listidentifiers-1",
+      "url": "https://idildergisi.com/tr/oai?verb=ListIdentifiers&metadataPrefix=oai_dc",
+      "final_url": "https://idildergisi.com/tr/oai?verb=ListIdentifiers&metadataPrefix=oai_dc",
+      "status": 200,
+      "retrieved_at": "2026-12-23T10:35:36Z",
+      "size": 93171,
+      "sha256": "9eeaafa33971546e367f070c23e11c53ed6b8644667112d5cadf4164eca5de95"
+    },
+    {
+      "kind": "robots_txt",
+      "url": "https://idildergisi.com/robots.txt",
+      "final_url": "https://idildergisi.com/robots.txt",
+      "status": 200,
+      "retrieved_at": "2026-12-23T10:32:47Z",
+      "size": 585,
+      "sha256": "8d606e102fb03195023b87061f303136a4537b01af226c1965d9c88b022a960b",
+      "robots": {
+        "groups": 1,
+        "ai_training_crawlers_blocked": [],
+        "content_signal_opt_outs": [],
+        "crawler_list_version": "2026-12-20",
+        "crawl_delay": "2",
+        "note": null
+      }
+    }
+  ]
+}

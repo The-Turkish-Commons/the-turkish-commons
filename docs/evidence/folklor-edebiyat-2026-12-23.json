@@ -1,0 +1,71 @@
+{
+  "source_key": "B1",
+  "journal": "Folklor/Edebiyat",
+  "reviewed": "2026-12-23",
+  "group": "B",
+  "decision": "fail (no article-level license mark)",
+  "findings": [
+    "robots.txt returns HTTP 404: recorded, treated as no rules (approved 2026-12-23).",
+    "License page states CC BY 4.0.",
+    "The article page's only license text ('Bu eser Creative Commons Atıf 4.0 ...', element ctl00_lblCC) is part of the site master page and also appears on issue and policy pages. It is not an article license block, so the page gate rejects every article."
+  ],
+  "method": "Direct requests from the TTC user agent, one at a time, at least 1 s apart per host (2 s for ulakbilge.com and idildergisi.com). Bodies are kept privately; this file holds addresses, HTTP status, retrieval time and the SHA-256 of each body as served.",
+  "requests": [
+    {
+      "kind": "article-page",
+      "url": "https://www.folkloredebiyat.org/DergiTamDetay.aspx?ID=4936&Detay=Ozet",
+      "final_url": "https://www.folkloredebiyat.org/DergiTamDetay.aspx?ID=4936&Detay=Ozet",
+      "status": 200,
+      "retrieved_at": "2026-12-23T10:38:50Z",
+      "size": 38959,
+      "sha256": "a54c477600f6ece1d598e861ad4d0b4b4ec6231a014ce00be6040b3e85770033",
+      "license_check": {
+        "dc_rights": [],
+        "dc_type": [],
+        "license_nonfooter": [],
+        "license_footer": [
+          "CC-BY-4.0"
+        ],
+        "restrictive_words": [],
+        "page_opt_outs": [],
+        "date": "",
+        "language": ""
+      }
+    },
+    {
+      "kind": "issue-128",
+      "url": "https://www.folkloredebiyat.org/OncekiSayilarDetay.aspx?Sayi=128",
+      "final_url": "https://www.folkloredebiyat.org/OncekiSayilarDetay.aspx?Sayi=128",
+      "status": 200,
+      "retrieved_at": "2026-12-23T10:38:30Z",
+      "size": 77572,
+      "sha256": "2a2fd6076f785b68183ca8609f66c02398665869168b926eebb4c4e81f2a4136"
+    },
+    {
+      "kind": "license-page",
+      "url": "https://www.folkloredebiyat.org/Defaultx.Aspx?ID=106",
+      "final_url": "https://www.folkloredebiyat.org/Defaultx.Aspx?ID=106",
+      "status": 200,
+      "retrieved_at": "2026-12-23T10:33:40Z",
+      "size": 25641,
+      "sha256": "49e678564b4187561f8417283bf8f12d99b86aa83ea8e6f464386f34fed9e108"
+    },
+    {
+      "kind": "robots_txt",
+      "url": "https://www.folkloredebiyat.org/robots.txt",
+      "final_url": "https://www.folkloredebiyat.org/robots.txt",
+      "status": 404,
+      "retrieved_at": "2026-12-23T10:32:44Z",
+      "size": 1154,
+      "sha256": "7259ef577917dd1403b1bf2059c66c9ee2a9a2048da7c5da106fa00ae8a8bdd0",
+      "robots": {
+        "groups": 0,
+        "ai_training_crawlers_blocked": [],
+        "content_signal_opt_outs": [],
+        "crawler_list_version": "2026-12-20",
+        "crawl_delay": null,
+        "note": "HTTP 404: no rules (RFC 9309, approved 2026-12-23)"
+      }
+    }
+  ]
+}
