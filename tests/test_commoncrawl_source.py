@@ -225,6 +225,26 @@ class TestInputs:
         with pytest.raises(FileExistsError):
             write_inputs(make_client(server), CRAWL, reviews, reviews_path, tmp_path / "in")
 
+    def test_inputs_with_more_than_two_prefixes(self, tmp_path: Path) -> None:
+        # One host review (one prefix) and one whole-domain review (two prefixes).
+        other = review(domain="baska.org", hosts=[])
+        other["license_evidence"] = [dict(other["license_evidence"][0], url="https://baska.org/l")]
+        other["robots"] = [dict(other["robots"][0], host="baska.org")]
+        reviews = parse_reviews({"domains": [review(), other]})
+        rows = [
+            Row("baska.org", "d", "tur"),
+            Row("yazi.baska.org", "g", "tur"),
+            Row("veri.ornek.org", "a", "tur"),
+            Row("www.ornek.org", "c", "tur"),  # outside the reviewed hosts
+        ]
+        table = cc_inputs.domain_inputs(make_client(index_server([rows])), CRAWL, reviews)
+        listed = {row["url"]: row["domain"] for row in table.to_pylist()}
+        assert listed == {
+            "https://baska.org/d": "baska.org",
+            "https://veri.ornek.org/a": "ornek.org",
+            "https://yazi.baska.org/g": "baska.org",
+        }
+
     def test_no_valid_review(self, tmp_path: Path) -> None:
         reviews = parse_reviews(
             {"domains": [review(reviewed=dt.date(2090, 1, 1), approved=dt.date(2090, 1, 2))]}

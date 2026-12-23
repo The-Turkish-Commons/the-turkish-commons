@@ -18,6 +18,7 @@ fetch resumes where it stopped; a time budget ends it early.
 
 from __future__ import annotations
 
+import functools
 import hashlib
 import json
 import logging
@@ -147,11 +148,8 @@ def _rows_in(client: CommonCrawlClient, path: str, prefixes: Sequence[str]) -> l
     columns = list(READ_COLUMNS) + [name for name in OPTIONAL_COLUMNS if name in names]
     table = reader.read_row_groups(groups, columns=columns)
     keys = _plain_column(table, "url_surtkey")
-    in_prefix = (
-        pc.or_(*[pc.starts_with(keys, prefix) for prefix in prefixes])
-        if len(prefixes) > 1
-        else pc.starts_with(keys, prefixes[0])
-    )
+    # ``pc.or_`` takes exactly two arrays; fold the prefix masks pairwise.
+    in_prefix = functools.reduce(pc.or_, [pc.starts_with(keys, prefix) for prefix in prefixes])
     mask = pc.and_(pc.fill_null(universe_masks(table)["turkish_primary"], False), in_prefix)
     kept = table.filter(mask)
     rows = []
