@@ -1,0 +1,86 @@
+{
+  "source_key": "A7",
+  "journal": "IJESOS",
+  "reviewed": "2026-12-23",
+  "group": "A",
+  "decision": "pass",
+  "findings": [
+    "Licensing page states CC BY 4.0.",
+    "Sampled article 119 is a corrigendum (to be excluded by type) and carries CC BY 4.0."
+  ],
+  "method": "Direct requests from the TTC user agent, one at a time, at least 1 s apart per host (2 s for ulakbilge.com and idildergisi.com). Bodies are kept privately; this file holds addresses, HTTP status, retrieval time and the SHA-256 of each body as served.",
+  "requests": [
+    {
+      "kind": "article-page",
+      "url": "https://ijesos.com/index.php/pub/article/view/119",
+      "final_url": "https://ijesos.com/index.php/pub/article/view/119",
+      "status": 200,
+      "retrieved_at": "2026-12-23T10:37:37Z",
+      "size": 32847,
+      "sha256": "876dbf4bb6dade1e88dd1db26284e1ffc63c3aedab3bcd7a7d34f80e8ffc0977",
+      "license_check": {
+        "dc_rights": [
+          "Telif Hakkı (c) 2026 IJESOS",
+          "https://creativecommons.org/licenses/by/4.0"
+        ],
+        "dc_type": [
+          "Düzeltme"
+        ],
+        "license_nonfooter": [
+          "CC-BY-4.0"
+        ],
+        "license_footer": [
+          "CC-BY-4.0"
+        ],
+        "restrictive_words": [],
+        "page_opt_outs": [],
+        "date": "2026/12/10",
+        "language": "en"
+      }
+    },
+    {
+      "kind": "license-page",
+      "url": "https://ijesos.com/index.php/pub/licensing",
+      "final_url": "https://ijesos.com/index.php/pub/licensing",
+      "status": 200,
+      "retrieved_at": "2026-12-23T10:33:30Z",
+      "size": 19725,
+      "sha256": "1b0ac318d811060587c84bcaa88436dff82473c04a84bc1a1d0b6da227f53791"
+    },
+    {
+      "kind": "oai-identify",
+      "url": "https://ijesos.com/index.php/pub/oai?verb=Identify",
+      "final_url": "https://ijesos.com/index.php/pub/oai?verb=Identify",
+      "status": 200,
+      "retrieved_at": "2026-12-23T10:34:47Z",
+      "size": 1943,
+      "sha256": "b90834170ac21d7b16c698b16ebbd89ca17d6aa9bc28ca10829cc88e2523acd2"
+    },
+    {
+      "kind": "oai-listidentifiers-1",
+      "url": "https://ijesos.com/index.php/pub/oai?verb=ListIdentifiers&metadataPrefix=oai_dc",
+      "final_url": "https://ijesos.com/index.php/pub/oai?verb=ListIdentifiers&metadataPrefix=oai_dc",
+      "status": 200,
+      "retrieved_at": "2026-12-23T10:34:49Z",
+      "size": 11399,
+      "sha256": "8efa63a1ba6197f8a866d04a41bbbb23d4ce969302c2980b546acf3fe50eaf97"
+    },
+    {
+      "kind": "robots_txt",
+      "url": "https://ijesos.com/robots.txt",
+      "final_url": "https://ijesos.com/robots.txt",
+      "status": 200,
+      "retrieved_at": "2026-12-23T10:32:32Z",
+      "size": 32,
+      "sha256": "6cfef1df93bdfdf0c17b735d2bfe6344136e0936c9014eb12efd7bacb80a72bf",
+      "robots": {
+        "groups": 1,
+        "ai_training_crawlers_blocked": [],
+        "content_signal_opt_outs": [],
+        "crawler_list_version": "2026-12-20",
+        "crawl_delay": null,
+        "note": null
+      }
+    }
+  ]
+}

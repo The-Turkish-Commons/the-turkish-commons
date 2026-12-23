@@ -1,0 +1,86 @@
+{
+  "source_key": "A17",
+  "journal": "Türkeri",
+  "reviewed": "2026-12-23",
+  "group": "A",
+  "decision": "pass",
+  "findings": [
+    "Open-access page states CC BY 4.0.",
+    "Sampled article 10 is in English; it carries CC BY 4.0. Language detection will drop non-Turkish articles."
+  ],
+  "method": "Direct requests from the TTC user agent, one at a time, at least 1 s apart per host (2 s for ulakbilge.com and idildergisi.com). Bodies are kept privately; this file holds addresses, HTTP status, retrieval time and the SHA-256 of each body as served.",
+  "requests": [
+    {
+      "kind": "article-page",
+      "url": "https://turkeridergisi.com/index.php/pub/article/view/10",
+      "final_url": "https://turkeridergisi.com/index.php/pub/article/view/10",
+      "status": 200,
+      "retrieved_at": "2026-12-23T10:37:25Z",
+      "size": 35465,
+      "sha256": "a6bf81094470820ec503cbe3fadd1636f56fc5bc6251bbead6fe3641231ad236",
+      "license_check": {
+        "dc_rights": [
+          "Telif Hakkı (c) 2026 TÜRKERİ DERGİSİ",
+          "https://creativecommons.org/licenses/by/4.0"
+        ],
+        "dc_type": [
+          "Makaleler"
+        ],
+        "license_nonfooter": [
+          "CC-BY-4.0"
+        ],
+        "license_footer": [
+          "CC-BY-4.0"
+        ],
+        "restrictive_words": [],
+        "page_opt_outs": [],
+        "date": "2025/12/30",
+        "language": "en"
+      }
+    },
+    {
+      "kind": "license-page",
+      "url": "https://turkeridergisi.com/index.php/pub/openaccesspolicy",
+      "final_url": "https://turkeridergisi.com/index.php/pub/openaccesspolicy",
+      "status": 200,
+      "retrieved_at": "2026-12-23T10:33:37Z",
+      "size": 18440,
+      "sha256": "a3221f6de97ed44c0936f40af80e1c3883211a44b07ae0c5b27d56cdc23ff95c"
+    },
+    {
+      "kind": "oai-identify",
+      "url": "https://turkeridergisi.com/index.php/pub/oai?verb=Identify",
+      "final_url": "https://turkeridergisi.com/index.php/pub/oai?verb=Identify",
+      "status": 200,
+      "retrieved_at": "2026-12-23T10:35:13Z",
+      "size": 1972,
+      "sha256": "3df0ff2a6e801645d32bb86b6e23f274f490b9a441911893173602885d6f64c0"
+    },
+    {
+      "kind": "oai-listidentifiers-1",
+      "url": "https://turkeridergisi.com/index.php/pub/oai?verb=ListIdentifiers&metadataPrefix=oai_dc",
+      "final_url": "https://turkeridergisi.com/index.php/pub/oai?verb=ListIdentifiers&metadataPrefix=oai_dc",
+      "status": 200,
+      "retrieved_at": "2026-12-23T10:35:15Z",
+      "size": 2048,
+      "sha256": "dd9099b3828a3bc5d192f84fed1f95e685c266cabf2958d59ca146e0ec95abf9"
+    },
+    {
+      "kind": "robots_txt",
+      "url": "https://turkeridergisi.com/robots.txt",
+      "final_url": "https://turkeridergisi.com/robots.txt",
+      "status": 200,
+      "retrieved_at": "2026-12-23T10:32:41Z",
+      "size": 32,
+      "sha256": "6cfef1df93bdfdf0c17b735d2bfe6344136e0936c9014eb12efd7bacb80a72bf",
+      "robots": {
+        "groups": 1,
+        "ai_training_crawlers_blocked": [],
+        "content_signal_opt_outs": [],
+        "crawler_list_version": "2026-12-20",
+        "crawl_delay": null,
+        "note": null
+      }
+    }
+  ]
+}

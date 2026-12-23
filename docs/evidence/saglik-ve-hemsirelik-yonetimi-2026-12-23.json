@@ -1,0 +1,49 @@
+{
+  "source_key": "C5",
+  "journal": "Sağlık ve Hemşirelik Yönetimi",
+  "reviewed": "2026-12-23",
+  "group": "C",
+  "decision": "audit only: fail for now",
+  "findings": [
+    "robots.txt is the same content-signal comment file as B2 (same platform), no rules.",
+    "The home page shows no license; the copyright notice link returns a 'page not found' page."
+  ],
+  "method": "Direct requests from the TTC user agent, one at a time, at least 1 s apart per host (2 s for ulakbilge.com and idildergisi.com). Bodies are kept privately; this file holds addresses, HTTP status, retrieval time and the SHA-256 of each body as served.",
+  "requests": [
+    {
+      "kind": "home",
+      "url": "https://shydergisi.org",
+      "final_url": "https://shydergisi.org/jvi.aspx",
+      "status": 200,
+      "retrieved_at": "2026-12-23T10:33:54Z",
+      "size": 15292,
+      "sha256": "cf415fc83f9af47745fbf11e602f2489464f1b9d065d0fed03b7c969d61f1e18"
+    },
+    {
+      "kind": "license-page",
+      "url": "https://shydergisi.org/?p=Telif-Hakki-Bildirimi",
+      "final_url": "https://shydergisi.org/?p=Telif-Hakki-Bildirimi",
+      "status": 200,
+      "retrieved_at": "2026-12-23T10:39:34Z",
+      "size": 10779,
+      "sha256": "a14de0b624d3018338ac96841a41bd1cb10bbe5cd4bd9e05402f7c71df508b87"
+    },
+    {
+      "kind": "robots_txt",
+      "url": "https://shydergisi.org/robots.txt",
+      "final_url": "https://shydergisi.org/robots.txt",
+      "status": 200,
+      "retrieved_at": "2026-12-23T10:32:54Z",
+      "size": 1248,
+      "sha256": "8fa3036c68bfcbd32365f6225d24333264093b7cd38d306e106b4dbdc934fd5b",
+      "robots": {
+        "groups": 0,
+        "ai_training_crawlers_blocked": [],
+        "content_signal_opt_outs": [],
+        "crawler_list_version": "2026-12-20",
+        "crawl_delay": null,
+        "note": null
+      }
+    }
+  ]
+}

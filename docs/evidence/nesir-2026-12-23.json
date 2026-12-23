@@ -1,0 +1,86 @@
+{
+  "source_key": "A3",
+  "journal": "Nesir",
+  "reviewed": "2026-12-23",
+  "group": "A",
+  "decision": "pass",
+  "findings": [
+    "Open-access page states CC BY 4.0.",
+    "Sampled article 434 (book review) carries CC BY 4.0."
+  ],
+  "method": "Direct requests from the TTC user agent, one at a time, at least 1 s apart per host (2 s for ulakbilge.com and idildergisi.com). Bodies are kept privately; this file holds addresses, HTTP status, retrieval time and the SHA-256 of each body as served.",
+  "requests": [
+    {
+      "kind": "article-page",
+      "url": "https://nesirdergisi.com/index.php/nesir/article/view/434",
+      "final_url": "https://nesirdergisi.com/index.php/nesir/article/view/434",
+      "status": 200,
+      "retrieved_at": "2026-12-23T10:37:29Z",
+      "size": 110251,
+      "sha256": "b8346f84fd80f940be1736e3ac6c4d711d4ea626215b78390e3ab82484d6a760",
+      "license_check": {
+        "dc_rights": [
+          "Copyright © 2026 ",
+          "https://creativecommons.org/licenses/by/4.0"
+        ],
+        "dc_type": [
+          "Book Review"
+        ],
+        "license_nonfooter": [
+          "CC-BY-4.0"
+        ],
+        "license_footer": [
+          "CC-BY-4.0"
+        ],
+        "restrictive_words": [],
+        "page_opt_outs": [],
+        "date": "2026/10/28",
+        "language": "tr"
+      }
+    },
+    {
+      "kind": "license-page",
+      "url": "https://nesirdergisi.com/index.php/nesir/open-access-policy2",
+      "final_url": "https://nesirdergisi.com/index.php/nesir/open-access-policy2",
+      "status": 200,
+      "retrieved_at": "2026-12-23T10:33:27Z",
+      "size": 90367,
+      "sha256": "affa24d69376364a17ff6495241014943f08588ab30b93affb0b8ecc52243625"
+    },
+    {
+      "kind": "oai-identify",
+      "url": "https://nesirdergisi.com/index.php/nesir/oai?verb=Identify",
+      "final_url": "https://nesirdergisi.com/index.php/nesir/oai?verb=Identify",
+      "status": 200,
+      "retrieved_at": "2026-12-23T10:34:40Z",
+      "size": 1964,
+      "sha256": "6d3e65f8c3146aeecd8ab5783166b7cd7e5c910574dcad42c693604e94fa1aed"
+    },
+    {
+      "kind": "oai-listidentifiers-1",
+      "url": "https://nesirdergisi.com/index.php/nesir/oai?verb=ListIdentifiers&metadataPrefix=oai_dc",
+      "final_url": "https://nesirdergisi.com/index.php/nesir/oai?verb=ListIdentifiers&metadataPrefix=oai_dc",
+      "status": 200,
+      "retrieved_at": "2026-12-23T10:34:42Z",
+      "size": 38432,
+      "sha256": "da2fe8fd67a26d0803c311e9f1e068ae1a0695fe1aeeb2b56ca65dd1b9d224c4"
+    },
+    {
+      "kind": "robots_txt",
+      "url": "https://nesirdergisi.com/robots.txt",
+      "final_url": "https://nesirdergisi.com/robots.txt",
+      "status": 200,
+      "retrieved_at": "2026-12-23T10:32:28Z",
+      "size": 91,
+      "sha256": "555802fe2b1250c9df6952bb1ec1d1ada6b5f241140f76b0adb7ec1e0530edfb",
+      "robots": {
+        "groups": 1,
+        "ai_training_crawlers_blocked": [],
+        "content_signal_opt_outs": [],
+        "crawler_list_version": "2026-12-20",
+        "crawl_delay": null,
+        "note": null
+      }
+    }
+  ]
+}
