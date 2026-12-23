@@ -10,8 +10,10 @@ which terms it can be reused.
 
 > **Status:** releases are published on Hugging Face as
 > [the-turkish-commons/the-turkish-commons](https://huggingface.co/datasets/the-turkish-commons/the-turkish-commons);
-> **v0.2 (2026-12-22)** contains 2,077,688 documents and 215,196,102 words from 13 sources.
-> See the [release notes](docs/releases/v0.2.md) and the dataset card for details and limitations.
+> **v0.2.1 (2026-12-23)** contains 2,078,232 documents and 215,290,134 words from 18 sources.
+> It adds five reviewed sources to v0.2 (2026-12-22) and leaves the v0.2 documents unchanged.
+> See the release notes ([v0.2.1](docs/releases/v0.2.1.md), [v0.2](docs/releases/v0.2.md)) and
+> the dataset card for details and limitations.
 > The pipelines are under active development.
 
 ## Principles
@@ -51,9 +53,17 @@ The sources of the current release:
 | React documentation (Turkish translation) | CC BY 4.0 | `cc_by` |
 | Fedora guides (Turkish translation) | CC BY-SA 3.0 or 4.0 | `cc_by_sa` |
 | Common Crawl (reviewed, allow-listed pilot) | Open license verified per document | By license |
+| Zemin journal (research articles and notes only) | CC BY 4.0 | `cc_by` |
+| Kadıköy Open Data Portal (catalog descriptions and guides only) | CC BY 4.0 | `cc_by` |
+| Konya Open Data Portal (catalog descriptions and guides only) | CC BY 4.0 | `cc_by` |
+| Kılavuzlar by Süleyman Poyraz (current guides only) | CC BY-SA 4.0 | `cc_by_sa` |
+| OpenStreetMap Wiki, Turkish pages (XML dump) | CC BY-SA 2.0 | `cc_by_sa` |
 
 See [OSS documentation](docs/oss-docs.md), [Fedora guides](docs/fedora-docs.md),
-[Wikivoyage](docs/wikivoyage.md) and [Common Crawl](docs/commoncrawl.md) for source-specific rules.
+[Wikivoyage](docs/wikivoyage.md), [Common Crawl](docs/commoncrawl.md),
+[open web sources](docs/open-web.md) and [OpenStreetMap Wiki](docs/openstreetmap-wiki.md) for
+source-specific rules, and the [v0.2.1 source review](docs/source-audit-v0.2.1.md) for the review
+of the five sources added in v0.2.1.
 
 ## Repository layout
 
