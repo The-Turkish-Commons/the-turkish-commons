@@ -33,14 +33,14 @@ validation are rejected, not written.
 | `license_evidence` | string | no | What the license claim rests on (URL, template, legal article) |
 | `license_snapshot_sha256` | string | yes | Hex SHA-256 of the dated copy of the page `license_evidence` names, made with `ttc license-snapshot` (`provenance.md`); null when the evidence is not a web page (`wikisource_tr`: the reviewed list of works in this repository) |
 | `attribution` | string | yes | Required for CC BY and CC BY-SA licenses |
-| `doc_type` | string | yes | Kind of document within its source: legislation type for `mevzuat` (kanun, yönetmelik, ...); `entry` or `inflected_form` for `wiktionary_tr`; `book`, `cookbook` or `wikijunior` for `wikibooks_tr`; `work` for `wikisource_tr`; `travel_guide` for `wikivoyage_tr`; `documentation` for the open-source documentation sources (`oss-docs.md`) |
+| `doc_type` | string | yes | Kind of document within its source: legislation type for `mevzuat` (kanun, yönetmelik, ...); `entry` or `inflected_form` for `wiktionary_tr`; `book`, `cookbook` or `wikijunior` for `wikibooks_tr`; `work` for `wikisource_tr`; `travel_guide` for `wikivoyage_tr`; `documentation` for the open-source documentation sources (`oss-docs.md`); `research_article` for the journals (`journals.md`) |
 | `rg_section` | string | yes | Official Gazette section |
 | `is_translation` | bool | yes | `true` if the source says the document is a translation (open-source documentation translated from English); null if the source does not say, which does not mean that it is not one (Wikipedia, web pages, Tatoeba). Machine translations are not included (`content-policy.md`) |
 | `lang` | string | yes | ISO 639-3 code plus script, e.g. `tur_Latn`; null if language identification did not run |
 | `lang_score` | float32 | yes | Confidence in [0, 1]; set together with `lang` |
 | `lid_score` | float32 | yes | Probability of `tur_Latn` in [0, 1], whatever `lang` is; set by the `language` step, null if it did not run or the identifier did not report it |
 | `non_latin_ratio` | float32 | no | Share of letters that are not Latin script, in [0, 1]; set by the `script` step. Digits, punctuation, symbols and combining marks are not letters |
-| `pii_redactions` | list of struct | no | `{type, count}` per masked PII type (`email`, `iban`, `tckn`, `phone`), set by the `mask_pii` step; `[]` if nothing was masked |
+| `pii_redactions` | list of struct | no | `{type, count}` per masked PII type (`email`, `orcid`, `iban`, `tckn`, `phone`), set by the `mask_pii` step; `[]` if nothing was masked |
 | `quality_flags` | list of string | no | Unique snake_case labels of checks the document was flagged by but kept, e.g. `non_latin_paragraph` or the reason of a filter in flag mode; `[]` if none |
 | `pipeline_version` | string | no | Git commit of the code that wrote the file (`-dirty` if it had uncommitted changes) |
 

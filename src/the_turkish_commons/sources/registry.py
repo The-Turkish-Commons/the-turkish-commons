@@ -24,6 +24,30 @@ BUILTIN_SOURCES: dict[str, str] = {
     "commoncrawl": "the_turkish_commons.sources.commoncrawl",
     "fedora_docs": "the_turkish_commons.sources.fedora_docs",
     "jsonl": "the_turkish_commons.sources.jsonl",
+    **{
+        f"journal_{key}": "the_turkish_commons.sources.journal"
+        for key in (
+            "zemin",
+            "dede_korkut",
+            "nesir",
+            "language_and_awareness",
+            "turk_dunyasi_ve_turkce_ogretimi",
+            "ijesos",
+            "turkad",
+            "sosyal_gelisim",
+            "dil_ve_kultur_calismalari",
+            "tdei",
+            "burana",
+            "tamga",
+            "jomra",
+            "ulakdil",
+            "sublime_porte",
+            "turkeri",
+            "balkan_spectrum",
+            "ulakbilge",
+            "idil",
+        )
+    },
     "mevzuat": "the_turkish_commons.sources.mevzuat",
     "open_web_kadikoy": "the_turkish_commons.sources.open_web_kadikoy",
     "open_web_konya": "the_turkish_commons.sources.open_web_konya",
@@ -39,7 +63,8 @@ BUILTIN_SOURCES: dict[str, str] = {
     "wikivoyage": "the_turkish_commons.sources.wikivoyage",
     "wiktionary": "the_turkish_commons.sources.wiktionary",
 }
-"""Source name -> module defining ``SOURCE``."""
+"""Source name -> module defining ``SOURCE``, or ``SOURCES`` (name -> spec) for a module that
+defines several sources (the journals)."""
 
 
 @dataclass(frozen=True)
@@ -120,7 +145,9 @@ def get_source(name: str) -> SourceSpec:
     module_name = BUILTIN_SOURCES.get(name)
     if module_name is None:
         raise ValueError(f"unknown source {name!r}; available: {available_sources()}")
-    spec = getattr(importlib.import_module(module_name), "SOURCE", None)
+    module = importlib.import_module(module_name)
+    several = getattr(module, "SOURCES", None)
+    spec = several.get(name) if isinstance(several, Mapping) else getattr(module, "SOURCE", None)
     if not isinstance(spec, SourceSpec) or spec.name != name:
-        raise TypeError(f"{module_name}.SOURCE must be the SourceSpec named {name!r}")
+        raise TypeError(f"{module_name} must define the SourceSpec named {name!r}")
     return spec

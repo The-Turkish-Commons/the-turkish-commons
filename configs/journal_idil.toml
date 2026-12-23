@@ -1,0 +1,36 @@
+# idil Sanat ve Dil Dergisi: research articles from the article PDFs; see docs/journals.md.
+# Capture: uv run ttc journal-capture idil ../data/robots/idil-robots-2026-12-23.txt \
+#   ../data/journals/idil-2026-12-23 --fetch-date 2026-12-23
+
+source = "journal_idil"
+snapshot = "2026-12-23"
+run_id = "idil-2026-12-23-a"
+version = "v0.2.2-dev"
+data_dir = "../data"
+license_snapshot = "idil-license-2026-12-23.html"
+
+[run]
+tasks = 1
+workers = 1
+
+[[inputs]]
+path = "../data/journals/idil-2026-12-23/articles.jsonl.gz"
+
+[[inputs]]
+path = "../data/robots/idil-robots-2026-12-23.txt"
+
+[[inputs]]
+path = "../data/license-pages/idil-license-2026-12-23.html"
+
+[[inputs]]
+path = "../data/license-pages/idil-license-2026-12-23.html.json"
+
+[source_options]
+robots_file = "idil-robots-2026-12-23.txt"
+
+[language]
+model = "../models/glotlid/model_v4.bin"
+sha256 = "8885cf6216d3da75aa684fd9f829737f54dc6f26ad865fd1eca85cdbc1358e3c"
+mode = "drop"
+min_score = 0.875
+min_chars = 1
