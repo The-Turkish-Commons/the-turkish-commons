@@ -60,3 +60,15 @@ were rejected). A 30-document random sample contained relevant Turkish catalog d
 in browser titles. The title metadata for Konya, Kadıköy, Kılavuzlar and Zemin now removes the
 observed trailing branding before release adds the title as a heading. The original response hash
 and attribution remain intact. OpenStreetMap Wiki titles did not show this pattern in its sample.
+
+## Further pre-publication sample review (2026-12-23)
+
+The title-cleaned release sample identified three issues: Kadıköy catalog metadata instead
+of prose, incomplete Kılavuzlar sentences after inline code removal, and incomplete OSM text
+where Wiki templates were stripped. An offline scan showed 119 nonempty CKAN notes fields
+among 161 Kadıköy dataset pages; 42 have no notes. Only unique nonempty description fields
+are used, with the short-catalog repetition rule shared with Konya. Kılavuzlar drops dependent
+prose blocks rather than only the code token. OSM rejects explicit machine-translation notices,
+marks explicit translations, and drops lines made incomplete by omitted inline Wiki constructs.
+Unmarked translation status remains unknown. Konya and Zemin outputs are unchanged. All three
+modified sources require a fresh run and sample review before upload.

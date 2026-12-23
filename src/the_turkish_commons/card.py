@@ -248,7 +248,8 @@ SOURCES: Mapping[str, SourceInfo] = {
         doc="open-web.md",
         notes=(
             "Current guide pages and overviews only; archived or unverified pages and site code "
-            "are excluded.",
+            "are excluded. Prose blocks containing removed inline code are also omitted; "
+            "the corpus is not a complete executable guide.",
         ),
     ),
     "opendata_kadikoy": SourceInfo(
@@ -258,8 +259,9 @@ SOURCES: Mapping[str, SourceInfo] = {
         license_id="CC-BY-4.0",
         doc="open-web.md",
         notes=(
-            "Human-written catalog descriptions and portal guides only; "
-            "dataset payloads are excluded.",
+            "Human-written catalog descriptions from nonempty CKAN notes and portal guides only; "
+            "metadata-only pages and dataset payloads are excluded. Short descriptions may carry "
+            "quality flags.",
         ),
     ),
     "opendata_konya": SourceInfo(
@@ -292,7 +294,10 @@ SOURCES: Mapping[str, SourceInfo] = {
         doc="openstreetmap-wiki.md",
         notes=(
             "Namespace-0 pages prefixed `Tr:` from the allowed XML dump only. Media is stripped; "
-            "third-party quotations may remain where no exception is marked on the page. Standard "
+            "incomplete lines containing omitted wiki constructs are dropped. Explicit translation "
+            "notices are marked; unknown translation status remains null. Explicit machine "
+            "translations are excluded. "
+            "Third-party quotations may remain where no exception is marked on the page. Standard "
             "PII masking does not remove names or postal addresses; review samples and takedown "
             "requests remain important.",
         ),
