@@ -64,6 +64,28 @@ _SHA256 = re.compile(r"[0-9a-f]{64}")
 _CODE_XPATH = "//pre | //code | //kbd | //samp"
 
 
+# Observed browser-title suffixes, scoped to the source and end of the title.
+_TITLE_SUFFIXES = {
+    "opendata_konya": re.compile(
+        r"(?:\s+-\s+Veri Seti)?\s+-\s+Konya Büyükşehir Belediyesi Açık Veri Platformu\s*$",
+        re.IGNORECASE,
+    ),
+    "opendata_kadikoy": re.compile(
+        r"(?:\s+-\s+Veri Seti)?\s+-\s+Kad[iı]köy Açık Veri Portalı\s*$",
+        re.IGNORECASE,
+    ),
+    "kilavuzlar": re.compile(r"\s+·\s+Kılavuzlar\s*$"),
+    "zemin": re.compile(r"\s+\|\s+Zemin\s*$"),
+}
+
+
+def _clean_page_title(source_id: str, title: str | None) -> str | None:
+    """Remove a verified site-brand suffix, retaining the original document title."""
+    if title is None or (pattern := _TITLE_SUFFIXES.get(source_id)) is None:
+        return title
+    return pattern.sub("", title).strip() or title
+
+
 def _without_code_markup(html: str) -> str:
     """Remove code examples from guide pages whose prose has a separate license."""
     try:
@@ -362,7 +384,7 @@ class LicensedWebReader(JsonlReader):
             return document
         html, _encoding = decode_html(payload, content_type)
         scan = scan_page(html)
-        metadata["title"] = scan.title
+        metadata["title"] = _clean_page_title(profile.source_id, scan.title)
         page_signals = page_opt_outs(scan.robots, scan.tdm_reservation, headers)
         if is_page_opted_out(page_signals):
             mark_rejected(document, READER_STEP, "ai_opt_out", ", ".join(page_signals))
