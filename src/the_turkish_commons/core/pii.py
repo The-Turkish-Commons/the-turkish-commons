@@ -1,4 +1,5 @@
-"""Masking of personal data: e-mail addresses, IBANs, TC identity numbers and phone numbers.
+"""Masking of personal data: e-mail addresses, IBANs, TC identity numbers, phone numbers and
+ORCID iDs.
 
 Matches are replaced with a tag such as ``<EMAIL>``. Numbers are only masked
 when they pass their check-digit algorithm (IBAN mod-97, TC identity number
@@ -18,6 +19,7 @@ EMAIL_TAG = "<EMAIL>"
 IBAN_TAG = "<IBAN>"
 TCKN_TAG = "<TCKN>"
 PHONE_TAG = "<PHONE>"
+ORCID_TAG = "<ORCID>"
 
 _EMAIL = re.compile(
     r"(?<![\w.+-])"
@@ -61,6 +63,24 @@ _PHONE_MORE = re.compile(
 _PHONE_EXTENSION = re.compile(rf"(?<={PHONE_TAG})-[0-9]{{1,2}}(?![\w-])")
 
 
+_ORCID = re.compile(
+    r"(?:(?:https?://)?orcid\.org/)?(?<![\w-])[0-9]{4}-[0-9]{4}-[0-9]{4}-[0-9]{3}[0-9X](?![\w-])"
+)
+
+
+def is_valid_orcid(candidate: str) -> bool:
+    """Check an ORCID iD (``0000-0002-1825-0097``, with or without its orcid.org address)
+    with its ISO 7064 MOD 11-2 check character."""
+    digits = candidate.rsplit("/", 1)[-1].replace("-", "")
+    if len(digits) != 16 or not digits[:15].isdigit():
+        return False
+    total = 0
+    for char in digits[:15]:
+        total = (total + int(char)) * 2
+    check = (12 - total % 11) % 11
+    return digits[15] == ("X" if check == 10 else str(check))
+
+
 def is_valid_tckn(candidate: str) -> bool:
     """Check a TC identity number: 11 digits, no leading zero, two check digits."""
     if len(candidate) != 11 or not candidate.isascii() or not candidate.isdigit():
@@ -100,11 +120,15 @@ def _mask_valid(
 
 
 def mask_pii(text: str) -> Transformed:
-    """Replace e-mail addresses, IBANs, TC identity numbers and phone numbers with tags."""
+    """Replace e-mail addresses, ORCID iDs, IBANs, TC identity numbers and phone numbers with
+    tags."""
     changes: dict[str, int] = {}
     text, count = _EMAIL.subn(EMAIL_TAG, text)
     if count:
         changes["email"] = count
+    text, count = _mask_valid(_ORCID, is_valid_orcid, ORCID_TAG, text)
+    if count:
+        changes["orcid"] = count
     text, count = _mask_valid(_IBAN, is_valid_iban, IBAN_TAG, text)
     if count:
         changes["iban"] = count
