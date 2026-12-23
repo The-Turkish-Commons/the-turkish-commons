@@ -67,7 +67,7 @@ does not fall back to the journal alone.
 - Municipal datasets are not ingested as files or rows. Only human-written dataset descriptions
   and portal guidance are considered. Konya dataset descriptions are extracted only from the verified
   `kv-detail-head__d` class; missing or ambiguous fields are rejected without fallback.
-  Preview rows, tables, navigation, titles and resource filenames are excluded. Konya's
+  Preview rows, tables, navigation, duplicate page headings and resource filenames are excluded. Konya's
   repetition check uses the standard top-n-gram thresholds only for n-grams that occur more
   than once: a single occurrence is not repetition. Other repetition gates and all other
   sources' quality rules are unchanged. User-submitted showcase stories are excluded. Each page still has to
@@ -80,3 +80,7 @@ does not fall back to the journal alone.
 No adapter or configuration exists for Ulakbilge or the Daron Yöndem archive: both were excluded
 in the v0.2.1 source review. The license-date inconsistency at Ulakbilge and GitHub's AI crawler
 path restrictions are documented in `source-audit-v0.2.1.md`.
+
+The reader removes only observed, source-specific trailing browser-title branding for Konya,
+Kadıköy, Kılavuzlar and Zemin. Genuine titles, source attribution, raw response digests and
+original captures remain intact. OpenStreetMap Wiki titles are unaffected.

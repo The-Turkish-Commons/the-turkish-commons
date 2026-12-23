@@ -53,3 +53,10 @@ public corpus; their hashes and the run manifests are.
 - [Ulakbilge open-access policy](https://ulakbilge.com/en/acik-erisim-politikasi), [copyright and licensing](https://ulakbilge.com/tr/telif-hakki-ve-lisans), and [issue archive](https://ulakbilge.com/tr/issue/archive)
 - [Daron archive README](https://github.com/daronyondem/daron-turkce-blog) and [GitHub robots.txt](https://github.com/robots.txt)
 - [OpenStreetMap Wiki content license](https://wiki.openstreetmap.org/wiki/Wiki_content_license), [robots.txt](https://wiki.openstreetmap.org/robots.txt), and [dump directory](https://wiki.openstreetmap.org/dump/)
+
+The recurrence-aware Konya rerun retained 251/253 descriptions (two genuinely repetitive texts
+were rejected). A 30-document random sample contained relevant Turkish catalog descriptions;
+248 processed descriptions were flagged as short. The sample also showed repeated site branding
+in browser titles. The title metadata for Konya, Kadıköy, Kılavuzlar and Zemin now removes the
+observed trailing branding before release adds the title as a heading. The original response hash
+and attribution remain intact. OpenStreetMap Wiki titles did not show this pattern in its sample.
