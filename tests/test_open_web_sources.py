@@ -505,3 +505,54 @@ def test_konya_still_rejects_actual_repetition_and_empty_text(description: str) 
     from the_turkish_commons.sources.open_web_konya import SOURCE
 
     assert not dict(SOURCE.filters({}))["gopher_repetition"](description).keep
+
+
+@pytest.mark.parametrize(
+    ("source_id", "title", "expected"),
+    [
+        (
+            "opendata_konya",
+            "İtfaiye Noktaları - Veri Seti - Konya Büyükşehir Belediyesi Açık Veri Platformu",
+            "İtfaiye Noktaları",
+        ),
+        (
+            "opendata_kadikoy",
+            "Engelsiz Sosyal Hizmet Merkezi - Veri seti - Kadiköy Açık Veri Portalı",
+            "Engelsiz Sosyal Hizmet Merkezi",
+        ),
+        ("opendata_kadikoy", "Kullanım Kılavuzu - Kadıköy Açık Veri Portalı", "Kullanım Kılavuzu"),
+        (
+            "kilavuzlar",
+            "Docker içinde GUI uygulaması çalıştırmak · Kılavuzlar",
+            "Docker içinde GUI uygulaması çalıştırmak",
+        ),
+        (
+            "kilavuzlar",
+            "Kılavuzlar — C++, Docker, Linux ve sanallaştırma",
+            "Kılavuzlar — C++, Docker, Linux ve sanallaştırma",
+        ),
+        (
+            "zemin",
+            "Türkçe Literatürde İham Teriminin Seyri | Zemin",
+            "Türkçe Literatürde İham Teriminin Seyri",
+        ),
+        ("zemin", "Bir Başlık | Zemin üzerine", "Bir Başlık | Zemin üzerine"),
+        ("openstreetmap_wiki_tr", "Bir Başlık | Zemin", "Bir Başlık | Zemin"),
+        ("zemin", None, None),
+    ],
+)
+def test_source_specific_title_suffixes(
+    source_id: str, title: str | None, expected: str | None
+) -> None:
+    from the_turkish_commons.sources.open_web import _clean_page_title
+
+    assert _clean_page_title(source_id, title) == expected
+
+
+def test_reader_stores_clean_title(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    reader = reader_for(tmp_path, monkeypatch)
+    original = page().replace(b"</title>", b" | Zemin</title>", 1)
+    document = reader._document(raw_page(original), "pages.jsonl", 1)
+    assert document.metadata["title"] == "Türkçe kılavuz"
+    assert document.metadata["content_sha256"] == hashlib.sha256(original).hexdigest()
+    assert rejection(document) is None
