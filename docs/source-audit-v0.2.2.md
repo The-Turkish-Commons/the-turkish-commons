@@ -40,7 +40,7 @@ recorded as such.
 | Key | Journal | robots / AI opt-out | Journal license page | Article page (sampled) | Decision |
 |---|---|---|---|---|---|
 | — | Zemin | `/cache/` only; hash unchanged from v0.2.1 | CC BY 4.0 in body | 326: DC.Rights CC BY 4.0 | Pass (full text held for v0.3) |
-| A1 | Bilgi Dünyası | `/cache/` only | CC BY (about) | 512: CC BY 4.0 | Pass |
+| A1 | Bilgi Dünyası | `/cache/` only | CC BY (about) | 512: CC BY 4.0 | **Dropped: article PDFs behind a bot check** (below) |
 | A2 | Dede Korkut | `/cache/`, `/lib/`, `/plugins/`, `/templates/`, role paths | CC BY 4.0 | 506: CC BY 4.0; 1 (2012): empty DC.Rights | Pass; older articles fail the page gate |
 | A3 | Nesir | `/cache/` only | CC BY 4.0 | 434: CC BY 4.0 | Pass |
 | A4 | İbn Haldun Çalışmaları | `/cache/`, `/temp/`, `/drafts/` | CC BY 4.0 badge, plus a ShareAlike condition in the text | 299: CC BY 4.0 | **Drop: license unclear** |
@@ -95,6 +95,14 @@ the license.
 Both journals state CC BY 4.0 at journal level and their PDFs may carry a CC BY line, but the
 work order requires a full mark on each article's own page and the PDF line is supporting
 evidence only. Both sources are left out of v0.2.2.
+
+### A1 Bilgi Dünyası: bot check on article PDFs
+
+In the stage 2 pilot (2026-12-23), the first request for an article PDF
+(`/article/download/772/633`) was answered with HTTP 403 and Cloudflare's "Just a moment..."
+check page. Article pages and OAI answer normally. Nothing was retried and no further request
+went to the site. On 2026-12-23 the project owner decided to leave A1 out of v0.2.2 and, as a
+standing rule, to drop any source whose block, bot check or 403 persists, recording it here.
 
 ### Differences from the source guide
 

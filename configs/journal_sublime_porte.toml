@@ -1,0 +1,36 @@
+# Sublime Porte: Journal of Studies in the Transmissions of Thought: research articles from the article PDFs; see docs/journals.md.
+# Capture: uv run ttc journal-capture sublime_porte ../data/robots/sublime_porte-robots-2026-12-23.txt \
+#   ../data/journals/sublime_porte-2026-12-23 --fetch-date 2026-12-23
+
+source = "journal_sublime_porte"
+snapshot = "2026-12-23"
+run_id = "sublime_porte-2026-12-23-a"
+version = "v0.2.2-dev"
+data_dir = "../data"
+license_snapshot = "sublime_porte-license-2026-12-23.html"
+
+[run]
+tasks = 1
+workers = 1
+
+[[inputs]]
+path = "../data/journals/sublime_porte-2026-12-23/articles.jsonl.gz"
+
+[[inputs]]
+path = "../data/robots/sublime_porte-robots-2026-12-23.txt"
+
+[[inputs]]
+path = "../data/license-pages/sublime_porte-license-2026-12-23.html"
+
+[[inputs]]
+path = "../data/license-pages/sublime_porte-license-2026-12-23.html.json"
+
+[source_options]
+robots_file = "sublime_porte-robots-2026-12-23.txt"
+
+[language]
+model = "../models/glotlid/model_v4.bin"
+sha256 = "8885cf6216d3da75aa684fd9f829737f54dc6f26ad865fd1eca85cdbc1358e3c"
+mode = "drop"
+min_score = 0.875
+min_chars = 1
