@@ -39,7 +39,10 @@ position. `article_text` then, page by page:
 3. removes tables and captions: lines starting "Tablo N", "Şekil N", "Table N", "Figure N" and
    similar, and runs of three or more short lines without a sentence end of which at least half
    hold digits;
-4. joins lines into paragraphs: pdfium's hyphenation flag joins a word's two parts; a section
+4. removes author information: short lines (200 characters or fewer) with an e-mail address, an
+   ORCID or a contact label ("e-posta:", "E-mail:"), and up to three affiliation lines directly
+   above each (university, faculty, department, academic title);
+5. joins lines into paragraphs: pdfium's hyphenation flag joins a word's two parts; a section
    heading, a labelled block ("Öz:", "Abstract:"), or a short line ending a sentence ends a
    paragraph; other line breaks become spaces.
 
@@ -52,7 +55,15 @@ position. `article_text` then, page by page:
   and pairs such as "Kaynakça ▪ References") to their end;
 - declarations (ethics, AI use, copyright and license, conflicts of interest, contributions,
   funding, acknowledgements) and short metadata paragraphs (DOI, ORCID, ISSN, dates, citation
-  lines, corresponding author).
+  lines, corresponding author);
+- fieldwork informants: a list of the people interviewed ("Kaynak Kişiler", "Görüşülen Kişiler",
+  "Informants") in the last 40% of the text, to the end, and informant fields in catalogue
+  entries ("Kaynak Kişi: name, age, birthplace", up to the next field or 150 characters);
+- a reference list without a recognised heading: from the first entry such as
+  `Surname, A. (2020).` in the second half of the text after which at least five entries follow at
+  350 characters or less per entry on average, together with the capitalised heading words just
+  before it ("LITERATURE"); when such a run starts in the first half, the article is itself a
+  bibliography (a literature survey) and is kept whole.
 
 The Turkish abstract and keywords stay. `clean_text` applies NFC, writes `i` + combining dot
 above (U+0307) as `i`, and removes control characters. The standard `mask_pii` step masks
@@ -64,8 +75,10 @@ These run on the whole text of the PDF, before anything is removed:
 
 - **Garbled text.** `garbled_ratio` counts `(cid:N)` codes, control characters, private-use and
   replacement characters, Latin-5 confusion letters (`ý`, `þ`, `ð`) and letters spelled with a
-  digit (`Der1isi`) per letter; above 0.5% the document is rejected (`garbled_text`). It runs on
-  the cleaned body, so a broken font in the references alone does not reject an article.
+  digit (`Der1isi`) per letter; above 0.5% the document is rejected (`garbled_text`). Text whose
+  visible characters are less than half letters (glyphs read as punctuation and digits) counts
+  as fully garbled. It runs on the cleaned body, so a broken font in the references alone does
+  not reject an article.
 - **License.** The license is taken from the article page (its own license block or `DC.Rights`),
   never from the PDF. A license statement in the PDF that differs from it (NonCommercial,
   NoDerivatives, another version) or "tüm hakları saklıdır" / "all rights reserved" rejects the
