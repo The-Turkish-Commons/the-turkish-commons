@@ -1,0 +1,792 @@
+{
+  "source": "Ulakbilge Sosyal Bilimler Dergisi (ulakbilge.com)",
+  "reviewed": "2026-12-23",
+  "decision": "deferred to phase 4 (full text is published only as PDF galleys)",
+  "method": "Common Crawl copies only (URL index and WARC records from data.commoncrawl.org); no request was sent to ulakbilge.com. Payload SHA-256 is of the HTTP body in the WARC record; WARC digests were checked.",
+  "robots_txt": {
+    "crawl": "CC-MAIN-2026-51",
+    "url": "https://ulakbilge.com/robots.txt",
+    "fetch_time": "2026-12-11 20:10:55+00:00",
+    "warc": {
+      "filename": "crawl-data/CC-MAIN-2026-51/segments/1796107172663.81/robotstxt/CC-MAIN-20261211181228-20261211211228-00237.warc.gz",
+      "offset": 1019633,
+      "length": 945,
+      "record_id": "<urn:uuid:01a266ba-e8d7-7c28-9421-eea4842ab795>"
+    },
+    "payload_sha256": "5c0ac80d0f6c2abf337ddc94d17bf9c705e489dbc93c018e83e989a8c93b85de"
+  },
+  "license_pages": [
+    {
+      "crawl": "CC-MAIN-2026-51",
+      "url": "https://ulakbilge.com/tr/acik-erisim-politikasi",
+      "fetch_time": "2026-12-02 11:50:29+00:00",
+      "warc": {
+        "filename": "crawl-data/CC-MAIN-2026-51/segments/1796106874361.18/warc/CC-MAIN-20261202113001-20261202143001-00813.warc.gz",
+        "offset": 515535630,
+        "length": 6209,
+        "record_id": "<urn:uuid:01a23697-86de-7d46-abea-f5f861a55967>"
+      },
+      "payload_sha256": "d0af2284b2c25c32b7e23ff9ba37638e542eed5cbfc4f5dfc03392d15a99fde3"
+    },
+    {
+      "crawl": "CC-MAIN-2026-51",
+      "url": "https://ulakbilge.com/tr/telif-hakki-ve-lisans",
+      "fetch_time": "2026-12-02 12:43:26+00:00",
+      "warc": {
+        "filename": "crawl-data/CC-MAIN-2026-51/segments/1796106874361.18/warc/CC-MAIN-20261202113001-20261202143001-00301.warc.gz",
+        "offset": 531428441,
+        "length": 6346,
+        "record_id": "<urn:uuid:01a236c8-0008-77d2-872f-846e36d662d5>"
+      },
+      "payload_sha256": "eaaf7ae12f1d66de8cd5ea4500ec883006b1319bc4320c41a50249a4901ecd69"
+    },
+    {
+      "crawl": "CC-MAIN-2026-51",
+      "url": "https://ulakbilge.com/tr/yayin-politikasi",
+      "fetch_time": "2026-12-02 13:17:18+00:00",
+      "warc": {
+        "filename": "crawl-data/CC-MAIN-2026-51/segments/1796106874361.18/warc/CC-MAIN-20261202113001-20261202143001-00171.warc.gz",
+        "offset": 492728702,
+        "length": 7723,
+        "record_id": "<urn:uuid:01a236e7-026d-760f-ba31-6d0b01d9640b>"
+      },
+      "payload_sha256": "c22cd2dc7254a1795d35036f66fa09f19749c94d4d5fd8337cfef04193510755"
+    }
+  ],
+  "issues": [
+    {
+      "issue": 98,
+      "label": "2026/1",
+      "issue_id": 358,
+      "issue_page": {
+        "crawl": "CC-MAIN-2026-47",
+        "url": "https://ulakbilge.com/tr/issue/view/358",
+        "fetch_time": "2026-11-14 12:08:58+00:00",
+        "warc": {
+          "filename": "crawl-data/CC-MAIN-2026-47/segments/1793958567913.36/warc/CC-MAIN-20261114105316-20261114135316-00441.warc.gz",
+          "offset": 488291456,
+          "length": 9853,
+          "record_id": "<urn:uuid:01a1d9f5-fb45-7397-95ee-a1b759bdf483>"
+        },
+        "payload_sha256": "6139957ffefdf1bc44848aaef09967b4065d2cbff28387ee9587a76ce9dc4120"
+      },
+      "articles": [
+        {
+          "article_id": 3320,
+          "galley_id": 3687,
+          "landing_url": "https://ulakbilge.com/tr/article/view/3320",
+          "pdf_url": "https://ulakbilge.com/article/download/3320/3687",
+          "article_type": "Araştırma Makalesi",
+          "license": "CC-BY-4.0",
+          "license_evidence": {
+            "crawl": "CC-MAIN-2026-47",
+            "url": "https://ulakbilge.com/tr/article/view/3320",
+            "fetch_time": "2026-11-18 11:33:49+00:00",
+            "warc": {
+              "filename": "crawl-data/CC-MAIN-2026-47/segments/1793958863536.81/warc/CC-MAIN-20261118102712-20261118132712-00032.warc.gz",
+              "offset": 503628795,
+              "length": 13017,
+              "record_id": "<urn:uuid:01a1ee6f-3982-702b-9e2f-d07c6c3b7321>"
+            },
+            "payload_sha256": "79115c01666408c2b9db539512963cf0539153c3119b78b6f1d67054a81a61bf",
+            "dc_rights": [
+              "https://creativecommons.org/licenses/by/4.0/"
+            ],
+            "article_license_links": [
+              "https://creativecommons.org/licenses/by/4.0/"
+            ]
+          },
+          "pdf_capture": null
+        },
+        {
+          "article_id": 3321,
+          "galley_id": 3688,
+          "landing_url": "https://ulakbilge.com/tr/article/view/3321",
+          "pdf_url": "https://ulakbilge.com/article/download/3321/3688",
+          "article_type": "Araştırma Makalesi",
+          "license": "CC-BY-4.0",
+          "license_evidence": {
+            "crawl": "CC-MAIN-2026-47",
+            "url": "https://ulakbilge.com/tr/article/view/3321",
+            "fetch_time": "2026-11-18 11:37:45+00:00",
+            "warc": {
+              "filename": "crawl-data/CC-MAIN-2026-47/segments/1793958863536.81/warc/CC-MAIN-20261118102712-20261118132712-00033.warc.gz",
+              "offset": 490078700,
+              "length": 18639,
+              "record_id": "<urn:uuid:01a1ee72-d4fd-72a7-aecb-4233951a872c>"
+            },
+            "payload_sha256": "1f26f58d119fa94130dda8246dbea7832b9a1924019ff19fe1864938f8b77a88",
+            "dc_rights": [
+              "https://creativecommons.org/licenses/by/4.0/"
+            ],
+            "article_license_links": [
+              "https://creativecommons.org/licenses/by/4.0/"
+            ]
+          },
+          "pdf_capture": null
+        },
+        {
+          "article_id": 3322,
+          "galley_id": 3689,
+          "landing_url": "https://ulakbilge.com/tr/article/view/3322",
+          "pdf_url": "https://ulakbilge.com/article/download/3322/3689",
+          "article_type": "Araştırma Makalesi",
+          "license": "CC-BY-4.0",
+          "license_evidence": {
+            "crawl": "CC-MAIN-2026-47",
+            "url": "https://ulakbilge.com/en/article/view/3322",
+            "fetch_time": "2026-11-07 01:21:58+00:00",
+            "warc": {
+              "filename": "crawl-data/CC-MAIN-2026-47/segments/1793958566979.14/warc/CC-MAIN-20261107003343-20261107033343-00301.warc.gz",
+              "offset": 515061282,
+              "length": 14687,
+              "record_id": "<urn:uuid:01a1b399-1cd4-7b3b-83e1-095ba66e25fc>"
+            },
+            "payload_sha256": "c3cfb8f39c01d2271f1c862280f9470288c9512b8fc0b8142dcf81c82eee26b1",
+            "dc_rights": [
+              "https://creativecommons.org/licenses/by/4.0/"
+            ],
+            "article_license_links": [
+              "https://creativecommons.org/licenses/by/4.0/"
+            ]
+          },
+          "pdf_capture": null
+        },
+        {
+          "article_id": 3323,
+          "galley_id": 3690,
+          "landing_url": "https://ulakbilge.com/tr/article/view/3323",
+          "pdf_url": "https://ulakbilge.com/article/download/3323/3690",
+          "article_type": "Araştırma Makalesi",
+          "license": "CC-BY-4.0",
+          "license_evidence": {
+            "crawl": "CC-MAIN-2026-47",
+            "url": "https://ulakbilge.com/tr/article/view/3323",
+            "fetch_time": "2026-11-18 11:45:37+00:00",
+            "warc": {
+              "filename": "crawl-data/CC-MAIN-2026-47/segments/1793958863536.81/warc/CC-MAIN-20261118102712-20261118132712-00035.warc.gz",
+              "offset": 514036685,
+              "length": 16829,
+              "record_id": "<urn:uuid:01a1ee7a-0846-7dae-a47a-01c398483a3d>"
+            },
+            "payload_sha256": "cb65467ae576d8eb391ca4e0690fdd6be8aa4b0ca88cf823c3a248d8310d404a",
+            "dc_rights": [
+              "https://creativecommons.org/licenses/by/4.0/"
+            ],
+            "article_license_links": [
+              "https://creativecommons.org/licenses/by/4.0/"
+            ]
+          },
+          "pdf_capture": null
+        },
+        {
+          "article_id": 3325,
+          "galley_id": 3691,
+          "landing_url": "https://ulakbilge.com/tr/article/view/3325",
+          "pdf_url": "https://ulakbilge.com/article/download/3325/3691",
+          "article_type": "Araştırma Makalesi",
+          "license": "CC-BY-4.0",
+          "license_evidence": {
+            "crawl": "CC-MAIN-2026-47",
+            "url": "https://ulakbilge.com/tr/article/view/3325",
+            "fetch_time": "2026-11-18 11:49:17+00:00",
+            "warc": {
+              "filename": "crawl-data/CC-MAIN-2026-47/segments/1793958863536.81/warc/CC-MAIN-20261118102712-20261118132712-00037.warc.gz",
+              "offset": 490686696,
+              "length": 15267,
+              "record_id": "<urn:uuid:01a1ee7d-65d9-77a0-a7f1-5da367a99fb7>"
+            },
+            "payload_sha256": "5da19a8a3cdc8d40c613f673006c473d1e94899b36d913c9d1bd3259e1ffef67",
+            "dc_rights": [
+              "https://creativecommons.org/licenses/by/4.0/"
+            ],
+            "article_license_links": [
+              "https://creativecommons.org/licenses/by/4.0/"
+            ]
+          },
+          "pdf_capture": null
+        },
+        {
+          "article_id": 3327,
+          "galley_id": 3692,
+          "landing_url": "https://ulakbilge.com/tr/article/view/3327",
+          "pdf_url": "https://ulakbilge.com/article/download/3327/3692",
+          "article_type": "Araştırma Makalesi",
+          "license": "CC-BY-4.0",
+          "license_evidence": {
+            "crawl": "CC-MAIN-2026-47",
+            "url": "https://ulakbilge.com/tr/article/view/3327",
+            "fetch_time": "2026-11-18 11:53:00+00:00",
+            "warc": {
+              "filename": "crawl-data/CC-MAIN-2026-47/segments/1793958863536.81/warc/CC-MAIN-20261118102712-20261118132712-00039.warc.gz",
+              "offset": 499446207,
+              "length": 14225,
+              "record_id": "<urn:uuid:01a1ee80-caa8-7157-829e-75bae790c1c5>"
+            },
+            "payload_sha256": "79c0479beeebe1d153883633c282523dc25360666c3ddffe7e801805b9b7a33c",
+            "dc_rights": [
+              "https://creativecommons.org/licenses/by/4.0/"
+            ],
+            "article_license_links": [
+              "https://creativecommons.org/licenses/by/4.0/"
+            ]
+          },
+          "pdf_capture": null
+        },
+        {
+          "article_id": 3330,
+          "galley_id": 3693,
+          "landing_url": "https://ulakbilge.com/tr/article/view/3330",
+          "pdf_url": "https://ulakbilge.com/article/download/3330/3693",
+          "article_type": "Araştırma Makalesi",
+          "license": "CC-BY-4.0",
+          "license_evidence": {
+            "crawl": "CC-MAIN-2026-47",
+            "url": "https://ulakbilge.com/tr/article/view/3330",
+            "fetch_time": "2026-11-18 10:51:48+00:00",
+            "warc": {
+              "filename": "crawl-data/CC-MAIN-2026-47/segments/1793958863536.81/warc/CC-MAIN-20261118102712-20261118132712-00063.warc.gz",
+              "offset": 497451189,
+              "length": 17428,
+              "record_id": "<urn:uuid:01a1ee48-c3a1-7078-abf4-63a9565734d2>"
+            },
+            "payload_sha256": "8564f6c8ab448ef7788bf0fdbbc16d255a667f4e2304fb3c8b0950f69a0d0fea",
+            "dc_rights": [
+              "https://creativecommons.org/licenses/by/4.0/"
+            ],
+            "article_license_links": [
+              "https://creativecommons.org/licenses/by/4.0/"
+            ]
+          },
+          "pdf_capture": null
+        },
+        {
+          "article_id": 3331,
+          "galley_id": 3694,
+          "landing_url": "https://ulakbilge.com/tr/article/view/3331",
+          "pdf_url": "https://ulakbilge.com/article/download/3331/3694",
+          "article_type": "Araştırma Makalesi",
+          "license": "CC-BY-4.0",
+          "license_evidence": {
+            "crawl": "CC-MAIN-2026-47",
+            "url": "https://ulakbilge.com/tr/article/view/3331",
+            "fetch_time": "2026-11-18 10:55:54+00:00",
+            "warc": {
+              "filename": "crawl-data/CC-MAIN-2026-47/segments/1793958863536.81/warc/CC-MAIN-20261118102712-20261118132712-00064.warc.gz",
+              "offset": 517127063,
+              "length": 17307,
+              "record_id": "<urn:uuid:01a1ee4c-8528-73f3-ba25-ca6f9adac5d9>"
+            },
+            "payload_sha256": "4b9b7d34e61ac91b77e2525e25f8da8d72977383206f8ec714b76c8e2bb1362d",
+            "dc_rights": [
+              "https://creativecommons.org/licenses/by/4.0/"
+            ],
+            "article_license_links": [
+              "https://creativecommons.org/licenses/by/4.0/"
+            ]
+          },
+          "pdf_capture": null
+        },
+        {
+          "article_id": 3332,
+          "galley_id": 3695,
+          "landing_url": "https://ulakbilge.com/tr/article/view/3332",
+          "pdf_url": "https://ulakbilge.com/article/download/3332/3695",
+          "article_type": "Araştırma Makalesi",
+          "license": "CC-BY-4.0",
+          "license_evidence": {
+            "crawl": "CC-MAIN-2026-47",
+            "url": "https://ulakbilge.com/tr/article/view/3332",
+            "fetch_time": "2026-11-18 10:59:24+00:00",
+            "warc": {
+              "filename": "crawl-data/CC-MAIN-2026-47/segments/1793958863536.81/warc/CC-MAIN-20261118102712-20261118132712-00065.warc.gz",
+              "offset": 485741452,
+              "length": 18110,
+              "record_id": "<urn:uuid:01a1ee4f-b962-784e-b646-974658538c42>"
+            },
+            "payload_sha256": "7c3a4c498393caba4f29456439f5589bba9a6bacd7ecf710e8846c4ef7f49877",
+            "dc_rights": [
+              "https://creativecommons.org/licenses/by/4.0/"
+            ],
+            "article_license_links": [
+              "https://creativecommons.org/licenses/by/4.0/"
+            ]
+          },
+          "pdf_capture": null
+        },
+        {
+          "article_id": 3341,
+          "galley_id": 3696,
+          "landing_url": "https://ulakbilge.com/tr/article/view/3341",
+          "pdf_url": "https://ulakbilge.com/article/download/3341/3696",
+          "article_type": "Araştırma Makalesi",
+          "license": "CC-BY-4.0",
+          "license_evidence": {
+            "crawl": "CC-MAIN-2026-47",
+            "url": "https://ulakbilge.com/tr/article/view/3341",
+            "fetch_time": "2026-11-18 11:48:52+00:00",
+            "warc": {
+              "filename": "crawl-data/CC-MAIN-2026-47/segments/1793958863536.81/warc/CC-MAIN-20261118102712-20261118132712-00095.warc.gz",
+              "offset": 509859932,
+              "length": 12710,
+              "record_id": "<urn:uuid:01a1ee7d-0134-750e-a3b2-a7b580fe84e1>"
+            },
+            "payload_sha256": "1711c35adf296df3284d621ff236303d80401dc25b0ebf35faa005e8773eca43",
+            "dc_rights": [
+              "https://creativecommons.org/licenses/by/4.0/"
+            ],
+            "article_license_links": [
+              "https://creativecommons.org/licenses/by/4.0/"
+            ]
+          },
+          "pdf_capture": {
+            "crawl": "CC-MAIN-2026-51",
+            "url": "https://ulakbilge.com/tr/article/download/3341/3696/3729",
+            "fetch_time": "2026-12-07 11:49:15+00:00",
+            "warc": {
+              "filename": "crawl-data/CC-MAIN-2026-51/segments/1796106875050.67/warc/CC-MAIN-20261207101120-20261207131120-00967.warc.gz",
+              "offset": 637430097,
+              "length": 3233635
+            },
+            "truncated": null
+          }
+        },
+        {
+          "article_id": 3348,
+          "galley_id": 3697,
+          "landing_url": "https://ulakbilge.com/tr/article/view/3348",
+          "pdf_url": "https://ulakbilge.com/article/download/3348/3697",
+          "article_type": "Araştırma Makalesi",
+          "license": "CC-BY-4.0",
+          "license_evidence": {
+            "crawl": "CC-MAIN-2026-47",
+            "url": "https://ulakbilge.com/tr/article/view/3348",
+            "fetch_time": "2026-11-18 12:04:08+00:00",
+            "warc": {
+              "filename": "crawl-data/CC-MAIN-2026-47/segments/1793958863536.81/warc/CC-MAIN-20261118102712-20261118132712-00102.warc.gz",
+              "offset": 489926813,
+              "length": 20358,
+              "record_id": "<urn:uuid:01a1ee8a-fb82-7106-bc96-d751b6f5953d>"
+            },
+            "payload_sha256": "727ce84bd0e2c9938d8d7479390e7e591945e1dce41be88a7d2d7f4052fd31f3",
+            "dc_rights": [
+              "https://creativecommons.org/licenses/by/4.0/"
+            ],
+            "article_license_links": [
+              "https://creativecommons.org/licenses/by/4.0/"
+            ]
+          },
+          "pdf_capture": null
+        }
+      ]
+    },
+    {
+      "issue": 99,
+      "label": "2026/2",
+      "issue_id": 359,
+      "issue_page": {
+        "crawl": "CC-MAIN-2026-51",
+        "url": "https://ulakbilge.com/tr/issue/view/359",
+        "fetch_time": "2026-12-02 12:41:17+00:00",
+        "warc": {
+          "filename": "crawl-data/CC-MAIN-2026-51/segments/1796106874361.18/warc/CC-MAIN-20261202113001-20261202143001-00442.warc.gz",
+          "offset": 517801360,
+          "length": 9553,
+          "record_id": "<urn:uuid:01a236c6-0691-7db8-8ab3-9d5203c4d84b>"
+        },
+        "payload_sha256": "c568746daf0334a1972cc7cf5c18299bec320cdc9f34a0ad46b5d1a1947fedb6"
+      },
+      "articles": [
+        {
+          "article_id": 3280,
+          "galley_id": 3698,
+          "landing_url": "https://ulakbilge.com/tr/article/view/3280",
+          "pdf_url": "https://ulakbilge.com/article/download/3280/3698",
+          "article_type": "Araştırma Makalesi",
+          "license": "CC-BY-4.0",
+          "license_evidence": {
+            "crawl": "CC-MAIN-2026-47",
+            "url": "https://ulakbilge.com/tr/article/view/3280",
+            "fetch_time": "2026-11-18 11:30:48+00:00",
+            "warc": {
+              "filename": "crawl-data/CC-MAIN-2026-47/segments/1793958863536.81/warc/CC-MAIN-20261118102712-20261118132712-00257.warc.gz",
+              "offset": 515847673,
+              "length": 16363,
+              "record_id": "<urn:uuid:01a1ee6c-7974-76a7-9acf-7fba075635ad>"
+            },
+            "payload_sha256": "7eee4c64b399a4b31610595413a0f9716b2d2a1800aa1009e1c33cea04392172",
+            "dc_rights": [
+              "https://creativecommons.org/licenses/by/4.0/"
+            ],
+            "article_license_links": [
+              "https://creativecommons.org/licenses/by/4.0/"
+            ]
+          },
+          "pdf_capture": {
+            "crawl": "CC-MAIN-2026-51",
+            "url": "https://ulakbilge.com/tr/article/download/3280/3698/3745",
+            "fetch_time": "2026-12-09 04:15:47+00:00",
+            "warc": {
+              "filename": "crawl-data/CC-MAIN-2026-51/segments/1796106875594.13/warc/CC-MAIN-20261209025852-20261209055852-00921.warc.gz",
+              "offset": 576247363,
+              "length": 302389
+            },
+            "truncated": null
+          }
+        },
+        {
+          "article_id": 3282,
+          "galley_id": 3699,
+          "landing_url": "https://ulakbilge.com/tr/article/view/3282",
+          "pdf_url": "https://ulakbilge.com/article/download/3282/3699",
+          "article_type": "Araştırma Makalesi",
+          "license": "CC-BY-4.0",
+          "license_evidence": {
+            "crawl": "CC-MAIN-2026-47",
+            "url": "https://ulakbilge.com/tr/article/view/3282",
+            "fetch_time": "2026-11-18 11:35:07+00:00",
+            "warc": {
+              "filename": "crawl-data/CC-MAIN-2026-47/segments/1793958863536.81/warc/CC-MAIN-20261118102712-20261118132712-00259.warc.gz",
+              "offset": 558021782,
+              "length": 18706,
+              "record_id": "<urn:uuid:01a1ee70-6d36-7b0c-9878-610b16209fe1>"
+            },
+            "payload_sha256": "491fb325f2401c3e7fc511f956462624d96fe48d2456d79398ad6be8d0111b8f",
+            "dc_rights": [
+              "https://creativecommons.org/licenses/by/4.0/"
+            ],
+            "article_license_links": [
+              "https://creativecommons.org/licenses/by/4.0/"
+            ]
+          },
+          "pdf_capture": {
+            "crawl": "CC-MAIN-2026-51",
+            "url": "https://ulakbilge.com/tr/article/download/3282/3699/3747",
+            "fetch_time": "2026-12-09 03:45:27+00:00",
+            "warc": {
+              "filename": "crawl-data/CC-MAIN-2026-51/segments/1796106875594.13/warc/CC-MAIN-20261209025852-20261209055852-00652.warc.gz",
+              "offset": 593484978,
+              "length": 359345
+            },
+            "truncated": null
+          }
+        },
+        {
+          "article_id": 3298,
+          "galley_id": 3700,
+          "landing_url": "https://ulakbilge.com/tr/article/view/3298",
+          "pdf_url": "https://ulakbilge.com/article/download/3298/3700",
+          "article_type": "Araştırma Makalesi",
+          "license": "CC-BY-4.0",
+          "license_evidence": {
+            "crawl": "CC-MAIN-2026-47",
+            "url": "https://ulakbilge.com/tr/article/view/3298",
+            "fetch_time": "2026-11-18 11:08:47+00:00",
+            "warc": {
+              "filename": "crawl-data/CC-MAIN-2026-47/segments/1793958863536.81/warc/CC-MAIN-20261118102712-20261118132712-00296.warc.gz",
+              "offset": 531917942,
+              "length": 17886,
+              "record_id": "<urn:uuid:01a1ee58-5045-7a16-a211-a128e6cf587f>"
+            },
+            "payload_sha256": "a2fb8f769da5eb6c064088790650f24f4361e035b319d7eec14aa61ac219cccc",
+            "dc_rights": [
+              "https://creativecommons.org/licenses/by/4.0/"
+            ],
+            "article_license_links": [
+              "https://creativecommons.org/licenses/by/4.0/"
+            ]
+          },
+          "pdf_capture": {
+            "crawl": "CC-MAIN-2026-51",
+            "url": "https://ulakbilge.com/tr/article/download/3298/3700/3749",
+            "fetch_time": "2026-12-09 03:52:35+00:00",
+            "warc": {
+              "filename": "crawl-data/CC-MAIN-2026-51/segments/1796106875594.13/warc/CC-MAIN-20261209025852-20261209055852-00250.warc.gz",
+              "offset": 618435431,
+              "length": 268304
+            },
+            "truncated": null
+          }
+        },
+        {
+          "article_id": 3306,
+          "galley_id": 3701,
+          "landing_url": "https://ulakbilge.com/tr/article/view/3306",
+          "pdf_url": "https://ulakbilge.com/article/download/3306/3701",
+          "article_type": "Araştırma Makalesi",
+          "license": "CC-BY-4.0",
+          "license_evidence": {
+            "crawl": "CC-MAIN-2026-47",
+            "url": "https://ulakbilge.com/tr/article/view/3306",
+            "fetch_time": "2026-11-18 11:43:57+00:00",
+            "warc": {
+              "filename": "crawl-data/CC-MAIN-2026-47/segments/1793958863536.81/warc/CC-MAIN-20261118102712-20261118132712-00976.warc.gz",
+              "offset": 530820683,
+              "length": 16209,
+              "record_id": "<urn:uuid:01a1ee78-8205-7673-9b50-de3aa5b012b1>"
+            },
+            "payload_sha256": "3853248b0881595f7b73d0efc99edea9957e2e547c24ad8dae32685200719401",
+            "dc_rights": [
+              "https://creativecommons.org/licenses/by/4.0/"
+            ],
+            "article_license_links": [
+              "https://creativecommons.org/licenses/by/4.0/"
+            ]
+          },
+          "pdf_capture": {
+            "crawl": "CC-MAIN-2026-51",
+            "url": "https://ulakbilge.com/tr/article/download/3306/3701/3751",
+            "fetch_time": "2026-12-09 04:23:12+00:00",
+            "warc": {
+              "filename": "crawl-data/CC-MAIN-2026-51/segments/1796106875594.13/warc/CC-MAIN-20261209025852-20261209055852-00016.warc.gz",
+              "offset": 595466474,
+              "length": 1042053
+            },
+            "truncated": null
+          }
+        },
+        {
+          "article_id": 3318,
+          "galley_id": 3702,
+          "landing_url": "https://ulakbilge.com/tr/article/view/3318",
+          "pdf_url": "https://ulakbilge.com/article/download/3318/3702",
+          "article_type": "Araştırma Makalesi",
+          "license": "CC-BY-4.0",
+          "license_evidence": {
+            "crawl": "CC-MAIN-2026-47",
+            "url": "https://ulakbilge.com/tr/article/view/3318",
+            "fetch_time": "2026-11-18 11:05:53+00:00",
+            "warc": {
+              "filename": "crawl-data/CC-MAIN-2026-47/segments/1793958863536.81/warc/CC-MAIN-20261118102712-20261118132712-00009.warc.gz",
+              "offset": 523753447,
+              "length": 15095,
+              "record_id": "<urn:uuid:01a1ee55-a68d-7ec2-9df5-5394eeb52565>"
+            },
+            "payload_sha256": "78b9cdedcc08b373a0576328dfd5bf919cf3bd259a5b3bd80f3230450d79ca18",
+            "dc_rights": [
+              "https://creativecommons.org/licenses/by/4.0/"
+            ],
+            "article_license_links": [
+              "https://creativecommons.org/licenses/by/4.0/"
+            ]
+          },
+          "pdf_capture": {
+            "crawl": "CC-MAIN-2026-51",
+            "url": "https://ulakbilge.com/tr/article/download/3318/3702/3753",
+            "fetch_time": "2026-12-09 04:47:00+00:00",
+            "warc": {
+              "filename": "crawl-data/CC-MAIN-2026-51/segments/1796106875594.13/warc/CC-MAIN-20261209025852-20261209055852-00818.warc.gz",
+              "offset": 574258889,
+              "length": 540433
+            },
+            "truncated": null
+          }
+        },
+        {
+          "article_id": 3342,
+          "galley_id": 3703,
+          "landing_url": "https://ulakbilge.com/tr/article/view/3342",
+          "pdf_url": "https://ulakbilge.com/article/download/3342/3703",
+          "article_type": "Araştırma Makalesi",
+          "license": "CC-BY-4.0",
+          "license_evidence": {
+            "crawl": "CC-MAIN-2026-47",
+            "url": "https://ulakbilge.com/tr/article/view/3342",
+            "fetch_time": "2026-11-18 11:49:43+00:00",
+            "warc": {
+              "filename": "crawl-data/CC-MAIN-2026-47/segments/1793958863536.81/warc/CC-MAIN-20261118102712-20261118132712-00096.warc.gz",
+              "offset": 534628016,
+              "length": 15639,
+              "record_id": "<urn:uuid:01a1ee7d-ca1e-71ca-9913-71b51ad8606f>"
+            },
+            "payload_sha256": "f8f7bf02c00fefdb87a012f5de1e066b4ba9c1730549850a10844437324e7118",
+            "dc_rights": [
+              "https://creativecommons.org/licenses/by/4.0/"
+            ],
+            "article_license_links": [
+              "https://creativecommons.org/licenses/by/4.0/"
+            ]
+          },
+          "pdf_capture": {
+            "crawl": "CC-MAIN-2026-51",
+            "url": "https://ulakbilge.com/tr/article/download/3342/3703/3755",
+            "fetch_time": "2026-12-09 04:28:09+00:00",
+            "warc": {
+              "filename": "crawl-data/CC-MAIN-2026-51/segments/1796106875594.13/warc/CC-MAIN-20261209025852-20261209055852-00042.warc.gz",
+              "offset": 600751037,
+              "length": 322133
+            },
+            "truncated": null
+          }
+        },
+        {
+          "article_id": 3344,
+          "galley_id": 3704,
+          "landing_url": "https://ulakbilge.com/tr/article/view/3344",
+          "pdf_url": "https://ulakbilge.com/article/download/3344/3704",
+          "article_type": "Araştırma Makalesi",
+          "license": "CC-BY-4.0",
+          "license_evidence": {
+            "crawl": "CC-MAIN-2026-47",
+            "url": "https://ulakbilge.com/tr/article/view/3344",
+            "fetch_time": "2026-11-18 11:53:53+00:00",
+            "warc": {
+              "filename": "crawl-data/CC-MAIN-2026-47/segments/1793958863536.81/warc/CC-MAIN-20261118102712-20261118132712-00098.warc.gz",
+              "offset": 540108905,
+              "length": 19174,
+              "record_id": "<urn:uuid:01a1ee81-9ad0-7b70-bc79-91d24c5f1cd3>"
+            },
+            "payload_sha256": "464d6f7ff07e233b9f72a00eff7d88d74c9315869b5791a3e291604adf3f73f4",
+            "dc_rights": [
+              "https://creativecommons.org/licenses/by/4.0/"
+            ],
+            "article_license_links": [
+              "https://creativecommons.org/licenses/by/4.0/"
+            ]
+          },
+          "pdf_capture": {
+            "crawl": "CC-MAIN-2026-51",
+            "url": "https://ulakbilge.com/tr/article/download/3344/3704/3757",
+            "fetch_time": "2026-12-09 03:57:22+00:00",
+            "warc": {
+              "filename": "crawl-data/CC-MAIN-2026-51/segments/1796106875594.13/warc/CC-MAIN-20261209025852-20261209055852-00773.warc.gz",
+              "offset": 577757687,
+              "length": 298824
+            },
+            "truncated": null
+          }
+        },
+        {
+          "article_id": 3361,
+          "galley_id": 3705,
+          "landing_url": "https://ulakbilge.com/tr/article/view/3361",
+          "pdf_url": "https://ulakbilge.com/article/download/3361/3705",
+          "article_type": "Araştırma Makalesi",
+          "license": "CC-BY-4.0",
+          "license_evidence": {
+            "crawl": "CC-MAIN-2026-47",
+            "url": "https://ulakbilge.com/tr/article/view/3361",
+            "fetch_time": "2026-11-18 11:55:26+00:00",
+            "warc": {
+              "filename": "crawl-data/CC-MAIN-2026-47/segments/1793958863536.81/warc/CC-MAIN-20261118102712-20261118132712-00157.warc.gz",
+              "offset": 517287278,
+              "length": 19457,
+              "record_id": "<urn:uuid:01a1ee83-04b6-79ec-99e9-4f5a4a81cb53>"
+            },
+            "payload_sha256": "42121fbf07f3613df53cca4ef47af9959e7b72293ec23d6c48a9ab95992c88f3",
+            "dc_rights": [
+              "https://creativecommons.org/licenses/by/4.0/"
+            ],
+            "article_license_links": [
+              "https://creativecommons.org/licenses/by/4.0/"
+            ]
+          },
+          "pdf_capture": null
+        },
+        {
+          "article_id": 3369,
+          "galley_id": 3706,
+          "landing_url": "https://ulakbilge.com/tr/article/view/3369",
+          "pdf_url": "https://ulakbilge.com/article/download/3369/3706",
+          "article_type": "Araştırma Makalesi",
+          "license": "CC-BY-4.0",
+          "license_evidence": {
+            "crawl": "CC-MAIN-2026-47",
+            "url": "https://ulakbilge.com/tr/article/view/3369",
+            "fetch_time": "2026-11-18 10:46:13+00:00",
+            "warc": {
+              "filename": "crawl-data/CC-MAIN-2026-47/segments/1793958863536.81/warc/CC-MAIN-20261118102712-20261118132712-00165.warc.gz",
+              "offset": 520630201,
+              "length": 18852,
+              "record_id": "<urn:uuid:01a1ee43-a7f0-7e32-8240-232313a13fc5>"
+            },
+            "payload_sha256": "cd86b88eccb18614cdb12920935a61b9ec4185de2f9a2573a95a560fa57ba078",
+            "dc_rights": [
+              "https://creativecommons.org/licenses/by/4.0/"
+            ],
+            "article_license_links": [
+              "https://creativecommons.org/licenses/by/4.0/"
+            ]
+          },
+          "pdf_capture": {
+            "crawl": "CC-MAIN-2026-51",
+            "url": "https://ulakbilge.com/tr/article/download/3369/3706/4031",
+            "fetch_time": "2026-12-09 03:44:33+00:00",
+            "warc": {
+              "filename": "crawl-data/CC-MAIN-2026-51/segments/1796106875594.13/warc/CC-MAIN-20261209025852-20261209055852-00306.warc.gz",
+              "offset": 600401169,
+              "length": 316819
+            },
+            "truncated": null
+          }
+        }
+      ]
+    },
+    {
+      "issue": 100,
+      "label": "2026/3",
+      "issue_id": 363,
+      "issue_page": {
+        "crawl": "CC-MAIN-2026-51",
+        "url": "https://ulakbilge.com/tr/issue/view/363",
+        "fetch_time": "2026-12-09 03:33:40+00:00",
+        "warc": {
+          "filename": "crawl-data/CC-MAIN-2026-51/segments/1796106875594.13/warc/CC-MAIN-20261209025852-20261209055852-00467.warc.gz",
+          "offset": 567656968,
+          "length": 8526,
+          "record_id": "<urn:uuid:01a258dd-2f60-7b87-bf94-ac9ffed28be6>"
+        },
+        "payload_sha256": "c69afd8f5f9b0b548ab78f6626d4e2f483cbb945c4b109040c6e22901a8f64ce"
+      },
+      "articles": [
+        {
+          "article_id": 3660,
+          "galley_id": 3719,
+          "landing_url": "https://ulakbilge.com/tr/article/view/3660",
+          "pdf_url": "https://ulakbilge.com/article/download/3660/3719",
+          "article_type": "Araştırma Makalesi",
+          "license": "CC-BY-4.0",
+          "license_evidence": {
+            "crawl": "CC-MAIN-2026-51",
+            "url": "https://ulakbilge.com/tr/article/view/3660",
+            "fetch_time": "2026-12-07 11:52:33+00:00",
+            "warc": {
+              "filename": "crawl-data/CC-MAIN-2026-51/segments/1796106875050.67/warc/CC-MAIN-20261207101120-20261207131120-00039.warc.gz",
+              "offset": 598794193,
+              "length": 15562,
+              "record_id": "<urn:uuid:01a25059-3409-76b4-b3be-36bf29e0decd>"
+            },
+            "payload_sha256": "858f79a023de94ac11f2a71e2471be9f0d948c5c237f65b50ab372b40df3f446",
+            "dc_rights": [
+              "https://creativecommons.org/licenses/by/4.0/"
+            ],
+            "article_license_links": [
+              "https://creativecommons.org/licenses/by/4.0/"
+            ]
+          },
+          "pdf_capture": null
+        },
+        {
+          "article_id": 3666,
+          "galley_id": 3720,
+          "landing_url": "https://ulakbilge.com/tr/article/view/3666",
+          "pdf_url": "https://ulakbilge.com/article/download/3666/3720",
+          "article_type": null,
+          "license": null,
+          "license_evidence": null,
+          "pdf_capture": null
+        },
+        {
+          "article_id": 3674,
+          "galley_id": 3721,
+          "landing_url": "https://ulakbilge.com/tr/article/view/3674",
+          "pdf_url": "https://ulakbilge.com/article/download/3674/3721",
+          "article_type": null,
+          "license": null,
+          "license_evidence": null,
+          "pdf_capture": null
+        }
+      ]
+    }
+  ]
+}

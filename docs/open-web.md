@@ -12,7 +12,7 @@ headers and metadata, and robots rules. The capture file's SHA-256 is recorded i
 | Kılavuzlar | `kilavuzlar` | CC BY-SA 4.0 | 1 s | Current guides and guide overviews under `/kilavuzlar/`; archive excluded |
 | Kadıköy | `opendata_kadikoy` | CC BY 4.0 | 1 s | Dataset descriptions and portal guides; API, revisions and history excluded |
 | Konya | `opendata_konya` | CC BY 4.0 | 10 s | Dataset descriptions and portal guides under `/dataset/`, `/pages/`, `/tr/dataset/`, and `/tr/pages/`; API, showcases, ratings, revisions and history excluded |
-| Tuzla | `opendata_tuzla` | CC BY 4.0 | 10 s | Dataset descriptions and portal guides; API, ratings, revisions and history excluded |
+| Tuzla | `opendata_tuzla` | CC BY 4.0 | 10 s | Dataset descriptions and portal guides; API, ratings, revisions and history excluded. No documents so far (see below) |
 
 The robots snapshot SHA-256 is pinned in `sources/open_web.py`. A changed file fails closed and
 requires a reviewed code change. The reader rejects any source path closed to `TTC`, any path
@@ -81,9 +81,14 @@ does not fall back to the journal alone.
 - The portals' downloadable open data may contain structured records with different privacy or
   provider-level terms. Those files are not in scope for these adapters.
 
-No adapter or configuration exists for Ulakbilge or the Daron Yöndem archive: both were excluded
-in the v0.2.1 source review. The license-date inconsistency at Ulakbilge and GitHub's AI crawler
-path restrictions are documented in `source-audit-v0.2.1.md`.
+Tuzla is accepted but contributes no documents: its dataset pages show only CKAN's versionless
+`cc-by` mark, not the exact CC BY 4.0 mark this reader requires. The project owner kept the rule
+on 2026-12-23 (`source-audit-v0.2.1.md`, follow-up review of that date).
+
+No adapter or configuration exists for Ulakbilge or the Daron Yöndem archive. Ulakbilge is
+deferred to phase 4: its CC BY 4.0 articles (issue 98 onward) publish their full text only as PDF
+galleys, which these HTML adapters do not read. The Daron Yöndem archive is rejected because of
+GitHub's AI-crawler path restrictions. Both are documented in `source-audit-v0.2.1.md`.
 
 The reader removes only observed, source-specific trailing browser-title branding for Konya,
 Kadıköy, Kılavuzlar and Zemin. Genuine titles, source attribution, raw response digests and
