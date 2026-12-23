@@ -36,6 +36,7 @@ import orjson
 from datatrove.data import Document
 from datatrove.pipeline.readers.jsonl import JsonlReader
 from lxml import html as lxml_html  # type: ignore[import-untyped]
+from lxml.etree import ParserError  # type: ignore[import-untyped]
 
 from the_turkish_commons.commoncrawl.extract import extract_text
 from the_turkish_commons.core.ids import document_id
@@ -67,19 +68,34 @@ def _without_code_markup(html: str) -> str:
     """Remove code examples from guide pages whose prose has a separate license."""
     try:
         root = lxml_html.fromstring(html)
-    except (ValueError, TypeError):
+    except (ValueError, TypeError, ParserError):
         return html
     for node in root.xpath(_CODE_XPATH):
         node.drop_tree()
     return str(lxml_html.tostring(root, encoding="unicode", method="html"))
 
 
-def _without_konya_dataset_preview(html: str) -> str:
-    """Remove CKAN's ``#onizleme`` block, which contains dataset rows, from Konya pages."""
-    root = lxml_html.fromstring(html)
-    for node in root.xpath('//*[@id="onizleme"]'):
+def _konya_dataset_description(html: str) -> str:
+    """Extract only the portal's verified dataset description, never its preview or UI."""
+    try:
+        root = lxml_html.fromstring(html)
+    except (ValueError, TypeError, ParserError):
+        return ""
+    nodes = root.xpath(
+        '//*[contains(concat(" ", normalize-space(@class), " "), " kv-detail-head__d ")'
+        ' and not(ancestor-or-self::*[@id="onizleme"])]'
+    )
+    if len(nodes) != 1:
+        return ""
+    description = nodes[0]
+    for node in description.xpath(
+        './/*[@id="onizleme"] | .//table | .//script | .//style | .//iframe | .//noscript'
+    ):
         node.drop_tree()
-    return str(lxml_html.tostring(root, encoding="unicode", method="html"))
+    for node in description.xpath(".//p | .//li | .//br | .//div"):
+        node.tail = "\n" + (node.tail or "")
+    lines = (" ".join(line.split()) for line in description.text_content().splitlines())
+    return "\n\n".join(line for line in lines if line)
 
 
 @dataclass(frozen=True, slots=True)
@@ -375,9 +391,10 @@ class LicensedWebReader(JsonlReader):
         metadata["doc_type"] = content_kind
         if profile.source_id == "kilavuzlar":
             html = _without_code_markup(html)
-        elif profile.source_id == "opendata_konya" and content_kind == "dataset_description":
-            html = _without_konya_dataset_preview(html)
-        document.text = extract_text(html)
+        if profile.source_id == "opendata_konya" and content_kind == "dataset_description":
+            document.text = _konya_dataset_description(html)
+        else:
+            document.text = extract_text(html)
         if not document.text.strip():
             mark_rejected(document, READER_STEP, "empty_text", None)
         return document
