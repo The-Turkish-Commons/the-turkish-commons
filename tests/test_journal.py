@@ -174,6 +174,8 @@ def test_oai_rejection(fields: dict[str, list[str]], scope: Scope, reason: str |
         (landing(rights="https://creativecommons.org/licenses/by-nc-nd/4.0/"), "license_mismatch"),
         (landing(section="Kitap Tanıtım ve Değerlendirme"), "article_type"),
         (landing(section="Görüşler"), "article_type"),
+        (landing(section="Makaleler (Dosya)"), None),
+        (landing(section="Critical Essay"), "article_type"),
         (landing(lang="en"), "language"),
     ],
 )
