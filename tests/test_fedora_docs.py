@@ -99,7 +99,9 @@ msgstr "Kurulum"
 #. type: Plain text
 #: ./pages/Kurulum.adoc:3
 msgid "Run *dnf* to install the [application]*Anaconda* package."
-msgstr "Paketi kurmak için *dnf* çalıştırın; [application]*Anaconda* kurulur."
+msgstr ""
+"Paketi kurmak için *dnf* çalıştırın; [application]*Anaconda* ve gereken "
+"diğer paketler kurulur."
 
 #. type: delimited block -
 #: ./pages/Kurulum.adoc:7
@@ -184,7 +186,11 @@ def getter(responses: dict[str, bytes], log: list[str]):  # type: ignore[no-unty
 
 
 OLD_PAGE = PO
-NEW_PAGE = PO.replace("Paketi kurmak için *dnf* çalıştırın; [application]*Anaconda* kurulur.", "")
+NEW_PAGE = PO.replace(
+    '"Paketi kurmak için *dnf* çalıştırın; [application]*Anaconda* ve gereken "\n'
+    '"diğer paketler kurulur."',
+    "",
+)
 
 
 @pytest.fixture
@@ -232,7 +238,9 @@ def test_fetch_pack_and_read(tmp_path: Path, site: tuple[dict[str, bytes], list[
     assert isinstance(reader, FedoraDocsReader)
     documents = {d.metadata["source_doc_id"]: d for d in reader.read_file("fedora.tar")}
     page = documents["fedora-install-guide/f35/pages/Kurulum.adoc"]
-    assert page.text == "Kurulum\n\nPaketi kurmak için dnf çalıştırın; Anaconda kurulur."
+    assert page.text == (
+        "Kurulum\n\nPaketi kurmak için dnf çalıştırın; Anaconda ve gereken diğer paketler kurulur."
+    )
     assert page.metadata["title"] == "Kurulum"
     assert page.metadata["license"] == "CC-BY-SA-3.0"
     assert page.metadata["is_translation"] is True
@@ -280,3 +288,69 @@ def test_reader_checks_the_manifest(tmp_path: Path) -> None:
     assert isinstance(reader, FedoraDocsReader)
     with pytest.raises(ValueError, match=r"manifest\.json"):
         list(reader.read_file("bad.tar"))
+
+
+STUB = """\
+msgid ""
+msgstr ""
+
+#. type: Title ===
+#: ./pages/Stub.adoc:1
+#, no-wrap
+msgid "Additional Resources"
+msgstr "Ek Kaynaklar"
+
+#. type: Title ====
+#: ./pages/Stub.adoc:3
+#, no-wrap
+msgid "Installed Documentation"
+msgstr "Kurulu Belgeler"
+
+#. type: Plain text
+#: ./pages/Stub.adoc:5
+msgid "For example:"
+msgstr "Örneğin:"
+"""
+INTRO = """\
+msgid ""
+msgstr ""
+
+#. type: Title =
+#: ./pages/Intro.adoc:1
+#, no-wrap
+msgid "Basic System Configuration"
+msgstr "Temel Sistem Yapılandırması"
+
+#. type: Plain text
+#: ./pages/Intro.adoc:3
+msgid "This part covers basic tasks."
+msgstr ""
+"Bu bölüm klavye, tarih ve saat yapılandırması gibi temel sistem yönetimi "
+"görevlerini kapsar."
+"""
+
+
+def test_headings_only(tmp_path: Path) -> None:
+    responses, log = fake_site(
+        {
+            "fedora-system-administrators-guide": {
+                "f40/pages/Stub.po": STUB,
+                "f40/pages/Intro.po": INTRO,
+                "f40/pages/_partials/Legal_Notice.po": NOTICE_30,
+            }
+        }
+    )
+    output = tmp_path / "fetch"
+    fetch(output, getter(responses, log))
+    pack(output, tmp_path / "raw" / "f.tar", date(2026, 12, 20))
+    paths = tmp_path / "paths.txt"
+    paths.write_text("f.tar\n", encoding="utf-8")
+    reader = SOURCE.build_reader(
+        SourceInputs(tmp_path / "raw", ("f.tar",), paths), {"source_id": "fedora_docs_tr"}
+    )
+    assert isinstance(reader, FedoraDocsReader)
+    documents = {
+        d.metadata["source_doc_id"].rsplit("/", 1)[-1]: d for d in reader.read_file("f.tar")
+    }
+    assert documents["Stub.adoc"].metadata[REJECTION_KEY]["reason"] == "headings_only"
+    assert REJECTION_KEY not in documents["Intro.adoc"].metadata  # 12 words for 1 title
