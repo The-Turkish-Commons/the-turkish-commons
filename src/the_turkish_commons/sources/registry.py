@@ -46,6 +46,7 @@ BUILTIN_SOURCES: dict[str, str] = {
             "balkan_spectrum",
             "ulakbilge",
             "idil",
+            "tead",
         )
     },
     "mevzuat": "the_turkish_commons.sources.mevzuat",

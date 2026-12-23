@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import base64
 import gzip
+import hashlib
 import json
 from pathlib import Path
 from typing import Any
@@ -393,3 +394,63 @@ def test_every_journal_has_a_card_entry_with_its_name() -> None:
             continue  # the existing source; its full text waits for the next full release
         assert CARD[profile.source_id].name == profile.name
         assert CARD[profile.source_id].home == f"https://{profile.host}"
+
+
+def test_tead_capture_reads_volume_pages_and_the_turkish_pdf(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    profile = PROFILES["tead"]
+    html_robots = b"<!DOCTYPE html><html><body>Not found</body></html>"
+    robots = tmp_path / "robots.txt"
+    robots.write_bytes(html_robots)
+    monkeypatch.setitem(
+        journal.PROFILES,
+        "tead",
+        journal.JournalProfile(
+            **{
+                **{name: getattr(profile, name) for name in profile.__dataclass_fields__},
+                "robots_sha256": hashlib.sha256(html_robots).hexdigest(),
+            }
+        ),
+    )
+    root = "https://tea-der.com"
+    page = (
+        landing()
+        .replace(
+            b"</main>",
+            b'<a href="/download_alt/9/sample-article(tr).pdf">PDF</a>'
+            b'<a href="/download_alt/9/sample-article(en).pdf">PDF</a></main>',
+        )
+        .replace(b'content="tr"', b'content="english"')
+    )
+    routes = {
+        f"{root}/archive": (200, b'<a href="/volume-1/issue-1">1</a>', "text/html"),
+        f"{root}/volume-1/issue-1": (
+            200,
+            b'<a href="/article/sample-article-77">A</a>',
+            "text/html",
+        ),
+        f"{root}/article/sample-article-77": (200, page, "text/html"),
+        f"{root}/download_alt/9/sample-article(tr).pdf": (200, article_pdf(), "application/pdf"),
+    }
+    requested: list[str] = []
+    monkeypatch.setattr(journal, "urlopen", serve(routes, requested))
+    monkeypatch.setattr("the_turkish_commons.sources.journal.time.sleep", lambda _s: None)
+    result = capture_journal("tead", robots, tmp_path / "tead", fetch_date="2026-12-23")
+    assert result["articles"] == 1
+    assert requested[-1] == f"{root}/download_alt/9/sample-article(tr).pdf"
+    with gzip.open(tmp_path / "tead" / "articles.jsonl.gz", "rb") as handle:
+        captured = orjson.loads(handle.readline())
+    assert captured["source_doc_id"] == "77"
+    raw = tmp_path / "raw"
+    raw.mkdir()
+    (raw / "robots.txt").write_bytes(html_robots)
+    (raw / "a.jsonl").write_text(json.dumps(captured) + "\n")
+    (tmp_path / "paths.txt").write_text("a.jsonl\n")
+    reader = JournalReader(
+        raw, tmp_path / "paths.txt", journal.PROFILES["tead"], "robots.txt", "2026-12-23"
+    )
+    (document,) = reader.read_file("a.jsonl")
+    # the page's "english" tag is the site's interface language, not the article's
+    assert REJECTION_KEY not in document.metadata
+    assert document.metadata["source_id"] == "journal_tead"
