@@ -44,6 +44,7 @@ from datatrove.pipeline.readers.jsonl import JsonlReader
 
 from the_turkish_commons.core.ids import document_id
 from the_turkish_commons.core.journal import (
+    OaiRecord,
     Scope,
     article_page,
     oai_rejection,
@@ -102,6 +103,9 @@ class JournalProfile:
     robots_sha256: str
     minimum_interval: float = 1.0
     scope: Scope = field(default_factory=Scope)
+    archive: str | None = None
+    """For a journal without OAI-PMH: its issue archive page, whose volume pages list the
+    articles (TEAD). ``oai_base`` is then unused."""
 
     @property
     def source(self) -> str:
@@ -281,12 +285,24 @@ PROFILES: Mapping[str, JournalProfile] = {
             minimum_interval=2.0,
             scope=Scope(min_issue=123),
         ),
+        JournalProfile(
+            key="tead",
+            source_id="journal_tead",
+            name="Türk Edebiyatları Araştırma Dergisi (TEAD)",
+            host="tea-der.com",
+            oai_base="",
+            evidence="https://tea-der.com/home/copyright-and-access",
+            robots_sha256="7cbf612660178f39eff4911ec0d991d6fffd1c389180171b81dfb32ab1f245df",
+            scope=Scope(page_language=False),
+            archive="https://tea-der.com/archive",
+        ),
     )
 }
 """Journals that passed the v0.2.2 source audit (``source-audit-v0.2.2.md``). Bilgi Dünyası
 answers article PDF requests with a bot check and is left out; İbn Haldun Çalışmaları (unclear
 license), Folklor/Edebiyat and Ankara Araştırmaları (no article-level license mark) failed the
-audit."""
+audit. TEAD has no OAI-PMH: its articles come from its volume pages, and its robots.txt address
+serves an HTML page with no rules (pinned as served)."""
 
 
 class JournalBlocked(RuntimeError):
@@ -437,7 +453,11 @@ def capture_journal(
         profile, robots, max(profile.minimum_interval, _crawl_delay(robots_text)), timeout
     )
     try:
-        candidates = _harvest(profile, fetcher, output / "oai")
+        candidates = (
+            _harvest_archive(profile, fetcher, output / "archive")
+            if profile.archive
+            else _harvest(profile, fetcher, output / "oai")
+        )
         articles = output / "articles.jsonl.gz"
         done = _done_ids(articles)
         counts: dict[str, int] = {}
@@ -463,7 +483,7 @@ def capture_journal(
                 record.identifier,
                 source_doc_id,
                 record.landing_urls[0],
-                record.galley_urls[0],
+                record.galley_urls[0] if record.galley_urls else None,
                 fetch_date,
             )
             with (
@@ -519,13 +539,48 @@ def _harvest(
     return out
 
 
+_TEAD_ARTICLE = re.compile(r'href="(/article/[a-z0-9-]+-\d+)"')
+_TEAD_VOLUME = re.compile(r'href="(/volume-\d+/issue-\d+)"')
+_TEAD_PDF = re.compile(r'href="(/download_alt/\d+/[a-z0-9-]+\(tr\)\.pdf)"')
+
+
+def _harvest_archive(
+    profile: JournalProfile, fetcher: _Fetcher, folder: Path
+) -> list[tuple[Any, str | None]]:
+    """Articles listed on the volume pages of a journal's archive (TEAD), all in scope; the
+    pages are saved as served. A complete earlier harvest is reused."""
+    assert profile.archive is not None
+    root = f"https://{profile.host}"
+    complete = folder / "complete"
+    if not complete.exists():
+        folder.mkdir(parents=True, exist_ok=True)
+        status, _final, _headers, body = fetcher.get(profile.archive, _MAX_PAGE_BYTES)
+        if status != 200:
+            raise ValueError(f"{profile.archive}: HTTP {status}")
+        (folder / "archive.html").write_bytes(body)
+        volumes = sorted(set(_TEAD_VOLUME.findall(body.decode("utf-8", "replace"))))
+        for number, volume in enumerate(volumes, start=1):
+            status, _final, _headers, page = fetcher.get(root + volume, _MAX_PAGE_BYTES)
+            if status != 200:
+                raise ValueError(f"{volume}: HTTP {status}")
+            (folder / f"volume-{number:03d}.html").write_bytes(page)
+        complete.write_text(f"{len(volumes)}\n", encoding="utf-8")
+    links: set[str] = set()
+    for page_file in sorted(folder.glob("volume-*.html")):
+        links.update(_TEAD_ARTICLE.findall(page_file.read_text("utf-8", "replace")))
+    return [
+        (OaiRecord(identifier=root + link, deleted=False, landing_urls=(root + link,)), None)
+        for link in sorted(links)
+    ]
+
+
 def _capture_article(
     fetcher: _Fetcher,
     profile: JournalProfile,
     identifier: str,
     source_doc_id: str,
     landing: str,
-    galley: str,
+    galley: str | None,
     fetch_date: str,
 ) -> dict[str, Any]:
     status, final, headers, body = fetcher.get(landing, _MAX_PAGE_BYTES)
@@ -548,7 +603,13 @@ def _capture_article(
     html, _ = decode_html(body, content_type)
     if page_rejection(article_page(html, [(k, v) for k, v in headers]), profile.scope):
         return row
-    pdf_url = _download_url(galley)
+    if galley is not None:
+        pdf_url = _download_url(galley)
+    else:
+        found = _TEAD_PDF.search(html)
+        if found is None:
+            return row
+        pdf_url = f"https://{profile.host}{found.group(1)}"
     pdf_status, pdf_final, pdf_headers, pdf = fetcher.get(pdf_url, _MAX_PDF_BYTES)
     row.update(
         pdf_url=pdf_final,
