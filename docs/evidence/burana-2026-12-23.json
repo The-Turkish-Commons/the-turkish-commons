@@ -1,0 +1,86 @@
+{
+  "source_key": "A12",
+  "journal": "BURANA",
+  "reviewed": "2026-12-23",
+  "group": "A",
+  "decision": "pass",
+  "findings": [
+    "Licensing page states CC BY 4.0.",
+    "Sampled article 67 carries CC BY 4.0."
+  ],
+  "method": "Direct requests from the TTC user agent, one at a time, at least 1 s apart per host (2 s for ulakbilge.com and idildergisi.com). Bodies are kept privately; this file holds addresses, HTTP status, retrieval time and the SHA-256 of each body as served.",
+  "requests": [
+    {
+      "kind": "article-page",
+      "url": "https://buranadergisi.com/index.php/pub/article/view/67",
+      "final_url": "https://buranadergisi.com/index.php/pub/article/view/67",
+      "status": 200,
+      "retrieved_at": "2026-12-23T10:37:18Z",
+      "size": 88768,
+      "sha256": "8077ecdf4fe01152f8ddc95ef9c3309b9bc00b650a08bd39698ffab635e2e251",
+      "license_check": {
+        "dc_rights": [
+          "Telif Hakkı (c) 2026 Sıla Selçuk",
+          "https://creativecommons.org/licenses/by/4.0"
+        ],
+        "dc_type": [
+          "Makaleler"
+        ],
+        "license_nonfooter": [
+          "CC-BY-4.0"
+        ],
+        "license_footer": [
+          "CC-BY-4.0"
+        ],
+        "restrictive_words": [],
+        "page_opt_outs": [],
+        "date": "2026/06/30",
+        "language": "tr"
+      }
+    },
+    {
+      "kind": "license-page",
+      "url": "https://buranadergisi.com/index.php/pub/licensing",
+      "final_url": "https://buranadergisi.com/index.php/pub/licensing",
+      "status": 200,
+      "retrieved_at": "2026-12-23T10:33:35Z",
+      "size": 26631,
+      "sha256": "31dd9554326bb6c7dab837e65201e1b7217be537bf7f00cae1916a90688d0981"
+    },
+    {
+      "kind": "oai-identify",
+      "url": "https://buranadergisi.com/index.php/pub/oai?verb=Identify",
+      "final_url": "https://buranadergisi.com/index.php/pub/oai?verb=Identify",
+      "status": 200,
+      "retrieved_at": "2026-12-23T10:35:02Z",
+      "size": 1973,
+      "sha256": "e56b85cf9f5180e6c4536f11bc2e964d5e1a9ff9761fa519a6ae85bf602f3ae0"
+    },
+    {
+      "kind": "oai-listidentifiers-1",
+      "url": "https://buranadergisi.com/index.php/pub/oai?verb=ListIdentifiers&metadataPrefix=oai_dc",
+      "final_url": "https://buranadergisi.com/index.php/pub/oai?verb=ListIdentifiers&metadataPrefix=oai_dc",
+      "status": 200,
+      "retrieved_at": "2026-12-23T10:35:03Z",
+      "size": 7318,
+      "sha256": "e5457e348678c0d7364325d3fcc23d9185c0c1bda7ff915e2ad1bb0fcbc90f5d"
+    },
+    {
+      "kind": "robots_txt",
+      "url": "https://buranadergisi.com/robots.txt",
+      "final_url": "https://buranadergisi.com/robots.txt",
+      "status": 200,
+      "retrieved_at": "2026-12-23T10:32:37Z",
+      "size": 32,
+      "sha256": "6cfef1df93bdfdf0c17b735d2bfe6344136e0936c9014eb12efd7bacb80a72bf",
+      "robots": {
+        "groups": 1,
+        "ai_training_crawlers_blocked": [],
+        "content_signal_opt_outs": [],
+        "crawler_list_version": "2026-12-20",
+        "crawl_delay": null,
+        "note": null
+      }
+    }
+  ]
+}

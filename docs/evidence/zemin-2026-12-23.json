@@ -1,0 +1,87 @@
+{
+  "source_key": "zemin",
+  "journal": "Zemin",
+  "reviewed": "2026-12-23",
+  "group": "Zemin",
+  "decision": "pass (full text prepared for v0.3, not in v0.2.2)",
+  "findings": [
+    "robots.txt unchanged: SHA-256 equals the v0.2.1 pin.",
+    "Open-access policy states CC BY 4.0 in the page body.",
+    "Sampled article 326 (a book review, 'Kitabiyat') carries DC.Rights CC BY 4.0 and an article license block."
+  ],
+  "method": "Direct requests from the TTC user agent, one at a time, at least 1 s apart per host (2 s for ulakbilge.com and idildergisi.com). Bodies are kept privately; this file holds addresses, HTTP status, retrieval time and the SHA-256 of each body as served.",
+  "requests": [
+    {
+      "kind": "article-page",
+      "url": "https://zemindergi.com/index.php/pub/article/view/326",
+      "final_url": "https://zemindergi.com/index.php/pub/article/view/326",
+      "status": 200,
+      "retrieved_at": "2026-12-23T10:37:45Z",
+      "size": 29030,
+      "sha256": "9d403738505ca2b639b801642f783be8a0153c56af85d833a9d0810e570440b7",
+      "license_check": {
+        "dc_rights": [
+          "Telif Hakkı (c) 2026 Fatma M. Şen",
+          "https://creativecommons.org/licenses/by/4.0"
+        ],
+        "dc_type": [
+          "Kitabiyat"
+        ],
+        "license_nonfooter": [
+          "CC-BY-4.0"
+        ],
+        "license_footer": [
+          "CC-BY-4.0"
+        ],
+        "restrictive_words": [],
+        "page_opt_outs": [],
+        "date": "2026/12/21",
+        "language": "tr"
+      }
+    },
+    {
+      "kind": "license-page",
+      "url": "https://zemindergi.com/index.php/pub/openaccesspolicy",
+      "final_url": "https://zemindergi.com/index.php/pub/openaccesspolicy",
+      "status": 200,
+      "retrieved_at": "2026-12-23T10:33:23Z",
+      "size": 16075,
+      "sha256": "4e5003a9bd2f32864985a715e7462cf782fe2357e5bc731d362bfa1cd5ee9d7a"
+    },
+    {
+      "kind": "oai-identify",
+      "url": "https://zemindergi.com/index.php/pub/oai?verb=Identify",
+      "final_url": "https://zemindergi.com/index.php/pub/oai?verb=Identify",
+      "status": 200,
+      "retrieved_at": "2026-12-23T10:34:28Z",
+      "size": 1916,
+      "sha256": "7c07a309d1315f095f4d165c98a37a6d7f89df2148322691de25173a8926c6a6"
+    },
+    {
+      "kind": "oai-listidentifiers-1",
+      "url": "https://zemindergi.com/index.php/pub/oai?verb=ListIdentifiers&metadataPrefix=oai_dc",
+      "final_url": "https://zemindergi.com/index.php/pub/oai?verb=ListIdentifiers&metadataPrefix=oai_dc",
+      "status": 200,
+      "retrieved_at": "2026-12-23T10:34:30Z",
+      "size": 29869,
+      "sha256": "8dda08f829270652f5dbeb79abba295ef6ea06acd23e12942540fe011ba18392"
+    },
+    {
+      "kind": "robots_txt",
+      "url": "https://zemindergi.com/robots.txt",
+      "final_url": "https://zemindergi.com/robots.txt",
+      "status": 200,
+      "retrieved_at": "2026-12-23T10:32:26Z",
+      "size": 32,
+      "sha256": "6cfef1df93bdfdf0c17b735d2bfe6344136e0936c9014eb12efd7bacb80a72bf",
+      "robots": {
+        "groups": 1,
+        "ai_training_crawlers_blocked": [],
+        "content_signal_opt_outs": [],
+        "crawler_list_version": "2026-12-20",
+        "crawl_delay": null,
+        "note": null
+      }
+    }
+  ]
+}

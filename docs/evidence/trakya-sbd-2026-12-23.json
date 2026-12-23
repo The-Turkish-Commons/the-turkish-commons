@@ -1,0 +1,23 @@
+{
+  "source_key": "C7",
+  "journal": "Trakya SBD",
+  "reviewed": "2026-12-23",
+  "group": "C",
+  "decision": "audit only: not reachable",
+  "findings": [
+    "tujss.org answered 502 Bad Gateway twice (10:32Z and a later retry)."
+  ],
+  "method": "Direct requests from the TTC user agent, one at a time, at least 1 s apart per host (2 s for ulakbilge.com and idildergisi.com). Bodies are kept privately; this file holds addresses, HTTP status, retrieval time and the SHA-256 of each body as served.",
+  "requests": [
+    {
+      "kind": "robots_txt",
+      "url": "https://tujss.org/robots.txt",
+      "final_url": "https://tujss.org/robots.txt",
+      "status": 0,
+      "retrieved_at": "2026-12-23T10:39:40Z",
+      "size": 0,
+      "sha256": null,
+      "error": "Tunnel connection failed: 502 Bad Gateway"
+    }
+  ]
+}

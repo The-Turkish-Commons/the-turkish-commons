@@ -1,0 +1,104 @@
+{
+  "source_key": "A6",
+  "journal": "Türk Dünyası ve Türkçe Öğretimi",
+  "reviewed": "2026-12-23",
+  "group": "A",
+  "decision": "pass",
+  "findings": [
+    "www host redirects to tdtodergisi.com.",
+    "About page states CC BY 4.0 in its body.",
+    "Sampled article 112 carries CC BY 4.0."
+  ],
+  "method": "Direct requests from the TTC user agent, one at a time, at least 1 s apart per host (2 s for ulakbilge.com and idildergisi.com). Bodies are kept privately; this file holds addresses, HTTP status, retrieval time and the SHA-256 of each body as served.",
+  "requests": [
+    {
+      "kind": "article-page",
+      "url": "https://tdtodergisi.com/index.php/tdto/article/view/112",
+      "final_url": "https://tdtodergisi.com/index.php/tdto/article/view/112",
+      "status": 200,
+      "retrieved_at": "2026-12-23T10:37:33Z",
+      "size": 37681,
+      "sha256": "a1a85e51811dc0b02b16a8dfdd3427e7c8ca8b7a56e033e0d4f2ecdc869e1c14",
+      "license_check": {
+        "dc_rights": [
+          "Telif Hakkı (c) 2026 Türk Dünyası ve Türkçe Öğretimi",
+          "https://creativecommons.org/licenses/by/4.0"
+        ],
+        "dc_type": [
+          "Makaleler"
+        ],
+        "license_nonfooter": [
+          "CC-BY-4.0"
+        ],
+        "license_footer": [
+          "CC-BY-4.0"
+        ],
+        "restrictive_words": [],
+        "page_opt_outs": [],
+        "date": "2026/06/28",
+        "language": "tr"
+      }
+    },
+    {
+      "kind": "license-page",
+      "url": "https://www.tdtodergisi.com/index.php/tdto/about",
+      "final_url": "https://tdtodergisi.com/index.php/tdto/about",
+      "status": 200,
+      "retrieved_at": "2026-12-23T10:33:29Z",
+      "size": 25392,
+      "sha256": "a079d81c37b41253495a5b7898f6191e8fa3f7939354fc926f71dc6fbe44f3e5"
+    },
+    {
+      "kind": "oai-identify",
+      "url": "https://tdtodergisi.com/index.php/tdto/oai?verb=Identify",
+      "final_url": "https://tdtodergisi.com/index.php/tdto/oai?verb=Identify",
+      "status": 200,
+      "retrieved_at": "2026-12-23T10:36:39Z",
+      "size": 1959,
+      "sha256": "37bcb90b529919edaeb1612f103b096c15840596ee8e0c1fb28a0929e1b0d0c3"
+    },
+    {
+      "kind": "oai-listidentifiers-1",
+      "url": "https://tdtodergisi.com/index.php/tdto/oai?verb=ListIdentifiers&metadataPrefix=oai_dc",
+      "final_url": "https://tdtodergisi.com/index.php/tdto/oai?verb=ListIdentifiers&metadataPrefix=oai_dc",
+      "status": 200,
+      "retrieved_at": "2026-12-23T10:36:41Z",
+      "size": 10460,
+      "sha256": "c5c43556f9e1cea08204d45032bb04ee45a4b73f34f67c03dd27d4be432b0442"
+    },
+    {
+      "kind": "robots_txt",
+      "url": "https://tdtodergisi.com/robots.txt",
+      "final_url": "https://tdtodergisi.com/robots.txt",
+      "status": 200,
+      "retrieved_at": "2026-12-23T10:36:23Z",
+      "size": 32,
+      "sha256": "6cfef1df93bdfdf0c17b735d2bfe6344136e0936c9014eb12efd7bacb80a72bf",
+      "robots": {
+        "groups": 1,
+        "ai_training_crawlers_blocked": [],
+        "content_signal_opt_outs": [],
+        "crawler_list_version": "2026-12-20",
+        "crawl_delay": null,
+        "note": null
+      }
+    },
+    {
+      "kind": "robots_txt",
+      "url": "https://www.tdtodergisi.com/robots.txt",
+      "final_url": "https://tdtodergisi.com/robots.txt",
+      "status": 200,
+      "retrieved_at": "2026-12-23T10:32:31Z",
+      "size": 32,
+      "sha256": "6cfef1df93bdfdf0c17b735d2bfe6344136e0936c9014eb12efd7bacb80a72bf",
+      "robots": {
+        "groups": 1,
+        "ai_training_crawlers_blocked": [],
+        "content_signal_opt_outs": [],
+        "crawler_list_version": "2026-12-20",
+        "crawl_delay": null,
+        "note": null
+      }
+    }
+  ]
+}

@@ -1,0 +1,86 @@
+{
+  "source_key": "A10",
+  "journal": "Dil ve Kültür Çalışmaları",
+  "reviewed": "2026-12-23",
+  "group": "A",
+  "decision": "pass",
+  "findings": [
+    "Licensing page states CC BY 4.0.",
+    "Sampled article 90 carries CC BY 4.0."
+  ],
+  "method": "Direct requests from the TTC user agent, one at a time, at least 1 s apart per host (2 s for ulakbilge.com and idildergisi.com). Bodies are kept privately; this file holds addresses, HTTP status, retrieval time and the SHA-256 of each body as served.",
+  "requests": [
+    {
+      "kind": "article-page",
+      "url": "https://dilkulturcalismalari.com/index.php/pub/article/view/90",
+      "final_url": "https://dilkulturcalismalari.com/index.php/pub/article/view/90",
+      "status": 200,
+      "retrieved_at": "2026-12-23T10:37:15Z",
+      "size": 51778,
+      "sha256": "e24698132a0a3b22ee29b2337bae61890e4ed7246e8991c7ef030aff5b1a4f23",
+      "license_check": {
+        "dc_rights": [
+          "Telif Hakkı (c) 2026 Ahmet Erkam Selvi",
+          "https://creativecommons.org/licenses/by/4.0/"
+        ],
+        "dc_type": [
+          "Makaleler"
+        ],
+        "license_nonfooter": [
+          "CC-BY-4.0"
+        ],
+        "license_footer": [
+          "CC-BY-4.0"
+        ],
+        "restrictive_words": [],
+        "page_opt_outs": [],
+        "date": "2026/06/24",
+        "language": "tr"
+      }
+    },
+    {
+      "kind": "license-page",
+      "url": "https://dilkulturcalismalari.com/index.php/pub/licensing",
+      "final_url": "https://dilkulturcalismalari.com/index.php/pub/licensing",
+      "status": 200,
+      "retrieved_at": "2026-12-23T10:33:33Z",
+      "size": 28423,
+      "sha256": "49b1aaa9260c891de49b0fe2e6383db5fa6d58f69aad66f66c116def64b0c9a1"
+    },
+    {
+      "kind": "oai-identify",
+      "url": "https://dilkulturcalismalari.com/index.php/pub/oai?verb=Identify",
+      "final_url": "https://dilkulturcalismalari.com/index.php/pub/oai?verb=Identify",
+      "status": 200,
+      "retrieved_at": "2026-12-23T10:34:56Z",
+      "size": 2020,
+      "sha256": "3a711468393c4652a60095652a6ebde780c0388da86fb7b022a339bfb54c9fbf"
+    },
+    {
+      "kind": "oai-listidentifiers-1",
+      "url": "https://dilkulturcalismalari.com/index.php/pub/oai?verb=ListIdentifiers&metadataPrefix=oai_dc",
+      "final_url": "https://dilkulturcalismalari.com/index.php/pub/oai?verb=ListIdentifiers&metadataPrefix=oai_dc",
+      "status": 200,
+      "retrieved_at": "2026-12-23T10:34:57Z",
+      "size": 9597,
+      "sha256": "50886400b4d7b17fe699d55ef2468644c6db6b97657ee53b4f74e1e46def42bf"
+    },
+    {
+      "kind": "robots_txt",
+      "url": "https://dilkulturcalismalari.com/robots.txt",
+      "final_url": "https://dilkulturcalismalari.com/robots.txt",
+      "status": 200,
+      "retrieved_at": "2026-12-23T10:32:35Z",
+      "size": 32,
+      "sha256": "6cfef1df93bdfdf0c17b735d2bfe6344136e0936c9014eb12efd7bacb80a72bf",
+      "robots": {
+        "groups": 1,
+        "ai_training_crawlers_blocked": [],
+        "content_signal_opt_outs": [],
+        "crawler_list_version": "2026-12-20",
+        "crawl_delay": null,
+        "note": null
+      }
+    }
+  ]
+}
