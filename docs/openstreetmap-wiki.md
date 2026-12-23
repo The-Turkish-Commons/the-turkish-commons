@@ -9,7 +9,12 @@ The site licenses wiki text under CC BY-SA 2.0 and says that page authors are li
 page's history. The adapter selects only namespace-0 pages whose title starts with `Tr:`, uses the
 latest revision, and stores the revision-pinned URL, page and revision IDs, and an attribution
 link to the page history. The XML dump is streamed and pages are cleared as they are processed. Wikitext is
-converted to plain text; templates, comments, files, images and categories are removed. Pages with
+converted to plain text; templates, comments, files, images and categories are removed. Lines
+containing omitted inline templates or literal wiki examples are dropped rather than leaving
+missing terms in prose. References are removed separately; residual wiki syntax is excluded.
+Explicit translation declarations set `is_translation=true`; unknown origin stays null. Explicit
+machine-translation declarations are rejected. These signals are not a complete translation or
+machine-generation classifier. Pages with
 explicit nonfree, NC/ND, CC0, GFDL or other CC BY-SA version templates are rejected. The text is
 then passed through the standard PII, language, quality and deduplication stages.
 

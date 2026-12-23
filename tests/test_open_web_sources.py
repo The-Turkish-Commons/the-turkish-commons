@@ -287,6 +287,7 @@ def test_kilavuz_code_is_removed_from_cc_by_sa_prose(
     row["source_doc_id"] = "docker-current"
     document = reader._document(row, "pages.jsonl", 1)
     assert "Bu metinde komut örnekleri çıkarılmalıdır." in document.text
+    assert "Örnek" not in document.text
     assert "INLINE_SECRET_COMMAND" not in document.text
     assert "BLOCK_SECRET_COMMAND" not in document.text
     assert rejection(document) is None
@@ -443,7 +444,8 @@ def test_osm_reader_streams_only_turkish_content_namespace(
     <mediawiki xmlns="http://www.mediawiki.org/xml/export-0.11/">
       <page><title>Tr:Deneme</title><ns>0</ns><id>123</id><revision><id>456</id>
         <text>Bu, Türkçe açık wiki sayfasında yer alan, insan tarafından yazılmış uzun bir
-        açıklamadır. [[File:Map.png|harita]] [[Category:Test]]</text>
+        açıklamadır. Bu sayfa İngilizce sayfanın birebir kopyasıdır.
+        [[File:Map.png|harita]] [[Category:Test]]</text>
       </revision></page>
       <page><title>English page</title><ns>0</ns><id>789</id><revision><id>999</id>
         <text>English content.</text></revision></page>
@@ -462,6 +464,7 @@ def test_osm_reader_streams_only_turkish_content_namespace(
     assert len(documents) == 1
     assert documents[0].metadata["source_id"] == "openstreetmap_wiki_tr"
     assert documents[0].metadata["license"] == "CC-BY-SA-2.0"
+    assert documents[0].metadata["is_translation"] is True
     assert documents[0].metadata["fetch_date"] == "2026-12-01"
     assert documents[0].metadata["source_doc_id"] == "123:456"
     assert "oldid=456" in documents[0].metadata["url"]
@@ -556,3 +559,88 @@ def test_reader_stores_clean_title(tmp_path: Path, monkeypatch: pytest.MonkeyPat
     assert document.metadata["title"] == "Türkçe kılavuz"
     assert document.metadata["content_sha256"] == hashlib.sha256(original).hexdigest()
     assert rejection(document) is None
+
+
+def test_kilavuz_removes_dependent_list_items_and_code_intros() -> None:
+    from the_turkish_commons.sources.open_web import _without_code_markup
+
+    raw = (
+        "<article><p>Bağımsız açıklama.</p>"
+        "<ul><li><code>x</code> ile işlem yapın.</li><li>Bağımsız madde.</li></ul>"
+        "<p>Şu komutu yazın:</p><pre><code>secret</code></pre>"
+        "<p>Son açıklama.</p></article>"
+    )
+    result = _without_code_markup(raw)
+    assert "ile işlem yapın" not in result
+    assert "Şu komutu yazın" not in result
+    assert "secret" not in result
+    assert "Bağımsız madde." in result
+    assert "Son açıklama." in result
+
+
+def test_osm_removes_wiki_markup_without_partial_lines() -> None:
+    from the_turkish_commons.sources.openstreetmap_wiki import _clean_wikitext
+
+    raw = (
+        "{{Tag|religion|confucian}} ile ilgili olan bir tapınak.\n"
+        "Tam açıklama.<ref>Kaynak</ref>\n"
+        "<nowiki>[[Category:Users in İstanbul]]</nowiki>\n"
+        "{{Navigation}}\n"
+        "Başka bir açıklama."
+    )
+    assert _clean_wikitext(raw) == "Tam açıklama.\nBaşka bir açıklama."
+
+
+@pytest.mark.parametrize(
+    ("raw", "expected"),
+    [
+        ("Bu sayfa Türkçe bir özetidir.", True),
+        ("{{Translated page|en|Example}} Bağımsız metin.", True),
+        ("Çeviri araçları hakkında bir açıklama.", None),
+    ],
+)
+def test_osm_translation_disclosures(raw: str, expected: bool | None) -> None:
+    from the_turkish_commons.sources.openstreetmap_wiki import _translation_mark
+
+    assert _translation_mark(raw) is expected
+
+
+def test_osm_rejects_explicit_machine_translation() -> None:
+    from the_turkish_commons.sources.openstreetmap_wiki import _translation_mark
+
+    with pytest.raises(ValueError, match="machine_generated"):
+        _translation_mark("Bu sayfa otomatik olarak çevrilmiştir.")
+    with pytest.raises(ValueError, match="machine_generated"):
+        _translation_mark("{{Machine_translation}} Metin.")
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        "<h1>Veri Seti</h1><section>Ek Bilgi"
+        "<table><tr><td>Son Güncelleme</td></tr></table></section>",
+        '<div class="notes"></div>',
+        '<div class="notes">Veri Seti</div>',
+        '<div class="notes">Bir</div><div class="notes">İki</div>',
+        '<section id="dataset-resources"><div class="notes">Dosya açıklaması</div></section>',
+    ],
+)
+def test_kadikoy_rejects_missing_real_description(body: str) -> None:
+    from the_turkish_commons.sources.open_web import _kadikoy_dataset_description
+
+    assert _kadikoy_dataset_description(f"<main>{body}</main>", "Veri Seti") == ""
+
+
+def test_kadikoy_keeps_only_catalog_notes() -> None:
+    from the_turkish_commons.sources.open_web import _kadikoy_dataset_description
+    from the_turkish_commons.sources.open_web_kadikoy import SOURCE
+
+    raw = (
+        '<main><h1>Veri Seti</h1><div class="notes embedded-content">'
+        "<p>İlçedeki kütüphane konumlarıdır.</p></div>"
+        '<section id="dataset-resources"><div class="notes">Dosya açıklaması</div></section>'
+        "<table><tr><td>Yazan</td></tr></table></main>"
+    )
+    text = _kadikoy_dataset_description(raw, "Veri Seti")
+    assert text == "İlçedeki kütüphane konumlarıdır."
+    assert dict(SOURCE.filters({}))["gopher_repetition"](text).keep

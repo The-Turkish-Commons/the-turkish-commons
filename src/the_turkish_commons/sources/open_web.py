@@ -87,25 +87,47 @@ def _clean_page_title(source_id: str, title: str | None) -> str | None:
 
 
 def _without_code_markup(html: str) -> str:
-    """Remove code examples from guide pages whose prose has a separate license."""
+    """Remove code and dependent prose blocks rather than leaving broken sentences."""
     try:
         root = lxml_html.fromstring(html)
     except (ValueError, TypeError, ParserError):
-        return html
+        return ""
+    blocks = frozenset({"p", "li", "td", "th", "dd", "dt", "h1", "h2", "h3", "h4", "h5", "h6"})
+    remove = set()
     for node in root.xpath(_CODE_XPATH):
-        node.drop_tree()
+        pre = next((parent for parent in node.iterancestors() if parent.tag == "pre"), None)
+        if pre is not None:
+            continue
+        if node.tag == "pre":
+            remove.add(node)
+            previous = node.getprevious()
+            if (
+                previous is not None
+                and previous.tag == "p"
+                and previous.text_content().rstrip().endswith(":")
+            ):
+                remove.add(previous)
+            continue
+        block = next((parent for parent in node.iterancestors() if parent.tag in blocks), None)
+        if block is None:
+            # Unknown inline structure: fail closed rather than leave a broken sentence.
+            return ""
+        remove.add(block)
+    for node in remove:
+        if not any(parent in remove for parent in node.iterancestors()):
+            node.drop_tree()
     return str(lxml_html.tostring(root, encoding="unicode", method="html"))
 
 
-def _konya_dataset_description(html: str) -> str:
-    """Extract only the portal's verified dataset description, never its preview or UI."""
+def _dataset_description(html: str, field_class: str) -> str:
+    """Extract a unique catalog description, never its preview or UI."""
     try:
         root = lxml_html.fromstring(html)
     except (ValueError, TypeError, ParserError):
         return ""
     nodes = root.xpath(
-        '//*[contains(concat(" ", normalize-space(@class), " "), " kv-detail-head__d ")'
-        ' and not(ancestor-or-self::*[@id="onizleme"])]'
+        f'//*[contains(concat(" ", normalize-space(@class), " "), " {field_class} ")'
+        ' and not(ancestor-or-self::*[@id="onizleme" or @id="dataset-resources"])]'
     )
     if len(nodes) != 1:
         return ""
@@ -118,6 +140,18 @@ def _konya_dataset_description(html: str) -> str:
         node.tail = "\n" + (node.tail or "")
     lines = (" ".join(line.split()) for line in description.text_content().splitlines())
     return "\n\n".join(line for line in lines if line)
+
+
+def _konya_dataset_description(html: str) -> str:
+    return _dataset_description(html, "kv-detail-head__d")
+
+
+def _kadikoy_dataset_description(html: str, title: str | None) -> str:
+    """Read CKAN notes when present; do not substitute headings or catalog tables."""
+    description = _dataset_description(html, "notes")
+    if title and " ".join(description.split()).casefold() == " ".join(title.split()).casefold():
+        return ""
+    return description
 
 
 @dataclass(frozen=True, slots=True)
@@ -413,8 +447,13 @@ class LicensedWebReader(JsonlReader):
         metadata["doc_type"] = content_kind
         if profile.source_id == "kilavuzlar":
             html = _without_code_markup(html)
+            if not html:
+                mark_rejected(document, READER_STEP, "unsafe_code_context", None)
+                return document
         if profile.source_id == "opendata_konya" and content_kind == "dataset_description":
             document.text = _konya_dataset_description(html)
+        elif profile.source_id == "opendata_kadikoy" and content_kind == "dataset_description":
+            document.text = _kadikoy_dataset_description(html, metadata["title"])
         else:
             document.text = extract_text(html)
         if not document.text.strip():
