@@ -178,8 +178,8 @@ does:
   one as a "Kaynak Kişiler" list at the end and one as "Kaynak Kişi:" fields in catalogue
   entries. Both forms are removed.
 - 55 of the 597 kept bodies still held an author e-mail address, with ORCID and affiliation
-  lines around it. These lines are
-  now removed, and no kept body holds an address; `mask_pii` would mask any left.
+  lines around it. These lines are now removed, and no kept body holds an address; `mask_pii`
+  would mask any left.
 - Survey, interview and case-study participants appear only under codes (K1, Ö7, "danışan G.A.")
   with age and sex. They identify no one and are kept.
 
