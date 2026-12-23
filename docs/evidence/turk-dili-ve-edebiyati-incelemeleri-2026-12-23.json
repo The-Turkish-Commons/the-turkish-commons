@@ -1,0 +1,86 @@
+{
+  "source_key": "A11",
+  "journal": "Türk Dili ve Edebiyatı İncelemeleri",
+  "reviewed": "2026-12-23",
+  "group": "A",
+  "decision": "pass",
+  "findings": [
+    "Licensing page states CC BY 4.0.",
+    "Sampled article 95 carries CC BY 4.0."
+  ],
+  "method": "Direct requests from the TTC user agent, one at a time, at least 1 s apart per host (2 s for ulakbilge.com and idildergisi.com). Bodies are kept privately; this file holds addresses, HTTP status, retrieval time and the SHA-256 of each body as served.",
+  "requests": [
+    {
+      "kind": "article-page",
+      "url": "https://tdeidergisi.com/index.php/pub/article/view/95",
+      "final_url": "https://tdeidergisi.com/index.php/pub/article/view/95",
+      "status": 200,
+      "retrieved_at": "2026-12-23T10:37:17Z",
+      "size": 45645,
+      "sha256": "713d2989a1ac7e7f9e1ece51fa3291f2dcc2df3a9aa784453d60fdb6976c7824",
+      "license_check": {
+        "dc_rights": [
+          "Telif Hakkı (c) 2026 Türk Dili ve Edebiyatı İncelemeleri Dergisi",
+          "https://creativecommons.org/licenses/by/4.0"
+        ],
+        "dc_type": [
+          "Makaleler"
+        ],
+        "license_nonfooter": [
+          "CC-BY-4.0"
+        ],
+        "license_footer": [
+          "CC-BY-4.0"
+        ],
+        "restrictive_words": [],
+        "page_opt_outs": [],
+        "date": "2026/07/03",
+        "language": "tr"
+      }
+    },
+    {
+      "kind": "license-page",
+      "url": "https://tdeidergisi.com/index.php/pub/licensing",
+      "final_url": "https://tdeidergisi.com/index.php/pub/licensing",
+      "status": 200,
+      "retrieved_at": "2026-12-23T10:33:34Z",
+      "size": 22383,
+      "sha256": "3ee15fffca9f341fef26a86abf35e4290034c3fb78bdc459ab579cd35484fa4e"
+    },
+    {
+      "kind": "oai-identify",
+      "url": "https://tdeidergisi.com/index.php/pub/oai?verb=Identify",
+      "final_url": "https://tdeidergisi.com/index.php/pub/oai?verb=Identify",
+      "status": 200,
+      "retrieved_at": "2026-12-23T10:34:58Z",
+      "size": 1963,
+      "sha256": "4232649dde55b02b8f36090e835259b87a0673045631397a0f7c185aaa5325b4"
+    },
+    {
+      "kind": "oai-listidentifiers-1",
+      "url": "https://tdeidergisi.com/index.php/pub/oai?verb=ListIdentifiers&metadataPrefix=oai_dc",
+      "final_url": "https://tdeidergisi.com/index.php/pub/oai?verb=ListIdentifiers&metadataPrefix=oai_dc",
+      "status": 200,
+      "retrieved_at": "2026-12-23T10:35:00Z",
+      "size": 8425,
+      "sha256": "ab1d363725b00b2e7d4b0bd3f316e8bbe332f434e8bcc408ba01737b4bc8d9af"
+    },
+    {
+      "kind": "robots_txt",
+      "url": "https://tdeidergisi.com/robots.txt",
+      "final_url": "https://tdeidergisi.com/robots.txt",
+      "status": 200,
+      "retrieved_at": "2026-12-23T10:32:36Z",
+      "size": 32,
+      "sha256": "6cfef1df93bdfdf0c17b735d2bfe6344136e0936c9014eb12efd7bacb80a72bf",
+      "robots": {
+        "groups": 1,
+        "ai_training_crawlers_blocked": [],
+        "content_signal_opt_outs": [],
+        "crawler_list_version": "2026-12-20",
+        "crawl_delay": null,
+        "note": null
+      }
+    }
+  ]
+}

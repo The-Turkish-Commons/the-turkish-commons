@@ -1,0 +1,86 @@
+{
+  "source_key": "A18",
+  "journal": "Balkan Spectrum",
+  "reviewed": "2026-12-23",
+  "group": "A",
+  "decision": "pass",
+  "findings": [
+    "Submissions page says publication rights belong to the journal and the journal grants CC BY 4.0.",
+    "Sampled article 11 carries CC BY 4.0."
+  ],
+  "method": "Direct requests from the TTC user agent, one at a time, at least 1 s apart per host (2 s for ulakbilge.com and idildergisi.com). Bodies are kept privately; this file holds addresses, HTTP status, retrieval time and the SHA-256 of each body as served.",
+  "requests": [
+    {
+      "kind": "article-page",
+      "url": "https://balkansj.com/index.php/pub/article/view/11",
+      "final_url": "https://balkansj.com/index.php/pub/article/view/11",
+      "status": 200,
+      "retrieved_at": "2026-12-23T10:37:26Z",
+      "size": 58805,
+      "sha256": "3f83f100866eca134c6fe06f3737e030f7eb1dd18273173d2e4b0fdcc218d96f",
+      "license_check": {
+        "dc_rights": [
+          "Telif Hakkı (c) 2026 BALKAN SPECTRUM JOURNAL",
+          "https://creativecommons.org/licenses/by/4.0"
+        ],
+        "dc_type": [
+          "Makaleler"
+        ],
+        "license_nonfooter": [
+          "CC-BY-4.0"
+        ],
+        "license_footer": [
+          "CC-BY-4.0"
+        ],
+        "restrictive_words": [],
+        "page_opt_outs": [],
+        "date": "2026/06/29",
+        "language": "tr"
+      }
+    },
+    {
+      "kind": "license-page",
+      "url": "https://balkansj.com/index.php/pub/about/submissions",
+      "final_url": "https://balkansj.com/index.php/pub/about/submissions",
+      "status": 200,
+      "retrieved_at": "2026-12-23T10:33:38Z",
+      "size": 22414,
+      "sha256": "0c6f0d635cb18c9c5cf5146adefb343e4a9a2630fccfb3d29295eaae39f8e6e5"
+    },
+    {
+      "kind": "oai-identify",
+      "url": "https://balkansj.com/index.php/pub/oai?verb=Identify",
+      "final_url": "https://balkansj.com/index.php/pub/oai?verb=Identify",
+      "status": 200,
+      "retrieved_at": "2026-12-23T10:35:16Z",
+      "size": 1922,
+      "sha256": "e13c09e9b06c0de525f6ceaf87f16c3bbaceef8fbbdb5cac596b22342b9fe257"
+    },
+    {
+      "kind": "oai-listidentifiers-1",
+      "url": "https://balkansj.com/index.php/pub/oai?verb=ListIdentifiers&metadataPrefix=oai_dc",
+      "final_url": "https://balkansj.com/index.php/pub/oai?verb=ListIdentifiers&metadataPrefix=oai_dc",
+      "status": 200,
+      "retrieved_at": "2026-12-23T10:35:18Z",
+      "size": 1867,
+      "sha256": "4d3ca71ef75270afb044a8a4f5193589c1b23764c8ddc64d745e739cd5d5a9ce"
+    },
+    {
+      "kind": "robots_txt",
+      "url": "https://balkansj.com/robots.txt",
+      "final_url": "https://balkansj.com/robots.txt",
+      "status": 200,
+      "retrieved_at": "2026-12-23T10:32:42Z",
+      "size": 32,
+      "sha256": "6cfef1df93bdfdf0c17b735d2bfe6344136e0936c9014eb12efd7bacb80a72bf",
+      "robots": {
+        "groups": 1,
+        "ai_training_crawlers_blocked": [],
+        "content_signal_opt_outs": [],
+        "crawler_list_version": "2026-12-20",
+        "crawl_delay": null,
+        "note": null
+      }
+    }
+  ]
+}

@@ -1,0 +1,111 @@
+{
+  "source_key": "A2",
+  "journal": "Dede Korkut",
+  "reviewed": "2026-12-23",
+  "group": "A",
+  "decision": "pass with per-article rejection",
+  "findings": [
+    "robots.txt also closes /lib/, /plugins/, /templates/ and management/author paths; article and OAI paths are open.",
+    "Newest article 506 (a book review) carries CC BY 4.0.",
+    "Oldest article 1 (2012) has an empty DC.Rights and no license mark: such articles are rejected by the page gate, as the source guide expected."
+  ],
+  "method": "Direct requests from the TTC user agent, one at a time, at least 1 s apart per host (2 s for ulakbilge.com and idildergisi.com). Bodies are kept privately; this file holds addresses, HTTP status, retrieval time and the SHA-256 of each body as served.",
+  "requests": [
+    {
+      "kind": "article-page-old",
+      "url": "https://dedekorkutdergisi.com.tr/index.php/pub/article/view/1",
+      "final_url": "https://dedekorkutdergisi.com.tr/index.php/pub/article/view/1",
+      "status": 200,
+      "retrieved_at": "2026-12-23T10:38:15Z",
+      "size": 57426,
+      "sha256": "a5d45cde0e467d888ba71f011b489b72d51b2485fc3d0b259f87a2b68e8fda43",
+      "license_check": {
+        "dc_rights": [
+          "Telif Hakkı (c)  ",
+          ""
+        ],
+        "dc_type": [
+          "Araştırma Makalesi"
+        ],
+        "license_nonfooter": [],
+        "license_footer": [],
+        "restrictive_words": [],
+        "page_opt_outs": [],
+        "date": "2012/06/30",
+        "language": "tr"
+      }
+    },
+    {
+      "kind": "article-page",
+      "url": "https://dedekorkutdergisi.com.tr/index.php/pub/article/view/506",
+      "final_url": "https://dedekorkutdergisi.com.tr/index.php/pub/article/view/506",
+      "status": 200,
+      "retrieved_at": "2026-12-23T10:37:27Z",
+      "size": 55143,
+      "sha256": "858bba26ea71fa6d5bd35ef0f3b79b2b171e53164dd5d10a1e33e86f9ecda15c",
+      "license_check": {
+        "dc_rights": [
+          "Telif Hakkı (c) 2026 Ravza Kaygusuz",
+          "https://creativecommons.org/licenses/by/4.0"
+        ],
+        "dc_type": [
+          "Kitap Tanıtım ve Değerlendirme"
+        ],
+        "license_nonfooter": [
+          "CC-BY-4.0"
+        ],
+        "license_footer": [
+          "CC-BY-4.0"
+        ],
+        "restrictive_words": [],
+        "page_opt_outs": [],
+        "date": "2026/08/31",
+        "language": "tr"
+      }
+    },
+    {
+      "kind": "license-page",
+      "url": "https://dedekorkutdergisi.com.tr/index.php/pub/openaccesspolicy",
+      "final_url": "https://dedekorkutdergisi.com.tr/index.php/pub/openaccesspolicy",
+      "status": 200,
+      "retrieved_at": "2026-12-23T10:33:26Z",
+      "size": 32162,
+      "sha256": "0cab194c9e06cf2ab83d0093bedbfe42128eefb1eb9ade498424d25697329f9a"
+    },
+    {
+      "kind": "oai-identify",
+      "url": "https://dedekorkutdergisi.com.tr/index.php/pub/oai?verb=Identify",
+      "final_url": "https://dedekorkutdergisi.com.tr/index.php/pub/oai?verb=Identify",
+      "status": 200,
+      "retrieved_at": "2026-12-23T10:34:34Z",
+      "size": 2032,
+      "sha256": "90501d843cbde1e6d074299f8b83079e35dbd9a2b8ce4ecb0915647d9240136b"
+    },
+    {
+      "kind": "oai-listidentifiers-1",
+      "url": "https://dedekorkutdergisi.com.tr/index.php/pub/oai?verb=ListIdentifiers&metadataPrefix=oai_dc",
+      "final_url": "https://dedekorkutdergisi.com.tr/index.php/pub/oai?verb=ListIdentifiers&metadataPrefix=oai_dc",
+      "status": 200,
+      "retrieved_at": "2026-12-23T10:34:36Z",
+      "size": 102044,
+      "sha256": "a732bcf22f8a1fd5300a782172ad7ce35fa7f118b0a3bca1958fb80a54ca4ae6"
+    },
+    {
+      "kind": "robots_txt",
+      "url": "https://dedekorkutdergisi.com.tr/robots.txt",
+      "final_url": "https://dedekorkutdergisi.com.tr/robots.txt",
+      "status": 200,
+      "retrieved_at": "2026-12-23T10:32:27Z",
+      "size": 278,
+      "sha256": "f58c1799f9835fda5cae08a0c00ea1bfe2993ec3fc1f434467f8ca1716f39db4",
+      "robots": {
+        "groups": 1,
+        "ai_training_crawlers_blocked": [],
+        "content_signal_opt_outs": [],
+        "crawler_list_version": "2026-12-20",
+        "crawl_delay": null,
+        "note": null
+      }
+    }
+  ]
+}

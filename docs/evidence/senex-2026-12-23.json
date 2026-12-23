@@ -1,0 +1,48 @@
+{
+  "source_key": "C4",
+  "journal": "Senex",
+  "reviewed": "2026-12-23",
+  "group": "C",
+  "decision": "audit only: incomplete",
+  "findings": [
+    "About page states CC BY 4.0. No article page was checked."
+  ],
+  "method": "Direct requests from the TTC user agent, one at a time, at least 1 s apart per host (2 s for ulakbilge.com and idildergisi.com). Bodies are kept privately; this file holds addresses, HTTP status, retrieval time and the SHA-256 of each body as served.",
+  "requests": [
+    {
+      "kind": "home",
+      "url": "https://www.senexjournal.org.tr",
+      "final_url": "https://www.senexjournal.org.tr",
+      "status": 200,
+      "retrieved_at": "2026-12-23T10:33:51Z",
+      "size": 63866,
+      "sha256": "4d367e5d83a063e6e1d4aa34a9128882630e5899d5ece70b08f51ce41f811f22"
+    },
+    {
+      "kind": "license-page",
+      "url": "https://www.senexjournal.org.tr/senex-hakkinda/",
+      "final_url": "https://www.senexjournal.org.tr/senex-hakkinda/",
+      "status": 200,
+      "retrieved_at": "2026-12-23T10:39:31Z",
+      "size": 56933,
+      "sha256": "169d6b8dc784cda3b2d698bf5cfe01620ac17d0b18aefe74d3b7765bf29e7664"
+    },
+    {
+      "kind": "robots_txt",
+      "url": "https://www.senexjournal.org.tr/robots.txt",
+      "final_url": "https://www.senexjournal.org.tr/robots.txt",
+      "status": 200,
+      "retrieved_at": "2026-12-23T10:32:51Z",
+      "size": 168,
+      "sha256": "01edb717446923143e35d120cb13e3b29a967d22459c5156e6551ce007e160b0",
+      "robots": {
+        "groups": 2,
+        "ai_training_crawlers_blocked": [],
+        "content_signal_opt_outs": [],
+        "crawler_list_version": "2026-12-20",
+        "crawl_delay": null,
+        "note": null
+      }
+    }
+  ]
+}
