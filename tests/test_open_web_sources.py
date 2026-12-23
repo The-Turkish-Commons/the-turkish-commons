@@ -202,8 +202,9 @@ def test_konya_dataset_preview_rows_are_removed(
     paths.write_text("pages.jsonl\n", encoding="utf-8")
     reader = LicensedWebReader(tmp_path, paths, profile, robots_path.name, "2026-12-22")
     html = (
-        "<html><body><main><h1>Konya veri kümesi</h1>"
-        "<p>Bu açıklama korpusta kalmalıdır.</p>"
+        "<html><body><main><nav>Ana Sayfa</nav><h1>Konya veri kümesi</h1>"
+        '<div class="kv-detail-head__d other"><p>Bu açıklama korpusta kalmalıdır.</p></div>'
+        "<p>dosya.csv</p>"
         '<div id="onizleme"><h2>Önizleme</h2><table>'
         "<tr><th>Ad</th><th>Adres</th></tr>"
         "<tr><td>Örnek Kişi</td><td>Örnek Mahallesi</td></tr>"
@@ -217,10 +218,38 @@ def test_konya_dataset_preview_rows_are_removed(
         kind="dataset_description",
     )
     document = reader._document(row, "pages.jsonl", 1)
-    assert "Bu açıklama korpusta kalmalıdır." in document.text
+    assert document.text == "Bu açıklama korpusta kalmalıdır."
     assert "Örnek Kişi" not in document.text
     assert "Örnek Mahallesi" not in document.text
     assert rejection(document) is None
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        "<p>Unrelated description</p>",
+        '<div class="kv-detail-head__d">One</div><div class="kv-detail-head__d">Two</div>',
+        '<div id="onizleme"><div class="kv-detail-head__d">Preview</div></div>',
+        '<div class="kv-detail-head__d"><table><tr><td>Preview</td></tr></table></div>',
+        "",
+    ],
+)
+def test_konya_description_fails_closed(body: str) -> None:
+    from the_turkish_commons.sources.open_web import _konya_dataset_description
+
+    assert _konya_dataset_description(f"<html><body>{body}</body></html>") == ""
+
+
+def test_konya_description_preserves_prose_only() -> None:
+    from the_turkish_commons.sources.open_web import _konya_dataset_description
+
+    html = (
+        '<div class="kv-detail-head__d">'
+        "<p>İlk <strong>açıklama</strong>.</p>"
+        "<table><tr><td>Özel veri</td></tr></table>"
+        "<p>İkinci açıklama.</p><script>unwanted()</script></div>"
+    )
+    assert _konya_dataset_description(html) == "İlk açıklama.\n\nİkinci açıklama."
 
 
 def test_kilavuz_code_is_removed_from_cc_by_sa_prose(
