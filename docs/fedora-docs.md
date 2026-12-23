@@ -67,21 +67,38 @@ Asciidoctor's built-in attributes (`{blank}`, `{nbsp}`, …) are replaced. Entri
 blank lines. `title` is the page's level-0 title when it is translated; `source_doc_id` is
 `<guide>/<version>/<original file>`. The Legal Notice pages are rejected as `legal_notice`.
 
+A page whose translated text is mostly the headings of untranslated sections is rejected as
+`headings_only`: one with no words outside its section and block titles (po4a `type: Title` and
+`type: Block title`), or fewer than 10 such words per title (`BODY_WORDS_PER_HEADING`). The rule
+was set after the hand check below, from its verdicts.
+
 ## First run (2026-12-20)
 
 Forge commits 94fbe37065 (Installation Guide) and 3019d2fd97 (System Administrator's Guide):
 1,253 files packed (550 and 703), tar SHA-256 `6f76edf8…`. 95 files were read (one per page),
-92 documents, 2 Legal Notice pages rejected: **90 documents, 57,663 words** (48 and 42; 54 under
-CC BY-SA 3.0, 36 under 4.0). GlotLID ran in flag mode and flagged none.
+92 documents: 2 Legal Notice pages and 20 `headings_only` pages rejected, **70 documents, 57,525
+words** (47 and 23; 35 under CC BY-SA 3.0, 35 under 4.0). GlotLID ran in flag mode and flagged
+none.
 
 The volume measurement counted 67,005 words for the two guides (every translated entry, once
 across versions, code blocks included); the reader keeps one version of each page and leaves out
 code, so it has fewer.
 
+## Hand check (2026-12-20)
+
+The project owner read 30 documents drawn before the `headings_only` rule (`ttc review-sample`,
+seed 0): 19 good, 10 unclear and one without a verdict. All 10 unclear pages were lists of
+section headings such as "Ek Kaynaklar / Kurulu Belgeler", left from sections that are not
+translated; one of them had a single sentence besides. The rule rejects those 10 and keeps the 19
+good pages (the shortest are chapter introductions of one sentence, 18 and 21 words under one
+title) and the page without a verdict (666 words). An unresolved project attribute (`{OSORG}`)
+was judged acceptable.
+
 ## Known limitations
 
 - Project attributes such as `{PRODUCT}`, `{MAJOROS}` or `{PRODVER}` are defined outside the
-  translation and stay as written: 187 of them in 50 documents.
+  translation and stay as written, rather than guessed: 185 of them in 48 documents (`{PRODUCT}`
+  132, `{MAJOROS}` 27, `{MAJOROSVER}` 12, `{PRODVER}` 6, `{OSORG}` 3, others 5).
 - Tables keep AsciiDoc's cell separators (`|a|b`).
 - Markup that the translators broke (one `[` closed by `}`) stays as written.
-- 31 documents have fewer than 50 words (partial pages with only a title or a sentence or two).
+- 11 documents have fewer than 50 words (short pages, such as chapter introductions).
