@@ -16,8 +16,11 @@ are joined with blank lines. ``title`` is the page's level-0 title when it is tr
 ``source_doc_id`` is ``<guide>/<version>/<original file>``; ``url`` the translation file at the
 commit; ``license``, ``license_evidence`` and ``license_snapshot_sha256`` come from the manifest:
 the license each version's own Legal Notice page names, that page's address and SHA-256. The
-Legal Notice pages themselves are rejected as ``legal_notice``; a page whose text is empty after
-markup removal as ``empty_text``. ``is_translation`` is true.
+Legal Notice pages themselves are rejected as ``legal_notice``; a page with fewer than 10 words
+outside its section and block titles (po4a ``type: Title`` or ``type: Block title``) per title,
+or none, as ``headings_only``, since a list of headings is not text (hand check of 2026-12-20,
+``BODY_WORDS_PER_HEADING``); a page whose text is empty after markup removal as ``empty_text``.
+``is_translation`` is true.
 
 Option: ``source_id`` (``fedora_docs_tr``).
 """
@@ -47,6 +50,12 @@ DOC_TYPE = "documentation"
 REQUIRED = frozenset({"source_id"})
 _FEDORA_VERSION = re.compile(r"^f(\d+)$")
 _TITLE = "type: Title ="
+_HEADING_TYPES = ("type: Title ", "type: Block title")
+BODY_WORDS_PER_HEADING = 10
+"""A page needs at least this many words outside its section and block titles for each title,
+and at least one: pages that are mostly a list of untranslated sections' headings are not text
+(hand check of 2026-12-20; the rule rejects the 10 pages judged unclear and keeps the 19 judged
+good and the one left without a verdict)."""
 _RECORD_KEYS = frozenset(
     {
         "path",
@@ -181,9 +190,28 @@ class FedoraDocsReader(JsonlReader):
             if source_file.endswith("_partials/Legal_Notice.adoc"):
                 self.stat_update("legal_notice")
                 mark_rejected(document, READER_STEP, "legal_notice", None)
+            elif _headings_only(page.entries):
+                self.stat_update("headings_only")
+                mark_rejected(document, READER_STEP, "headings_only", None)
             elif not body.strip():
                 mark_rejected(document, READER_STEP, "empty_text", None)
             yield document
+
+
+def _is_heading(entry: PoEntry) -> bool:
+    """Whether po4a marks the entry as a section or block title."""
+    return any(comment.startswith(_HEADING_TYPES) for comment in entry.comments)
+
+
+def _body_words(entries: list[PoEntry]) -> int:
+    return sum(len(asciidoc_inline(e.msgstr).split()) for e in entries if not _is_heading(e))
+
+
+def _headings_only(entries: list[PoEntry]) -> bool:
+    """Fewer than ``BODY_WORDS_PER_HEADING`` body words per title, or none."""
+    words = _body_words(entries)
+    headings = sum(_is_heading(entry) for entry in entries)
+    return words == 0 or words < BODY_WORDS_PER_HEADING * headings
 
 
 def _title(entries: list[PoEntry]) -> str | None:
