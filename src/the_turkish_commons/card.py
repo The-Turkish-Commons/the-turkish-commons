@@ -340,6 +340,7 @@ _JOURNALS: tuple[tuple[str, str, str], ...] = (
     ("balkan_spectrum", "Balkan Spectrum Journal", "balkansj.com"),
     ("ulakbilge", "Ulakbilge Sosyal Bilimler Dergisi", "ulakbilge.com"),
     ("idil", "idil Sanat ve Dil Dergisi", "idildergisi.com"),
+    ("tead", "Türk Edebiyatları Araştırma Dergisi (TEAD)", "tea-der.com"),
 )
 """Open-access journals read from their article PDFs (``journals.md``): key, name, host."""
 

@@ -27,6 +27,7 @@ the PDF reading rules are in `pdf.md`. Code: `sources.journal` (capture and read
 | `journal_balkan_spectrum` | Balkan Spectrum Journal | |
 | `journal_ulakbilge` | Ulakbilge Sosyal Bilimler Dergisi | issue 98 (2026/1) onward; earlier issues are CC BY-NC-ND |
 | `journal_idil` | idil Sanat ve Dil Dergisi | issue 123 onward; earlier issues are CC BY-NC-ND |
+| `journal_tead` | Türk Edebiyatları Araştırma Dergisi (TEAD) | not OJS: articles from the volume pages, Turkish PDF galley `(tr)` |
 
 `journal_zemin` reads Zemin's full text (2021 onward, without the "Belgeler" section) under the
 existing source ID `zemin`. An additive release cannot refresh an existing source, so it is
@@ -34,8 +35,13 @@ prepared and reviewed in v0.2.2 and waits for the next full release.
 
 Left out: Bilgi Dünyası (its article PDFs answer with a bot check; the project owner decided on
 2026-12-23 that a persistent block drops a source), İbn Haldun Çalışmaları (license unclear),
-Folklor/Edebiyat and Ankara Araştırmaları (no article-level license mark), TEAD (not OJS; its own
-reader follows).
+Folklor/Edebiyat and Ankara Araştırmaları (no article-level license mark).
+
+TEAD has no OAI-PMH. Its capture reads the archive page and each volume page (saved in
+`archive/`), takes every article listed, and fetches the article's Turkish PDF (`(tr).pdf`). Its
+pages tag every article "english", the site's interface language, so the page language gate does
+not apply; language identification on the text decides. Its robots.txt address answers HTTP 200
+with an HTML page that has no rules; that page is pinned as served.
 
 ## Capture
 

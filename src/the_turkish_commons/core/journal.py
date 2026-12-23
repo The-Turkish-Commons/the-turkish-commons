@@ -136,6 +136,9 @@ class Scope:
     min_issue: int | None = None
     min_year: int | None = None
     excluded_sections: tuple[str, ...] = ()
+    page_language: bool = True
+    """Whether the page's language tag is the article's (false where it is the site's interface
+    language, as on TEAD; language identification on the text still runs)."""
 
 
 def oai_rejection(record: OaiRecord, scope: Scope) -> str | None:
@@ -246,7 +249,7 @@ def page_rejection(page: ArticlePage, scope: Scope) -> tuple[str, str | None] | 
     section = page.section.strip()
     if section in scope.excluded_sections or (section and not RESEARCH_SECTION.match(section)):
         return "article_type", section[:100]
-    if page.language and not page.language.startswith("tr"):
+    if scope.page_language and page.language and not page.language.startswith("tr"):
         return "language", page.language[:20]
     if not page.authors:
         return "author_attribution_missing", None
