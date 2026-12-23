@@ -35,7 +35,7 @@ the content policy requires PII masking in every subset.
 |---|---|
 | `fix_mojibake` | Repairs UTF-8 text decoded with the wrong code page (via ftfy's encoding fixer, which changes nothing else), then Turkish Latin-5 text read as Latin-1 (`þ ð ý` → `ş ğ ı`), conservatively |
 | `normalize` | Line breaks to `\n`, removes invisible characters (controls, soft hyphen, zero-width space, bidi controls, BOM), non-standard spaces to U+0020, NFC, trailing spaces, at most one blank line in a row. No lowercasing; indentation and punctuation are kept |
-| `mask_pii` | Replaces e-mail addresses, IBANs (mod-97 checked), TC identity numbers (checksum checked) and Turkish phone numbers with `<EMAIL>`, `<IBAN>`, `<TCKN>`, `<PHONE>`, and records the counts in `pii_redactions` |
+| `mask_pii` | Replaces e-mail addresses, ORCID iDs (check character checked), IBANs (mod-97 checked), TC identity numbers (checksum checked) and Turkish phone numbers with `<EMAIL>`, `<ORCID>`, `<IBAN>`, `<TCKN>`, `<PHONE>`, and records the counts in `pii_redactions` |
 
 ### Foreign-script marking
 
