@@ -1,0 +1,395 @@
+"""Journals: OAI records, article page gates, capture and the PDF reader (all synthetic)."""
+
+from __future__ import annotations
+
+import base64
+import gzip
+import json
+from pathlib import Path
+from typing import Any
+
+import orjson
+import pytest
+
+from pdf_fixtures import make_pdf
+from the_turkish_commons.core.journal import (
+    Scope,
+    article_page,
+    oai_rejection,
+    page_rejection,
+    parse_oai_page,
+)
+from the_turkish_commons.dt.steps import REJECTION_KEY
+from the_turkish_commons.sources import journal
+from the_turkish_commons.sources.journal import (
+    PROFILES,
+    JournalBlocked,
+    JournalReader,
+    capture_journal,
+)
+from the_turkish_commons.sources.registry import get_source
+
+ROBOTS = b"User-agent: *\nDisallow: /cache/\n"  # the reviewed standard OJS file
+HOST = "turkeridergisi.com"
+ROOT = f"https://{HOST}/index.php/pub"
+BY = "https://creativecommons.org/licenses/by/4.0"
+
+
+def oai_page(records: list[dict[str, Any]], token: str | None = None) -> bytes:
+    items = []
+    for record in records:
+        if record.get("deleted"):
+            items.append(
+                f'<record><header status="deleted"><identifier>{record["id"]}</identifier>'
+                "</header></record>"
+            )
+            continue
+        fields = "".join(
+            f"<dc:{tag}>{value}</dc:{tag}>"
+            for tag, values in record["dc"].items()
+            for value in values
+        )
+        items.append(
+            f"<record><header><identifier>{record['id']}</identifier></header><metadata>"
+            '<oai_dc:dc xmlns:oai_dc="http://www.openarchives.org/OAI/2.0/oai_dc/" '
+            f'xmlns:dc="http://purl.org/dc/elements/1.1/">{fields}</oai_dc:dc></metadata></record>'
+        )
+    resumption = f"<resumptionToken>{token}</resumptionToken>" if token else ""
+    return (
+        '<?xml version="1.0" encoding="UTF-8"?>'
+        '<OAI-PMH xmlns="http://www.openarchives.org/OAI/2.0/"><ListRecords>'
+        + "".join(items)
+        + resumption
+        + "</ListRecords></OAI-PMH>"
+    ).encode()
+
+
+def dc(number: int, **extra: list[str]) -> dict[str, list[str]]:
+    fields = {
+        "title": [f"Makale {number}"],
+        "rights": ["Telif Hakkı (c) 2026 Yazar", BY],
+        "type": ["info:eu-repo/semantics/article", "Araştırma Makalesi"],
+        "language": ["tur"],
+        "date": ["2026-06-30"],
+        "identifier": [f"{ROOT}/article/view/{number}"],
+        "relation": [f"{ROOT}/article/view/{number}/{number + 100}"],
+        "source": ["Türkeri; Sayı 3 (2026)"],
+    }
+    fields.update(extra)
+    return fields
+
+
+def landing(
+    *, rights: str = BY, section: str = "Makaleler", footer_only: bool = False, lang: str = "tr"
+) -> bytes:
+    rights_meta = "" if footer_only else f'<meta name="DC.Rights" content="{rights}"/>'
+    return f"""<html><head><title>Makale</title>
+<meta name="citation_title" content="Örnek Makale"/>
+<meta name="citation_author" content="Ayşe Yılmaz"/>
+<meta name="citation_language" content="{lang}"/>
+<meta name="citation_doi" content="10.0000/turkeri.1"/>
+<meta name="DC.Type.articleType" content="{section}"/>
+{rights_meta}</head><body><main><h1>Örnek Makale</h1></main>
+<footer><a rel="license" href="{BY}/">CC BY 4.0</a></footer></body></html>""".encode()
+
+
+PROSE = "of the article body text runs on across the page like ordinary prose here."
+WORDS = ("alpha", "bravo", "charlie", "delta", "echo", "foxtrot", "golf", "hotel", "india")
+
+
+def article_pdf(extra: str = "") -> bytes:
+    pages = []
+    for page in range(3):
+        lines = [
+            (72, 760 - 14 * i, 11, f"{WORDS[page]} line {WORDS[i % 9]}{i} {PROSE}")
+            for i in range(25)
+        ]
+        if extra and page == 0:
+            lines.append((72, 380, 11, extra))
+        pages.append(lines)
+    return make_pdf(pages)
+
+
+# -- core.journal -----------------------------------------------------------------------------
+
+
+def test_parse_oai_page_reads_records_and_token() -> None:
+    records, token = parse_oai_page(
+        oai_page(
+            [{"id": "oai:x:article/1", "dc": dc(1)}, {"id": "oai:x:article/2", "deleted": True}],
+            "T1",
+        )
+    )
+    assert token == "T1"
+    assert records[0].identifier == "oai:x:article/1"
+    assert records[0].landing_urls == (f"{ROOT}/article/view/1",)
+    assert records[0].galley_urls == (f"{ROOT}/article/view/1/101",)
+    assert records[0].types == ("Araştırma Makalesi",)
+    assert records[0].issue == 3
+    assert records[1].deleted
+
+
+def test_parse_oai_page_refuses_entities_and_reports_errors() -> None:
+    with pytest.raises(ValueError, match="DTD"):
+        parse_oai_page(b'<?xml version="1.0"?><!DOCTYPE x [<!ENTITY a "b">]><x/>')
+    no_match = (
+        b'<OAI-PMH xmlns="http://www.openarchives.org/OAI/2.0/">'
+        b'<error code="noRecordsMatch">none</error></OAI-PMH>'
+    )
+    assert parse_oai_page(no_match) == ([], None)
+    bad = no_match.replace(b"noRecordsMatch", b"badArgument")
+    with pytest.raises(ValueError, match="badArgument"):
+        parse_oai_page(bad)
+
+
+@pytest.mark.parametrize(
+    ("fields", "scope", "reason"),
+    [
+        ({}, Scope(), None),
+        (
+            {"rights": ["https://creativecommons.org/licenses/by-nc-nd/4.0/"]},
+            Scope(),
+            "oai_license",
+        ),
+        ({"type": ["Kitap Tanıtımı"]}, Scope(), "article_type"),
+        ({"type": ["Peer-reviewed Review Article"]}, Scope(), "article_type"),
+        ({"type": ["Değerlendirmeden Geçmiş Makale"]}, Scope(), None),
+        ({"language": ["eng"]}, Scope(), "language"),
+        ({"relation": []}, Scope(), "no_galley"),
+        ({}, Scope(min_issue=98), "issue_out_of_scope"),
+        ({"date": ["2019-05-01"]}, Scope(min_year=2021), "year_out_of_scope"),
+    ],
+)
+def test_oai_rejection(fields: dict[str, list[str]], scope: Scope, reason: str | None) -> None:
+    records, _ = parse_oai_page(oai_page([{"id": "oai:x:article/7", "dc": dc(7, **fields)}]))
+    assert oai_rejection(records[0], scope) == reason
+
+
+@pytest.mark.parametrize(
+    ("page", "reason"),
+    [
+        (landing(), None),
+        (landing(footer_only=True), "license_signal_missing"),
+        (landing(rights="https://creativecommons.org/licenses/by-nc-nd/4.0/"), "license_mismatch"),
+        (landing(section="Kitap Tanıtım ve Değerlendirme"), "article_type"),
+        (landing(section="Görüşler"), "article_type"),
+        (landing(lang="en"), "language"),
+    ],
+)
+def test_page_rejection(page: bytes, reason: str | None) -> None:
+    result = page_rejection(article_page(page.decode()), Scope())
+    assert (result[0] if result else None) == reason
+
+
+def test_a_second_license_on_the_page_conflicts() -> None:
+    page = landing().replace(
+        b"<main>", b'<main><a href="https://creativecommons.org/licenses/by-nc/4.0/">CC BY-NC</a>'
+    )
+    result = page_rejection(article_page(page.decode()), Scope())
+    assert result is not None and result[0] == "license_conflict"
+
+
+def test_page_without_authors_is_rejected() -> None:
+    page = landing().replace('<meta name="citation_author" content="Ayşe Yılmaz"/>'.encode(), b"")
+    assert page_rejection(article_page(page.decode()), Scope()) == (
+        "author_attribution_missing",
+        None,
+    )
+
+
+# -- capture ----------------------------------------------------------------------------------
+
+
+class Response:
+    def __init__(self, url: str, status: int, body: bytes, content_type: str) -> None:
+        self.url = url
+        self.status = status
+        self.body = body
+        self.headers = {"Content-Type": content_type}
+
+    def __enter__(self) -> Response:
+        return self
+
+    def __exit__(self, *_args: object) -> None:
+        return None
+
+    def geturl(self) -> str:
+        return self.url
+
+    def read(self, _size: int) -> bytes:
+        return self.body
+
+
+def serve(routes: dict[str, tuple[int, bytes, str]], requested: list[str]) -> Any:
+    def fetch(request: Any, *, timeout: float) -> Response:
+        del timeout
+        url = request.full_url
+        requested.append(url)
+        status, body, kind = routes[url]
+        return Response(url, status, body, kind)
+
+    return fetch
+
+
+def routes_for(
+    pdf_status: int = 200, pdf_body: bytes | None = None
+) -> dict[str, tuple[int, bytes, str]]:
+    return {
+        f"{ROOT}/oai?verb=ListRecords&metadataPrefix=oai_dc": (
+            200,
+            oai_page(
+                [
+                    {"id": "oai:t:article/1", "dc": dc(1)},
+                    {"id": "oai:t:article/2", "dc": dc(2, language=["eng"])},
+                ],
+                "tok/1",
+            ),
+            "text/xml",
+        ),
+        f"{ROOT}/oai?verb=ListRecords&resumptionToken=tok%2F1": (
+            200,
+            oai_page([{"id": "oai:t:article/3", "dc": dc(3)}]),
+            "text/xml",
+        ),
+        f"{ROOT}/article/view/1": (200, landing(), "text/html; charset=utf-8"),
+        f"{ROOT}/article/view/3": (200, landing(section="Book Review"), "text/html"),
+        f"{ROOT}/article/download/1/101": (
+            pdf_status,
+            pdf_body or article_pdf(),
+            "application/pdf",
+        ),
+    }
+
+
+@pytest.fixture
+def robots(tmp_path: Path) -> Path:
+    path = tmp_path / "robots.txt"
+    path.write_bytes(ROBOTS)
+    return path
+
+
+def test_capture_harvests_gates_and_resumes(
+    tmp_path: Path, robots: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    requested: list[str] = []
+    monkeypatch.setattr(journal, "urlopen", serve(routes_for(), requested))
+    monkeypatch.setattr("the_turkish_commons.sources.journal.time.sleep", lambda _s: None)
+    output = tmp_path / "capture"
+    result = capture_journal("turkeri", robots, output, fetch_date="2026-12-23")
+    assert result["scope"] == {"in_scope": 2, "language": 1}
+    assert result["articles"] == 2
+    # the book review's page is fetched, but not its PDF
+    assert f"{ROOT}/article/download/3/103" not in requested
+    with gzip.open(output / "articles.jsonl.gz", "rb") as handle:
+        rows = [orjson.loads(line) for line in handle]
+    assert [row["source_doc_id"] for row in rows] == ["1", "3"]
+    assert rows[1]["pdf_base64"] is None
+    assert base64.b64decode(rows[0]["pdf_base64"]).startswith(b"%PDF-")
+    requested.clear()
+    again = capture_journal("turkeri", robots, output, fetch_date="2026-12-23", resume=True)
+    assert again["articles"] == 2
+    assert requested == []  # the harvest is complete and every article is done
+    with pytest.raises(FileExistsError):
+        capture_journal("turkeri", robots, output, fetch_date="2026-12-23")
+
+
+def test_capture_stops_on_a_block(
+    tmp_path: Path, robots: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    challenge = b"<html><title>Just a moment...</title></html>"
+    routes = routes_for()
+    routes[f"{ROOT}/article/download/1/101"] = (200, challenge, "text/html")
+    monkeypatch.setattr(journal, "urlopen", serve(routes, []))
+    monkeypatch.setattr("the_turkish_commons.sources.journal.time.sleep", lambda _s: None)
+    with pytest.raises(JournalBlocked):
+        capture_journal("turkeri", robots, tmp_path / "c", fetch_date="2026-12-23")
+    assert json.loads((tmp_path / "c" / "blocked.json").read_text())["journal"] == "turkeri"
+
+
+def test_capture_needs_the_reviewed_robots_file(tmp_path: Path) -> None:
+    other = tmp_path / "robots.txt"
+    other.write_bytes(b"User-agent: *\nDisallow: /\n")
+    with pytest.raises(ValueError, match=r"reviewed robots\.txt"):
+        capture_journal("turkeri", other, tmp_path / "c", fetch_date="2026-12-23")
+
+
+# -- reader -----------------------------------------------------------------------------------
+
+
+def row(number: int, page: bytes, pdf: bytes | None) -> dict[str, Any]:
+    return {
+        "source_doc_id": str(number),
+        "oai_identifier": f"oai:t:article/{number}",
+        "url": f"{ROOT}/article/view/{number}",
+        "fetch_date": "2026-12-23",
+        "http_status": 200,
+        "headers": [["Content-Type", "text/html; charset=utf-8"]],
+        "html_base64": base64.b64encode(page).decode(),
+        "pdf_url": f"{ROOT}/article/download/{number}/{number + 100}" if pdf else None,
+        "pdf_status": 200 if pdf else None,
+        "pdf_headers": [["Content-Type", "application/pdf"]] if pdf else None,
+        "pdf_base64": base64.b64encode(pdf).decode() if pdf else None,
+    }
+
+
+def test_reader_keeps_good_articles_and_records_every_rejection(tmp_path: Path) -> None:
+    raw = tmp_path / "raw"
+    raw.mkdir()
+    (raw / "robots.txt").write_bytes(ROBOTS)
+    rows = [
+        row(1, landing(), article_pdf()),
+        row(
+            2,
+            landing(),
+            article_pdf(
+                "This work is licensed under Creative Commons "
+                "Attribution-NonCommercial 4.0 License."
+            ),
+        ),
+        row(3, landing(section="Book Review"), None),
+        row(4, landing(), article_pdf("This article was translated using DeepL by the authors.")),
+        row(5, landing(), b"<html>not a pdf</html>"),
+    ]
+    (raw / "a.jsonl").write_text("".join(json.dumps(item) + "\n" for item in rows))
+    paths = tmp_path / "paths.txt"
+    paths.write_text("a.jsonl\n")
+    reader = JournalReader(raw, paths, PROFILES["turkeri"], "robots.txt", "2026-12-23")
+    documents = list(reader.read_file("a.jsonl"))
+    outcome = {
+        doc.metadata["source_doc_id"]: (doc.metadata.get(REJECTION_KEY) or {}).get("reason")
+        for doc in documents
+    }
+    assert outcome == {
+        "1": None,
+        "2": "pdf_license_conflict",
+        "3": "article_type",
+        "4": "ai_generated",
+        "5": "not_pdf",
+    }
+    kept = documents[0]
+    assert kept.metadata["source_id"] == "journal_turkeri"
+    assert kept.metadata["attribution"] == (
+        "Ayşe Yılmaz; Türkeri Dil ve Edebiyat Dergisi, https://doi.org/10.0000/turkeri.1"
+    )
+    assert kept.metadata["license"] == "CC-BY-4.0"
+    assert kept.metadata["doc_type"] == "research_article"
+    assert "alpha line" in kept.text and "%PDF" not in kept.text
+
+
+def test_every_journal_is_a_registered_source() -> None:
+    for key, profile in PROFILES.items():
+        spec = get_source(profile.source)
+        assert spec.name == f"journal_{key}"
+        assert spec.license_page is not None
+        assert spec.license_page.evidence == profile.evidence
+    assert "bilgi_dunyasi" not in PROFILES  # left out: bot check on its PDFs
+
+
+def test_every_journal_has_a_card_entry_with_its_name() -> None:
+    from the_turkish_commons.card import SOURCES as CARD
+
+    for profile in PROFILES.values():
+        if profile.source_id == "zemin":
+            continue  # the existing source; its full text waits for the next full release
+        assert CARD[profile.source_id].name == profile.name
+        assert CARD[profile.source_id].home == f"https://{profile.host}"

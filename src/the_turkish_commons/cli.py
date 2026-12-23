@@ -54,6 +54,8 @@ from the_turkish_commons.runner import InputError, ModelError, OutputExistsError
 from the_turkish_commons.sources.fedora_fetch import FedoraFetchError, downloader_get
 from the_turkish_commons.sources.fedora_fetch import fetch as fedora_fetch
 from the_turkish_commons.sources.fedora_fetch import pack as fedora_pack
+from the_turkish_commons.sources.journal import PROFILES as JOURNAL_PROFILES
+from the_turkish_commons.sources.journal import JournalBlocked, capture_journal
 from the_turkish_commons.sources.mevzuat_fetch import fetch_list, fetch_pages, pack
 from the_turkish_commons.sources.open_web import PROFILES as OPEN_WEB_PROFILES
 from the_turkish_commons.sources.open_web import capture_pages
@@ -134,6 +136,17 @@ def _parser() -> argparse.ArgumentParser:
     open_web.add_argument("--fetch-date", type=_iso_date, required=True)
     open_web.add_argument("--timeout", type=float, default=30.0)
     open_web.add_argument("--resume", action="store_true", help="resume a matching checkpoint")
+    journal = commands.add_parser(
+        "journal-capture",
+        help="harvest a reviewed OJS journal and capture its in-scope article pages and PDFs",
+    )
+    journal.add_argument("journal", choices=sorted(JOURNAL_PROFILES))
+    journal.add_argument("robots", type=Path, help="the pinned robots.txt snapshot")
+    journal.add_argument("output", type=Path, help="capture directory to create or resume")
+    journal.add_argument("--fetch-date", type=_iso_date, required=True)
+    journal.add_argument("--timeout", type=float, default=60.0)
+    journal.add_argument("--resume", action="store_true", help="continue an interrupted capture")
+    journal.add_argument("--limit", type=int, help="capture at most this many articles (pilot)")
     release = commands.add_parser(
         "release", help="title and deduplicate a processed version into a release directory"
     )
@@ -555,6 +568,28 @@ def _open_web_capture(args: argparse.Namespace) -> int:
     return 0
 
 
+def _journal_capture(args: argparse.Namespace) -> int:
+    configure_logging()
+    try:
+        result = capture_journal(
+            args.journal,
+            args.robots,
+            args.output,
+            fetch_date=args.fetch_date.isoformat(),
+            resume=args.resume,
+            timeout=args.timeout,
+            limit=args.limit,
+        )
+    except JournalBlocked as error:
+        print(f"ttc: blocked, journal stopped: {error}", file=sys.stderr)
+        return 3
+    except (FileExistsError, OSError, ValueError) as error:
+        print(f"ttc: error: {error}", file=sys.stderr)
+        return 1
+    print(json.dumps({"output": str(args.output), **result}, indent=2, ensure_ascii=False))
+    return 0
+
+
 def _tatoeba_licenses(output: Path) -> int:
     configure_logging()
     try:
@@ -611,6 +646,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         return _fedora(args)
     if args.command == "open-web-capture":
         return _open_web_capture(args)
+    if args.command == "journal-capture":
+        return _journal_capture(args)
     if args.command == "release":
         return _release(args)
     if args.command == "baseline-index":
