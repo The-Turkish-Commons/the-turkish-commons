@@ -67,7 +67,10 @@ does not fall back to the journal alone.
 - Municipal datasets are not ingested as files or rows. Only human-written dataset descriptions
   and portal guidance are considered. Konya dataset descriptions are extracted only from the verified
   `kv-detail-head__d` class; missing or ambiguous fields are rejected without fallback.
-  Preview rows, tables, navigation, titles and resource filenames are excluded. User-submitted showcase stories are excluded. Each page still has to
+  Preview rows, tables, navigation, titles and resource filenames are excluded. Konya's
+  repetition check uses the standard top-n-gram thresholds only for n-grams that occur more
+  than once: a single occurrence is not repetition. Other repetition gates and all other
+  sources' quality rules are unchanged. User-submitted showcase stories are excluded. Each page still has to
   display the matching license mark.
   The capture list must not contain a blocked API, rating, revision or history path. PII masking
   covers email, phone, Turkish identity numbers and IBANs; it does not identify names or addresses.
