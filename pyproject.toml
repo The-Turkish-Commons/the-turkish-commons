@@ -41,6 +41,7 @@ dependencies = [
     "orjson>=3.10",
     "pyarrow>=21",
     "pypdf>=5",
+    "pypdfium2>=5.16.0",
     "regex>=2024.11.6",
     "spacy>=3.7",
     "trafilatura>=2.0",
@@ -117,6 +118,10 @@ ignore_missing_imports = true
 
 [[tool.mypy.overrides]]
 module = ["fasttext", "fasttext.*"]
+ignore_missing_imports = true
+
+[[tool.mypy.overrides]]
+module = ["pypdfium2", "pypdfium2.*"]
 ignore_missing_imports = true
 
 [tool.pytest.ini_options]
