@@ -63,8 +63,9 @@ does not fall back to the journal alone.
   about manuscript review and editorial use; it is not treated as an AI-training opt-out.
 - Kılavuzlar says the guide text is CC BY-SA 4.0 and the site's code is GPL-3.0-or-later. The
   adapter removes code blocks and prose/list/table blocks containing inline code rather than
-  leaving broken sentences. Adjacent code introductions ending in a colon are removed; unknown
-  inline code contexts fail closed. No replacement code is fabricated. Archived and unverified pages are excluded.
+  leaving broken sentences. Standalone inline code in bounded layout containers is removed
+  with the entire enclosing block. Adjacent code introductions ending in a colon are removed;
+  unbounded inline code contexts fail closed. No replacement code is fabricated. Archived and unverified pages are excluded.
 - Municipal datasets are not ingested as files or rows. Only human-written dataset descriptions
   and portal guidance are considered. Konya dataset descriptions are extracted only from the verified
   `kv-detail-head__d` class; missing or ambiguous fields are rejected without fallback.

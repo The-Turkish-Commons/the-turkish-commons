@@ -93,6 +93,24 @@ def _without_code_markup(html: str) -> str:
     except (ValueError, TypeError, ParserError):
         return ""
     blocks = frozenset({"p", "li", "td", "th", "dd", "dt", "h1", "h2", "h3", "h4", "h5", "h6"})
+    # Standalone inline code also occurs in layout containers (for example, labels
+    # in a navigation/footer div). Drop the complete nearest bounded container,
+    # not the entire page. Never remove html/body/main/article as a fallback.
+    containers = frozenset(
+        {
+            "div",
+            "section",
+            "header",
+            "footer",
+            "nav",
+            "aside",
+            "blockquote",
+            "figcaption",
+            "figure",
+            "summary",
+            "button",
+        }
+    )
     remove = set()
     for node in root.xpath(_CODE_XPATH):
         pre = next((parent for parent in node.iterancestors() if parent.tag == "pre"), None)
@@ -108,7 +126,9 @@ def _without_code_markup(html: str) -> str:
             ):
                 remove.add(previous)
             continue
-        block = next((parent for parent in node.iterancestors() if parent.tag in blocks), None)
+        block = next(
+            (parent for parent in node.iterancestors() if parent.tag in blocks | containers), None
+        )
         if block is None:
             # Unknown inline structure: fail closed rather than leave a broken sentence.
             return ""
@@ -116,6 +136,9 @@ def _without_code_markup(html: str) -> str:
     for node in remove:
         if not any(parent in remove for parent in node.iterancestors()):
             node.drop_tree()
+    # Defensive invariant: no code markup may reach the licensed prose extractor.
+    if root.tag in {"pre", "code", "kbd", "samp"} or root.xpath(_CODE_XPATH):
+        return ""
     return str(lxml_html.tostring(root, encoding="unicode", method="html"))
 
 
