@@ -91,4 +91,12 @@ the journal's license page as `license_evidence`, with its dated copy's SHA-256.
 
 `configs/journal_<key>.toml` runs one journal. The robots.txt and license page copies go in
 `data/robots/` and `data/license-pages/` (`ttc license-snapshot journal_<key> OUTPUT`).
-Participant data in survey, interview and fieldwork articles is reviewed in samples (`review.md`).
+Participant data in survey, interview and fieldwork articles is reviewed in samples (`review.md`);
+informant lists and author blocks are removed by the reader ([pdf.md](pdf.md)).
+
+`scripts/prepare-v022.py` builds the v0.2.2 candidate on a processing host: for every journal
+except Zemin it fetches robots.txt and checks it against the reviewed copy, saves the license
+page, captures the journal, runs it with a dated copy of its config, and then assembles the
+additive release on v0.2.1 and runs `scripts/publish-release.sh --check-only`. It uploads
+nothing. A journal that blocks the capture stops the script (exit status 3); it is reported and
+dropped, never retried another way.

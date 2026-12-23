@@ -115,6 +115,76 @@ standing rule, to drop any source whose block, bot check or 403 persists, record
 - A1's OAI endpoint lists 642 records (first page 500); A19 lists 850 and B4 1,735 records in all
   issues, so issue filtering (98+, 123+) is required.
 
+## Collection trial (stages 3 and 4, 2026-12-23)
+
+Each journal that passed was captured once with `ttc journal-capture` (2026-12-23, one request at
+a time, at least 1 s apart, 2 s for Ulakbilge and idil) and read with the journal reader. No site
+answered with a bot check, CAPTCHA, 401, 403 or 429. The table shows what the reader kept before
+language identification, quality filters and deduplication. The release itself is built from a
+fresh capture on the processing host (`scripts/prepare-v022.py`); its counts are in the release
+notes.
+
+| Journal | Records in scope | Kept | Words | Rejected (reason: count) |
+|---|---:|---:|---:|---|
+| Dede Korkut | 103 | 87 | 438,969 | article type 11, PDF license 5 |
+| Nesir | 99 | 51 | 343,031 | article type 48 |
+| Language and Awareness | 42 | 33 | 113,641 | PDF license 5, language 4 |
+| Türk Dünyası ve Türkçe Öğretimi | 60 | 50 | 188,835 | article type 8, language 2 |
+| IJESOS | 55 | 50 | 194,457 | garbled text 3, language 2 |
+| TURKAD | 54 | 50 | 259,487 | language 4 |
+| Sosyal Gelişim | 54 | 53 | 184,278 | language 1 |
+| Dil ve Kültür Çalışmaları | 25 | 16 | 97,826 | article type 7, language 2 |
+| TDEİ | 41 | 40 | 161,422 | garbled text 1 |
+| Burana | 35 | 31 | 106,519 | language 4 |
+| Tamga | 14 | 13 | 82,692 | language 1 |
+| JOMRA | 24 | 24 | 137,180 | |
+| Ulakdil | 24 | 23 | 110,507 | language 1 |
+| Sublime Porte | 18 | 14 | 78,784 | article type 4 |
+| Türkeri | 6 | 6 | 24,877 | |
+| Balkan Spectrum | 5 | 5 | 27,261 | |
+| Ulakbilge (issue 98+) | 27 | 25 | 142,204 | PDF license 2 |
+| idil (issue 123+) | 10 | 10 | 47,467 | |
+| TEAD | 18 | 16 | 79,062 | garbled text 2 |
+| **Total** | **714** | **597** | **2,818,499** | |
+
+"Records in scope" are the OAI-PMH (TEAD: issue archive) records that passed the scope checks:
+CC BY 4.0 in the record, a research article or research note section, Turkish, an article PDF,
+and for Ulakbilge and idil the issues from which CC BY 4.0 applies. "Article type" rejections are
+book reviews, editorials, interviews, translations and other excluded sections found on the
+article page; "language" are pages whose metadata names another language than Turkish.
+
+Zemin was captured the same way (158 in scope, 92 kept, 514,758 words) and is held for the v0.3
+refresh: v0.2.1 already carries Zemin's article pages under the source `zemin`, and an additive
+release cannot replace a parent source.
+
+### Documents rejected for their license
+
+- **Dede Korkut (5) and Language and Awareness (5).** The PDF carries a CC BY-NC line that the
+  article page does not: Dede Korkut articles with a Turkish CC BY 4.0 line and an English
+  CC BY-NC 4.0 line, and Language and Awareness articles first published in Homeros under
+  CC BY-NC. Each is rejected (`pdf_license_conflict`); the rest of both journals passes.
+- **Ulakbilge (2).** The conflicting statements are figure credits ("CC BY-SA 2.0 UK" under one
+  picture, "tüm hakları saklıdır" under another), not the article's license. The rule rejects
+  any differing statement in the PDF, so both are left out; they can be reconsidered with a rule
+  for figure credits in a later release.
+
+### Participant data review
+
+Articles from folklore fieldwork, surveys, interviews and case studies were read in samples (39
+articles matched informant, interview or participant wording). Findings and what the reader now
+does:
+
+- Two folklore articles named informants with age, schooling, occupation and place of residence,
+  one as a "Kaynak Kişiler" list at the end and one as "Kaynak Kişi:" fields in catalogue
+  entries. Both forms are removed.
+- 55 of the 597 kept bodies still held an author e-mail address, with ORCID and affiliation
+  lines around it. These lines are now removed, and no kept body holds an address; `mask_pii`
+  would mask any left.
+- Survey, interview and case-study participants appear only under codes (K1, Ö7, "danışan G.A.")
+  with age and sex. They identify no one and are kept.
+
+See [pdf.md](pdf.md) for the rules.
+
 ## Group C (audit only)
 
 | Key | Journal | Finding | Status |
