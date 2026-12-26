@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import base64
+import dataclasses
 import gzip
 import hashlib
 import json
@@ -19,6 +20,7 @@ from the_turkish_commons.core.journal import (
     oai_rejection,
     page_rejection,
     parse_oai_page,
+    turkish_galley,
 )
 from the_turkish_commons.dt.steps import REJECTION_KEY
 from the_turkish_commons.sources import journal
@@ -184,6 +186,22 @@ def test_page_rejection(page: bytes, reason: str | None) -> None:
     assert (result[0] if result else None) == reason
 
 
+def test_reviewed_research_sections_pass_only_for_their_journal() -> None:
+    by_sa = "https://creativecommons.org/licenses/by-sa/4.0"
+    field = landing(rights=by_sa, section="Science Education Research Articles")
+    ated = PROFILES["ated"].scope
+    assert page_rejection(article_page(field.decode(), []), ated) is None
+    assert page_rejection(article_page(field.decode(), []), Scope(license="CC-BY-SA-4.0")) == (
+        "article_type",
+        "Science Education Research Articles",
+    )
+    editorial = landing(rights=by_sa, section="Editorial")
+    assert page_rejection(article_page(editorial.decode(), []), ated) == (
+        "article_type",
+        "Editorial",
+    )
+
+
 def test_a_second_license_on_the_page_conflicts() -> None:
     page = landing().replace(
         b"<main>", b'<main><a href="https://creativecommons.org/licenses/by-nc/4.0/">CC BY-NC</a>'
@@ -309,6 +327,54 @@ def test_capture_stops_on_a_block(
     assert json.loads((tmp_path / "c" / "blocked.json").read_text())["journal"] == "turkeri"
 
 
+def galley_links(*labels: str, article: int = 1) -> str:
+    return "".join(
+        f'<a class="obj_galley_link pdf" href="{ROOT}/article/view/{article}/{100 + n}">{label}</a>'
+        for n, label in enumerate(labels, start=1)
+    )
+
+
+def test_article_title_is_the_citation_title_before_dc_title() -> None:
+    english = '<meta name="DC.Title" content="Reflections from the Learning Environment"/>'
+    page = landing().decode().replace("<head>", "<head>" + english)
+    assert article_page(page).title == "Örnek Makale"
+    without = page.replace('<meta name="citation_title" content="Örnek Makale"/>', "")
+    assert article_page(without).title == "Reflections from the Learning Environment"
+
+
+def test_turkish_galley_is_the_one_the_page_labels_turkish() -> None:
+    galleys = (f"{ROOT}/article/view/1/101", f"{ROOT}/article/view/1/102")
+    assert turkish_galley(galley_links("pdf", "pdf (Türkçe)"), galleys) == galleys[1]
+    labels = ("Download Full-Text (PDF)", "Tam Metin İndir (PDF) (Türkçe)")
+    assert turkish_galley(galley_links(*labels), galleys) == galleys[1]
+    # no galley labelled Turkish, two of them, or a label on another article's galley: no choice
+    assert turkish_galley(galley_links("pdf", "pdf (English)"), galleys) is None
+    assert turkish_galley(galley_links("PDF (Türkçe)", "pdf (Türkçe)"), galleys) is None
+    assert turkish_galley(galley_links("pdf", "pdf (Türkçe)", article=2), galleys) is None
+
+
+def test_capture_reads_the_galley_labelled_turkish(
+    tmp_path: Path, robots: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    galleys = [f"{ROOT}/article/view/1/101", f"{ROOT}/article/view/1/102"]
+    routes = routes_for()
+    routes[f"{ROOT}/oai?verb=ListRecords&metadataPrefix=oai_dc"] = (
+        200,
+        oai_page([{"id": "oai:t:article/1", "dc": dc(1, relation=galleys)}]),
+        "text/xml",
+    )
+    links = galley_links("pdf", "pdf (Türkçe)").encode()
+    page = landing().replace(b"</main>", links + b"</main>")
+    routes[f"{ROOT}/article/view/1"] = (200, page, "text/html; charset=utf-8")
+    routes[f"{ROOT}/article/download/1/102"] = (200, article_pdf(), "application/pdf")
+    requested: list[str] = []
+    monkeypatch.setattr(journal, "urlopen", serve(routes, requested))
+    monkeypatch.setattr("the_turkish_commons.sources.journal.time.sleep", lambda _s: None)
+    capture_journal("turkeri", robots, tmp_path / "c", fetch_date="2026-12-23")
+    assert f"{ROOT}/article/download/1/102" in requested
+    assert f"{ROOT}/article/download/1/101" not in requested
+
+
 def test_capture_needs_the_reviewed_robots_file(tmp_path: Path) -> None:
     other = tmp_path / "robots.txt"
     other.write_bytes(b"User-agent: *\nDisallow: /\n")
@@ -379,6 +445,81 @@ def test_reader_keeps_good_articles_and_records_every_rejection(tmp_path: Path) 
     assert "alpha line" in kept.text and "%PDF" not in kept.text
 
 
+def test_a_cc_by_sa_journal_keeps_its_own_license(tmp_path: Path) -> None:
+    """ATED licenses its articles under CC BY-SA 4.0: only that mark passes, in page and PDF."""
+    by_sa = "https://creativecommons.org/licenses/by-sa/4.0"
+    profile = dataclasses.replace(PROFILES["ated"], host=HOST)
+    raw = tmp_path / "raw"
+    raw.mkdir()
+    (raw / "robots.txt").write_bytes(ROBOTS)
+    rows = [
+        row(1, landing(rights=by_sa), article_pdf()),
+        row(2, landing(rights=BY), article_pdf()),
+        row(
+            3,
+            landing(rights=by_sa),
+            article_pdf(
+                "This work is licensed under Creative Commons "
+                "Attribution-NonCommercial 4.0 License."
+            ),
+        ),
+        row(
+            4,
+            landing(rights=by_sa),
+            article_pdf(
+                "This work is licensed under a Creative Commons Attribution 4.0 "
+                "International License (CC BY 4.0)."
+            ),
+        ),
+        row(
+            5,
+            landing(rights=by_sa),
+            article_pdf(
+                "This work is licensed under a Creative Commons Attribution-ShareAlike 4.0 "
+                "International License."
+            ),
+        ),
+    ]
+    (raw / "a.jsonl").write_text("".join(json.dumps(item) + "\n" for item in rows))
+    paths = tmp_path / "paths.txt"
+    paths.write_text("a.jsonl\n")
+    documents = list(
+        JournalReader(raw, paths, profile, "robots.txt", "2026-12-26").read_file("a.jsonl")
+    )
+    outcome = {
+        doc.metadata["source_doc_id"]: (doc.metadata.get(REJECTION_KEY) or {}).get("reason")
+        for doc in documents
+    }
+    assert outcome == {
+        "1": None,
+        "2": "license_mismatch",
+        "3": "pdf_license_conflict",
+        "4": "pdf_license_conflict",  # CC BY 4.0 in the PDF: the article's license differs
+        "5": None,
+    }
+    kept = documents[0]
+    assert kept.metadata["source_id"] == "journal_ated"
+    assert kept.metadata["license"] == "CC-BY-SA-4.0"
+    assert kept.metadata["license_evidence"] == "https://www.ated.info.tr/index.php/ated/policies"
+    assert kept.metadata["attribution"].endswith(
+        "Araştırma Temelli Etkinlik Dergisi (ATED), https://doi.org/10.0000/turkeri.1"
+    )
+
+
+def test_ated_scope_starts_in_2021_under_cc_by_sa() -> None:
+    by_sa = "https://creativecommons.org/licenses/by-sa/4.0"
+    scope = PROFILES["ated"].scope
+    record = parse_oai_page(oai_page([{"id": "oai:t:article/7", "dc": dc(7, rights=[by_sa])}]))[0][
+        0
+    ]
+    assert oai_rejection(record, scope) is None
+    older = dc(8, rights=[by_sa], date=["2020-12-30"])
+    record = parse_oai_page(oai_page([{"id": "oai:t:article/8", "dc": older}]))[0][0]
+    assert oai_rejection(record, scope) == "year_out_of_scope"
+    record = parse_oai_page(oai_page([{"id": "oai:t:article/9", "dc": dc(9)}]))[0][0]
+    assert oai_rejection(record, scope) == "oai_license"  # CC BY 4.0 only: not this source
+
+
 def test_every_journal_is_a_registered_source() -> None:
     for key, profile in PROFILES.items():
         spec = get_source(profile.source)
@@ -396,6 +537,7 @@ def test_every_journal_has_a_card_entry_with_its_name() -> None:
             continue  # the existing source; its full text waits for the next full release
         assert CARD[profile.source_id].name == profile.name
         assert CARD[profile.source_id].home == f"https://{profile.host}"
+        assert CARD[profile.source_id].license_id == profile.scope.license
 
 
 def test_tead_capture_reads_volume_pages_and_the_turkish_pdf(

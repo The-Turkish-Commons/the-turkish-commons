@@ -2,7 +2,8 @@
 
 How TTC reads the full text of journal articles published as PDF galleys (v0.2.2 onward). The
 code is `the_turkish_commons.core.pdf` (plain functions) and `core.pdf_worker` (the isolated
-reader). Which journals are read, and why, is in `source-audit-v0.2.2.md`.
+reader). Which journals are read, and why, is in `source-audit-v0.2.2.md` and
+`source-audit-v0.2.3.md`.
 
 ## Reader
 
@@ -31,7 +32,7 @@ Rejection reasons: `not_pdf`, `too_large`, `too_many_pages`, `timeout`, `unreada
 The worker returns each page's text lines with the median height of their characters and their
 position. `article_text` then, page by page:
 
-1. drops running headers and footers: short lines among the top or bottom three of a page that,
+1. drops running headers and footers: short lines among the top or bottom four of a page that,
    with digits folded, appear on at least 40% of the pages (odd and even pages often have
    different headers), and bare page numbers;
 2. removes footnotes: lines below the page's lowest body-type line that are set smaller than 90%

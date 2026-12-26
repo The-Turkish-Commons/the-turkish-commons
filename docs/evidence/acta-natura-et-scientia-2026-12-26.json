@@ -1,0 +1,98 @@
+{
+  "source_key": "E5",
+  "journal": "Acta Natura et Scientia",
+  "reviewed": "2026-12-26",
+  "group": "E",
+  "decision": "fail: almost no Turkish articles",
+  "findings": [
+    "OJS at /ojs/index.php/actanatsci; 130 OAI records, 99 English; one Turkish record in scope (C6 in source-audit-v0.2.2.md, unreachable then)."
+  ],
+  "method": "Direct requests from the TTC user agent, one at a time, at least 1 s apart per host. Bodies are kept privately; this file holds addresses, HTTP status, retrieval time and the SHA-256 of each body as served.",
+  "requests": [
+    {
+      "kind": "robots_txt",
+      "url": "https://www.prensipjournals.com/robots.txt",
+      "final_url": "https://www.prensipjournals.com/robots.txt",
+      "status": 200,
+      "retrieved_at": "2026-12-26T19:33:36Z",
+      "size": 124,
+      "sha256": "2f6e4a69516caf92edca2b211c7b508d93e9066dfc0be638f997e9d26be764ca",
+      "robots": {
+        "groups": 1,
+        "ai_training_crawlers_blocked": [],
+        "content_signal_opt_outs": [],
+        "crawler_list_version": "2026-12-20"
+      }
+    },
+    {
+      "kind": "home",
+      "url": "https://www.prensipjournals.com/",
+      "final_url": "https://www.prensipjournals.com/",
+      "status": 200,
+      "retrieved_at": "2026-12-26T19:33:37Z",
+      "size": 100703,
+      "sha256": "a27da5d772df26b2ec49b065db58c180eb0e1d54fde9f4df37a4f2a84acec723"
+    },
+    {
+      "kind": "oai-listrecords-1",
+      "url": "https://www.prensipjournals.com/ojs/index.php/actanatsci/oai?verb=ListRecords&metadataPrefix=oai_dc",
+      "final_url": "https://www.prensipjournals.com/ojs/index.php/actanatsci/oai?verb=ListRecords&metadataPrefix=oai_dc",
+      "status": 200,
+      "retrieved_at": "2026-12-26T19:33:40Z",
+      "size": 349650,
+      "sha256": "a656bf792770e84e0ceedc73d99a9c6f0d11578a987034f2b8aea509a5480ed8",
+      "oai": {
+        "records_on_page": 100,
+        "complete_list_size": 130,
+        "more_pages": true,
+        "languages": {
+          "eng": 99,
+          "tur": 1
+        },
+        "licenses": {
+          "CC-BY-4.0": 100
+        },
+        "scope_decisions": {
+          "language": 98,
+          "article_type": 1,
+          "in_scope": 1
+        },
+        "scope": {
+          "license": "CC-BY-4.0",
+          "min_year": null
+        },
+        "years": [
+          2020,
+          2025
+        ]
+      }
+    },
+    {
+      "kind": "article-page",
+      "url": "https://www.prensipjournals.com/ojs/index.php/actanatsci/article/view/323",
+      "final_url": "https://www.prensipjournals.com/ojs/index.php/actanatsci/article/view/323",
+      "status": 200,
+      "retrieved_at": "2026-12-26T19:33:47Z",
+      "size": 38671,
+      "sha256": "b72bccb8b65f178f6eb0d6f6a4461140a3a2e118b445e4c58b2775a03a51c953",
+      "license_check": {
+        "dc_rights": [
+          "Copyright (c) 2025",
+          "https://creativecommons.org/licenses/by/4.0"
+        ],
+        "section": "Review Article",
+        "language": "en",
+        "authors_named": true,
+        "own_licenses": [
+          "CC-BY-4.0"
+        ],
+        "page_opt_outs": [],
+        "page_rejection": [
+          "article_type",
+          "Review Article"
+        ],
+        "scope_license": "CC-BY-4.0"
+      }
+    }
+  ]
+}

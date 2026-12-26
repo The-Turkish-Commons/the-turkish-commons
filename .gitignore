@@ -32,5 +32,6 @@ data/
 # Model files are downloaded, never committed (docs/language.md)
 models/
 
-# One-off run configs written by scripts/prepare-v022.py
+# One-off run configs written by scripts/prepare-v022.py and prepare-v023.py
 configs/v022-*.toml
+configs/v023-*.toml
