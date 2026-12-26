@@ -49,7 +49,7 @@ read as punctuation and digits) and counts as fully garbled."""
 MIN_TEXT_CHARS = 200
 """Fewer extracted characters than this per page, on average, means no usable text layer."""
 REPEATED_SHARE = 0.4
-EDGE_LINES = 3
+EDGE_LINES = 4
 EDGE_MAX_CHARS = 160
 """Share of pages a line must repeat on to count as a running header or footer."""
 FOOTNOTE_HEIGHT_RATIO = 0.9

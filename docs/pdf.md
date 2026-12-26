@@ -31,7 +31,7 @@ Rejection reasons: `not_pdf`, `too_large`, `too_many_pages`, `timeout`, `unreada
 The worker returns each page's text lines with the median height of their characters and their
 position. `article_text` then, page by page:
 
-1. drops running headers and footers: short lines among the top or bottom three of a page that,
+1. drops running headers and footers: short lines among the top or bottom four of a page that,
    with digits folded, appear on at least 40% of the pages (odd and even pages often have
    different headers), and bare page numbers;
 2. removes footnotes: lines below the page's lowest body-type line that are set smaller than 90%
