@@ -217,7 +217,9 @@ def article_page(html: str, headers: Sequence[tuple[str, str]] = ()) -> ArticleP
         if mark.license is not None and mark.position not in ("footer", "sidebar")
     }
     own.update(name.label for value in rights if (name := license_from_url(value)) is not None)
-    titles = meta("citation_title", "DC.Title")
+    # citation_title is in the article's own language, like citation_language; DC.Title can be
+    # in the site's interface language instead (ATED: English titles of Turkish articles).
+    titles = meta("citation_title") or meta("DC.Title")
     dois = meta("citation_doi", "DC.Identifier.DOI")
     title = titles[0] if titles else None
     doi = dois[0] if dois else None
