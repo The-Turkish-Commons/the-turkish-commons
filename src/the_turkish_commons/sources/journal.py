@@ -319,14 +319,26 @@ PROFILES: Mapping[str, JournalProfile] = {
             "https://nortisjournal.com/index.php/pub/licensing",
         ),
         # CC BY-SA 4.0 from 2021 (its policy page: CC BY 4.0 before, but those records carry no
-        # license); the documents go to the cc_by_sa subset.
+        # license); the documents go to the cc_by_sa subset. Its research sections are named by
+        # field; editorials stay out.
         _ojs(
             "ated",
             "Araştırma Temelli Etkinlik Dergisi (ATED)",
             "www.ated.info.tr",
             "/index.php/ated",
             "https://www.ated.info.tr/index.php/ated/policies",
-            scope=Scope(license="CC-BY-SA-4.0", min_year=2021),
+            scope=Scope(
+                license="CC-BY-SA-4.0",
+                min_year=2021,
+                research_sections=(
+                    "Science Education Research Articles",
+                    "Mathematics Education Research Articles",
+                    "Special Education Research Articles",
+                    "Early Childhood Education Research Articles",
+                    "Social Sciences Education Research Articles",
+                    "Turkish Language Teaching Research Articles",
+                ),
+            ),
         ),
     )
 }

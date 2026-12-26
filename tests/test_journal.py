@@ -185,6 +185,22 @@ def test_page_rejection(page: bytes, reason: str | None) -> None:
     assert (result[0] if result else None) == reason
 
 
+def test_reviewed_research_sections_pass_only_for_their_journal() -> None:
+    by_sa = "https://creativecommons.org/licenses/by-sa/4.0"
+    field = landing(rights=by_sa, section="Science Education Research Articles")
+    ated = PROFILES["ated"].scope
+    assert page_rejection(article_page(field.decode(), []), ated) is None
+    assert page_rejection(article_page(field.decode(), []), Scope(license="CC-BY-SA-4.0")) == (
+        "article_type",
+        "Science Education Research Articles",
+    )
+    editorial = landing(rights=by_sa, section="Editorial")
+    assert page_rejection(article_page(editorial.decode(), []), ated) == (
+        "article_type",
+        "Editorial",
+    )
+
+
 def test_a_second_license_on_the_page_conflicts() -> None:
     page = landing().replace(
         b"<main>", b'<main><a href="https://creativecommons.org/licenses/by-nc/4.0/">CC BY-NC</a>'
@@ -398,6 +414,22 @@ def test_a_cc_by_sa_journal_keeps_its_own_license(tmp_path: Path) -> None:
                 "Attribution-NonCommercial 4.0 License."
             ),
         ),
+        row(
+            4,
+            landing(rights=by_sa),
+            article_pdf(
+                "This work is licensed under a Creative Commons Attribution 4.0 "
+                "International License (CC BY 4.0)."
+            ),
+        ),
+        row(
+            5,
+            landing(rights=by_sa),
+            article_pdf(
+                "This work is licensed under a Creative Commons Attribution-ShareAlike 4.0 "
+                "International License."
+            ),
+        ),
     ]
     (raw / "a.jsonl").write_text("".join(json.dumps(item) + "\n" for item in rows))
     paths = tmp_path / "paths.txt"
@@ -409,7 +441,13 @@ def test_a_cc_by_sa_journal_keeps_its_own_license(tmp_path: Path) -> None:
         doc.metadata["source_doc_id"]: (doc.metadata.get(REJECTION_KEY) or {}).get("reason")
         for doc in documents
     }
-    assert outcome == {"1": None, "2": "license_mismatch", "3": "pdf_license_conflict"}
+    assert outcome == {
+        "1": None,
+        "2": "license_mismatch",
+        "3": "pdf_license_conflict",
+        "4": "pdf_license_conflict",  # CC BY 4.0 in the PDF: the article's license differs
+        "5": None,
+    }
     kept = documents[0]
     assert kept.metadata["source_id"] == "journal_ated"
     assert kept.metadata["license"] == "CC-BY-SA-4.0"
