@@ -296,9 +296,42 @@ PROFILES: Mapping[str, JournalProfile] = {
             scope=Scope(page_language=False),
             archive="https://tea-der.com/archive",
         ),
+        # v0.2.3 (source-audit-v0.2.3.md).
+        _ojs(
+            "tarih_tetkikleri",
+            "Tarih Tetkikleri Dergisi",
+            "tarihtetkikleri.com",
+            "/index.php/pub",
+            "https://tarihtetkikleri.com/index.php/pub/licensing",
+        ),
+        _ojs(
+            "sportif_bakis",
+            "Sportif Bakış: Spor ve Eğitim Bilimleri Dergisi",
+            "sportifbakis.com",
+            "/index.php/pub",
+            "https://sportifbakis.com/index.php/pub/licensing",
+        ),
+        _ojs(
+            "nortis",
+            "Nortis Journal of Sports Sciences",
+            "nortisjournal.com",
+            "/index.php/pub",
+            "https://nortisjournal.com/index.php/pub/licensing",
+        ),
+        # CC BY-SA 4.0 from 2021 (its policy page: CC BY 4.0 before, but those records carry no
+        # license); the documents go to the cc_by_sa subset.
+        _ojs(
+            "ated",
+            "Araştırma Temelli Etkinlik Dergisi (ATED)",
+            "www.ated.info.tr",
+            "/index.php/ated",
+            "https://www.ated.info.tr/index.php/ated/policies",
+            scope=Scope(license="CC-BY-SA-4.0", min_year=2021),
+        ),
     )
 }
-"""Journals that passed the v0.2.2 source audit (``source-audit-v0.2.2.md``). Bilgi Dünyası
+"""Journals that passed the v0.2.2 and v0.2.3 source audits (``source-audit-v0.2.2.md``,
+``source-audit-v0.2.3.md``). Bilgi Dünyası
 answers article PDF requests with a bot check and is left out; İbn Haldun Çalışmaları (unclear
 license), Folklor/Edebiyat and Ankara Araştırmaları (no article-level license mark) failed the
 audit. TEAD has no OAI-PMH: its articles come from its volume pages, and its robots.txt address

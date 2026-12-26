@@ -1,0 +1,36 @@
+# Nortis Journal of Sports Sciences (Turkish articles): research articles from the article PDFs; see docs/journals.md.
+# Capture: uv run ttc journal-capture nortis ../data/robots/nortis-robots-2026-12-26.txt \
+#   ../data/journals/nortis-2026-12-26 --fetch-date 2026-12-26
+
+source = "journal_nortis"
+snapshot = "2026-12-26"
+run_id = "nortis-2026-12-26-a"
+version = "v0.2.3-dev"
+data_dir = "../data"
+license_snapshot = "nortis-license-2026-12-26.html"
+
+[run]
+tasks = 1
+workers = 1
+
+[[inputs]]
+path = "../data/journals/nortis-2026-12-26/articles.jsonl.gz"
+
+[[inputs]]
+path = "../data/robots/nortis-robots-2026-12-26.txt"
+
+[[inputs]]
+path = "../data/license-pages/nortis-license-2026-12-26.html"
+
+[[inputs]]
+path = "../data/license-pages/nortis-license-2026-12-26.html.json"
+
+[source_options]
+robots_file = "nortis-robots-2026-12-26.txt"
+
+[language]
+model = "../models/glotlid/model_v4.bin"
+sha256 = "8885cf6216d3da75aa684fd9f829737f54dc6f26ad865fd1eca85cdbc1358e3c"
+mode = "drop"
+min_score = 0.875
+min_chars = 1

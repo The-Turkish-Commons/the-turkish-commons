@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import base64
+import dataclasses
 import gzip
 import hashlib
 import json
@@ -379,6 +380,59 @@ def test_reader_keeps_good_articles_and_records_every_rejection(tmp_path: Path) 
     assert "alpha line" in kept.text and "%PDF" not in kept.text
 
 
+def test_a_cc_by_sa_journal_keeps_its_own_license(tmp_path: Path) -> None:
+    """ATED licenses its articles under CC BY-SA 4.0: only that mark passes, in page and PDF."""
+    by_sa = "https://creativecommons.org/licenses/by-sa/4.0"
+    profile = dataclasses.replace(PROFILES["ated"], host=HOST)
+    raw = tmp_path / "raw"
+    raw.mkdir()
+    (raw / "robots.txt").write_bytes(ROBOTS)
+    rows = [
+        row(1, landing(rights=by_sa), article_pdf()),
+        row(2, landing(rights=BY), article_pdf()),
+        row(
+            3,
+            landing(rights=by_sa),
+            article_pdf(
+                "This work is licensed under Creative Commons "
+                "Attribution-NonCommercial 4.0 License."
+            ),
+        ),
+    ]
+    (raw / "a.jsonl").write_text("".join(json.dumps(item) + "\n" for item in rows))
+    paths = tmp_path / "paths.txt"
+    paths.write_text("a.jsonl\n")
+    documents = list(
+        JournalReader(raw, paths, profile, "robots.txt", "2026-12-26").read_file("a.jsonl")
+    )
+    outcome = {
+        doc.metadata["source_doc_id"]: (doc.metadata.get(REJECTION_KEY) or {}).get("reason")
+        for doc in documents
+    }
+    assert outcome == {"1": None, "2": "license_mismatch", "3": "pdf_license_conflict"}
+    kept = documents[0]
+    assert kept.metadata["source_id"] == "journal_ated"
+    assert kept.metadata["license"] == "CC-BY-SA-4.0"
+    assert kept.metadata["license_evidence"] == "https://www.ated.info.tr/index.php/ated/policies"
+    assert kept.metadata["attribution"].endswith(
+        "Araştırma Temelli Etkinlik Dergisi (ATED), https://doi.org/10.0000/turkeri.1"
+    )
+
+
+def test_ated_scope_starts_in_2021_under_cc_by_sa() -> None:
+    by_sa = "https://creativecommons.org/licenses/by-sa/4.0"
+    scope = PROFILES["ated"].scope
+    record = parse_oai_page(oai_page([{"id": "oai:t:article/7", "dc": dc(7, rights=[by_sa])}]))[0][
+        0
+    ]
+    assert oai_rejection(record, scope) is None
+    older = dc(8, rights=[by_sa], date=["2020-12-30"])
+    record = parse_oai_page(oai_page([{"id": "oai:t:article/8", "dc": older}]))[0][0]
+    assert oai_rejection(record, scope) == "year_out_of_scope"
+    record = parse_oai_page(oai_page([{"id": "oai:t:article/9", "dc": dc(9)}]))[0][0]
+    assert oai_rejection(record, scope) == "oai_license"  # CC BY 4.0 only: not this source
+
+
 def test_every_journal_is_a_registered_source() -> None:
     for key, profile in PROFILES.items():
         spec = get_source(profile.source)
@@ -396,6 +450,7 @@ def test_every_journal_has_a_card_entry_with_its_name() -> None:
             continue  # the existing source; its full text waits for the next full release
         assert CARD[profile.source_id].name == profile.name
         assert CARD[profile.source_id].home == f"https://{profile.host}"
+        assert CARD[profile.source_id].license_id == profile.scope.license
 
 
 def test_tead_capture_reads_volume_pages_and_the_turkish_pdf(
