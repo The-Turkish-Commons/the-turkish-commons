@@ -1,0 +1,109 @@
+{
+  "source_key": "D2",
+  "journal": "Sportif Bakış: Spor ve Eğitim Bilimleri Dergisi",
+  "reviewed": "2026-12-26",
+  "group": "D",
+  "decision": "pass; participant data review required (sports and education research)",
+  "findings": [
+    "OJS 3.3; OAI-PMH lists 332 records (completeListSize), all with the CC BY 4.0 address in dc:rights; on the first page of 100, 86 are in scope and 14 are not Turkish.",
+    "The license page (/index.php/pub/licensing) states CC BY 4.0.",
+    "Sampled article 68 (Turkish) carries DC.Rights CC BY 4.0 and passes the page gate.",
+    "Earlier review: C1 in source-audit-v0.2.2.md (audit only)."
+  ],
+  "method": "Direct requests from the TTC user agent, one at a time, at least 1 s apart per host. Bodies are kept privately; this file holds addresses, HTTP status, retrieval time and the SHA-256 of each body as served.",
+  "requests": [
+    {
+      "kind": "home",
+      "url": "https://sportifbakis.com/",
+      "final_url": "https://sportifbakis.com/index.php/pub",
+      "status": 200,
+      "retrieved_at": "2026-12-26T19:33:27Z",
+      "size": 141155,
+      "sha256": "b7a1f67f58b7acbd51e5e55d7715e4b502ee407e863e0a815ba30a2a6c78dfb9"
+    },
+    {
+      "kind": "oai-listrecords-1",
+      "url": "https://sportifbakis.com/index.php/pub/oai?verb=ListRecords&metadataPrefix=oai_dc",
+      "final_url": "https://sportifbakis.com/index.php/pub/oai?verb=ListRecords&metadataPrefix=oai_dc",
+      "status": 200,
+      "retrieved_at": "2026-12-26T19:33:30Z",
+      "size": 557094,
+      "sha256": "98f89d437b0ddf2eb62c273c7309d5779293fb43295bde92834a82160e0ed801",
+      "oai": {
+        "records_on_page": 100,
+        "complete_list_size": 332,
+        "more_pages": true,
+        "languages": {
+          "tur": 86,
+          "eng": 14
+        },
+        "licenses": {
+          "CC-BY-4.0": 100
+        },
+        "scope_decisions": {
+          "in_scope": 86,
+          "language": 14
+        },
+        "scope": {
+          "license": "CC-BY-4.0",
+          "min_year": null
+        },
+        "years": [
+          2020,
+          2025
+        ]
+      }
+    },
+    {
+      "kind": "article-page",
+      "url": "https://sportifbakis.com/index.php/pub/article/view/68",
+      "final_url": "https://sportifbakis.com/index.php/pub/article/view/68",
+      "status": 200,
+      "retrieved_at": "2026-12-26T19:33:35Z",
+      "size": 76138,
+      "sha256": "e204356773f806760c324a2943e357491409cb7edf29eaca85f9d5b22e7ddaa4",
+      "license_check": {
+        "dc_rights": [
+          "Copyright (c) 2025",
+          "https://creativecommons.org/licenses/by/4.0"
+        ],
+        "section": "Research Article",
+        "language": "tr",
+        "authors_named": true,
+        "own_licenses": [
+          "CC-BY-4.0"
+        ],
+        "page_opt_outs": [],
+        "page_rejection": null,
+        "scope_license": "CC-BY-4.0"
+      }
+    },
+    {
+      "kind": "robots_txt",
+      "url": "https://sportifbakis.com/robots.txt",
+      "final_url": "https://sportifbakis.com/robots.txt",
+      "status": 200,
+      "retrieved_at": "2026-12-26T19:35:13Z",
+      "size": 32,
+      "sha256": "6cfef1df93bdfdf0c17b735d2bfe6344136e0936c9014eb12efd7bacb80a72bf",
+      "robots": {
+        "groups": 1,
+        "ai_training_crawlers_blocked": [],
+        "content_signal_opt_outs": [],
+        "crawler_list_version": "2026-12-20"
+      }
+    },
+    {
+      "kind": "license-page",
+      "url": "https://sportifbakis.com/index.php/pub/licensing",
+      "final_url": "https://sportifbakis.com/index.php/pub/licensing",
+      "status": 200,
+      "retrieved_at": "2026-12-26T19:35:15Z",
+      "size": 27626,
+      "sha256": "92583a2ad7309dda487b3436f10265cdca32ec3533285f08fa31375d25582cb8",
+      "licenses_on_page": [
+        "CC-BY-4.0"
+      ]
+    }
+  ]
+}

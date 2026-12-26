@@ -2,7 +2,8 @@
 
 How TTC reads the full text of journal articles published as PDF galleys (v0.2.2 onward). The
 code is `the_turkish_commons.core.pdf` (plain functions) and `core.pdf_worker` (the isolated
-reader). Which journals are read, and why, is in `source-audit-v0.2.2.md`.
+reader). Which journals are read, and why, is in `source-audit-v0.2.2.md` and
+`source-audit-v0.2.3.md`.
 
 ## Reader
 
