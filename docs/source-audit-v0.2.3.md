@@ -93,7 +93,9 @@ at least 1 s apart) and built into the v0.2.3 candidate with `scripts/prepare-v0
 answered with a bot check, CAPTCHA, 401, 403 or 429. "Records" are the OAI-PMH records; "in scope"
 those that passed the scope checks; "reader" the articles whose page and PDF passed every gate;
 "quality" and "language" the documents the standard steps then removed. No incoming document was
-an exact or near duplicate, inside the release or against v0.2.2.
+an exact or near duplicate, inside the release or against v0.2.2. The release itself is built from
+a fresh capture on the processing host with the same script, as in v0.2.2; its counts are in the
+release notes.
 
 | Source ID | Journal | Records | In scope | Reader | Quality | Language | Released | Words |
 |---|---|---:|---:|---:|---:|---:|---:|---:|
