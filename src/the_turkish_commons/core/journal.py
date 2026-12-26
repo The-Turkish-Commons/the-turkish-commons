@@ -139,6 +139,9 @@ class Scope:
     page_language: bool = True
     """Whether the page's language tag is the article's (false where it is the site's interface
     language, as on TEAD; language identification on the text still runs)."""
+    research_sections: tuple[str, ...] = ()
+    """Further page sections that hold this journal's research articles, as reviewed (ATED names
+    its research sections by field: "Science Education Research Articles"). Matched exactly."""
 
 
 def oai_rejection(record: OaiRecord, scope: Scope) -> str | None:
@@ -247,7 +250,9 @@ def page_rejection(page: ArticlePage, scope: Scope) -> tuple[str, str | None] | 
     if len(page.own_licenses) > 1:
         return "license_conflict", ", ".join(sorted(page.own_licenses))
     section = page.section.strip()
-    if section in scope.excluded_sections or (section and not RESEARCH_SECTION.match(section)):
+    if section in scope.excluded_sections or (
+        section and not RESEARCH_SECTION.match(section) and section not in scope.research_sections
+    ):
         return "article_type", section[:100]
     if scope.page_language and page.language and not page.language.startswith("tr"):
         return "language", page.language[:20]
