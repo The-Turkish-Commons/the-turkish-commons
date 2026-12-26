@@ -20,6 +20,7 @@ from the_turkish_commons.core.journal import (
     oai_rejection,
     page_rejection,
     parse_oai_page,
+    turkish_galley,
 )
 from the_turkish_commons.dt.steps import REJECTION_KEY
 from the_turkish_commons.sources import journal
@@ -324,6 +325,46 @@ def test_capture_stops_on_a_block(
     with pytest.raises(JournalBlocked):
         capture_journal("turkeri", robots, tmp_path / "c", fetch_date="2026-12-23")
     assert json.loads((tmp_path / "c" / "blocked.json").read_text())["journal"] == "turkeri"
+
+
+def galley_links(*labels: str, article: int = 1) -> str:
+    return "".join(
+        f'<a class="obj_galley_link pdf" href="{ROOT}/article/view/{article}/{100 + n}">{label}</a>'
+        for n, label in enumerate(labels, start=1)
+    )
+
+
+def test_turkish_galley_is_the_one_the_page_labels_turkish() -> None:
+    galleys = (f"{ROOT}/article/view/1/101", f"{ROOT}/article/view/1/102")
+    assert turkish_galley(galley_links("pdf", "pdf (Türkçe)"), galleys) == galleys[1]
+    labels = ("Download Full-Text (PDF)", "Tam Metin İndir (PDF) (Türkçe)")
+    assert turkish_galley(galley_links(*labels), galleys) == galleys[1]
+    # no galley labelled Turkish, two of them, or a label on another article's galley: no choice
+    assert turkish_galley(galley_links("pdf", "pdf (English)"), galleys) is None
+    assert turkish_galley(galley_links("PDF (Türkçe)", "pdf (Türkçe)"), galleys) is None
+    assert turkish_galley(galley_links("pdf", "pdf (Türkçe)", article=2), galleys) is None
+
+
+def test_capture_reads_the_galley_labelled_turkish(
+    tmp_path: Path, robots: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    galleys = [f"{ROOT}/article/view/1/101", f"{ROOT}/article/view/1/102"]
+    routes = routes_for()
+    routes[f"{ROOT}/oai?verb=ListRecords&metadataPrefix=oai_dc"] = (
+        200,
+        oai_page([{"id": "oai:t:article/1", "dc": dc(1, relation=galleys)}]),
+        "text/xml",
+    )
+    links = galley_links("pdf", "pdf (Türkçe)").encode()
+    page = landing().replace(b"</main>", links + b"</main>")
+    routes[f"{ROOT}/article/view/1"] = (200, page, "text/html; charset=utf-8")
+    routes[f"{ROOT}/article/download/1/102"] = (200, article_pdf(), "application/pdf")
+    requested: list[str] = []
+    monkeypatch.setattr(journal, "urlopen", serve(routes, requested))
+    monkeypatch.setattr("the_turkish_commons.sources.journal.time.sleep", lambda _s: None)
+    capture_journal("turkeri", robots, tmp_path / "c", fetch_date="2026-12-23")
+    assert f"{ROOT}/article/download/1/102" in requested
+    assert f"{ROOT}/article/download/1/101" not in requested
 
 
 def test_capture_needs_the_reviewed_robots_file(tmp_path: Path) -> None:

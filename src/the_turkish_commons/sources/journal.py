@@ -29,7 +29,7 @@ import hashlib
 import json
 import re
 import time
-from collections.abc import Iterator, Mapping
+from collections.abc import Iterator, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import date
 from pathlib import Path
@@ -50,6 +50,7 @@ from the_turkish_commons.core.journal import (
     oai_rejection,
     page_rejection,
     parse_oai_page,
+    turkish_galley,
 )
 from the_turkish_commons.core.license_marks import LicenseName
 from the_turkish_commons.core.optout import (
@@ -528,7 +529,7 @@ def capture_journal(
                 record.identifier,
                 source_doc_id,
                 record.landing_urls[0],
-                record.galley_urls[0] if record.galley_urls else None,
+                record.galley_urls,
                 fetch_date,
             )
             with (
@@ -625,7 +626,7 @@ def _capture_article(
     identifier: str,
     source_doc_id: str,
     landing: str,
-    galley: str | None,
+    galleys: Sequence[str],
     fetch_date: str,
 ) -> dict[str, Any]:
     status, final, headers, body = fetcher.get(landing, _MAX_PAGE_BYTES)
@@ -648,8 +649,8 @@ def _capture_article(
     html, _ = decode_html(body, content_type)
     if page_rejection(article_page(html, [(k, v) for k, v in headers]), profile.scope):
         return row
-    if galley is not None:
-        pdf_url = _download_url(galley)
+    if galleys:
+        pdf_url = _download_url(turkish_galley(html, galleys) or galleys[0])
     else:
         found = _TEAD_PDF.search(html)
         if found is None:
