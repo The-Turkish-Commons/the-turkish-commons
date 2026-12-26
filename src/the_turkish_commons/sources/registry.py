@@ -47,6 +47,10 @@ BUILTIN_SOURCES: dict[str, str] = {
             "ulakbilge",
             "idil",
             "tead",
+            "tarih_tetkikleri",
+            "sportif_bakis",
+            "nortis",
+            "ated",
         )
     },
     "mevzuat": "the_turkish_commons.sources.mevzuat",
