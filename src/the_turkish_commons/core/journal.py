@@ -240,6 +240,34 @@ def article_page(html: str, headers: Sequence[tuple[str, str]] = ()) -> ArticleP
     )
 
 
+_LINK = re.compile(r"<a\b([^>]*)>(.*?)</a>", re.I | re.S)
+_GALLEY_ID = re.compile(r"/article/(?:view|download)/(\d+)/(\d+)$")
+_TURKISH_LABEL = re.compile(r"\((?:türkçe|turkish)\)", re.I)
+
+
+def turkish_galley(html: str, galleys: Sequence[str]) -> str | None:
+    """The galley in ``galleys`` that the landing page labels as Turkish, if exactly one is.
+
+    OJS adds a galley's language to its link label when it differs from the page's interface
+    language: "pdf (Türkçe)" on an English page. A journal that publishes each article with an
+    English translation can list the translation's galley first (ATED), so the first galley is
+    not always the Turkish text.
+    """
+    labelled: set[tuple[str, str]] = set()
+    for link in _LINK.finditer(html):
+        href = re.search(r'href\s*=\s*"([^"]+)"', link.group(1))
+        found = _GALLEY_ID.search(unescape(href.group(1))) if href else None
+        label = unescape(re.sub(r"<[^>]+>", " ", link.group(2)))
+        if found and _TURKISH_LABEL.search(label):
+            labelled.add((found.group(1), found.group(2)))
+    matches = [
+        galley
+        for galley in galleys
+        if (found := _GALLEY_ID.search(galley)) and (found.group(1), found.group(2)) in labelled
+    ]
+    return matches[0] if len(matches) == 1 else None
+
+
 def page_rejection(page: ArticlePage, scope: Scope) -> tuple[str, str | None] | None:
     """``(reason, detail)`` if the page fails a gate, else None."""
     if is_page_opted_out(page.opt_outs):
