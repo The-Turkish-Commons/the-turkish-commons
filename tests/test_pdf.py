@@ -114,6 +114,25 @@ def test_article_text_drops_headers_page_numbers_and_footnotes() -> None:
     assert result.removed == {"header_footer": 8, "footnote": 4}
 
 
+def test_article_text_drops_a_four_line_running_header() -> None:
+    header = (
+        "doi: 10.0000/sbx.12 url: https://doi.org/10.0000/sbx.12",
+        "E-ISSN: 0000-000X",
+        "www.example.org",
+        "Example Journal of Studies, 6 (2), 230-249, 2019",
+    )
+    pages = []
+    for number in range(1, 5):
+        lines = [(72, 812 - 12 * row, 8, text) for row, text in enumerate(header)]
+        pages.append([*lines, *_body(number, 25)])
+    result = article_text(read_pdf(make_pdf(pages)))
+    assert "doi.org" not in result.text
+    assert "www.example.org" not in result.text
+    assert "Example Journal of Studies" not in result.text  # the fourth line from the top
+    assert "Page echo line kilo23" in result.text
+    assert result.removed == {"header_footer": 16}
+
+
 # -- layout functions -------------------------------------------------------------------------
 
 
