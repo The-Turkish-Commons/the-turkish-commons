@@ -29,7 +29,7 @@ import hashlib
 import json
 import re
 import time
-from collections.abc import Iterator, Mapping
+from collections.abc import Iterator, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import date
 from pathlib import Path
@@ -50,6 +50,7 @@ from the_turkish_commons.core.journal import (
     oai_rejection,
     page_rejection,
     parse_oai_page,
+    turkish_galley,
 )
 from the_turkish_commons.core.license_marks import LicenseName
 from the_turkish_commons.core.optout import (
@@ -296,9 +297,54 @@ PROFILES: Mapping[str, JournalProfile] = {
             scope=Scope(page_language=False),
             archive="https://tea-der.com/archive",
         ),
+        # v0.2.3 (source-audit-v0.2.3.md).
+        _ojs(
+            "tarih_tetkikleri",
+            "Tarih Tetkikleri Dergisi",
+            "tarihtetkikleri.com",
+            "/index.php/pub",
+            "https://tarihtetkikleri.com/index.php/pub/licensing",
+        ),
+        _ojs(
+            "sportif_bakis",
+            "Sportif Bakış: Spor ve Eğitim Bilimleri Dergisi",
+            "sportifbakis.com",
+            "/index.php/pub",
+            "https://sportifbakis.com/index.php/pub/licensing",
+        ),
+        _ojs(
+            "nortis",
+            "Nortis Journal of Sports Sciences",
+            "nortisjournal.com",
+            "/index.php/pub",
+            "https://nortisjournal.com/index.php/pub/licensing",
+        ),
+        # CC BY-SA 4.0 from 2021 (its policy page: CC BY 4.0 before, but those records carry no
+        # license); the documents go to the cc_by_sa subset. Its research sections are named by
+        # field; editorials stay out.
+        _ojs(
+            "ated",
+            "Araştırma Temelli Etkinlik Dergisi (ATED)",
+            "www.ated.info.tr",
+            "/index.php/ated",
+            "https://www.ated.info.tr/index.php/ated/policies",
+            scope=Scope(
+                license="CC-BY-SA-4.0",
+                min_year=2021,
+                research_sections=(
+                    "Science Education Research Articles",
+                    "Mathematics Education Research Articles",
+                    "Special Education Research Articles",
+                    "Early Childhood Education Research Articles",
+                    "Social Sciences Education Research Articles",
+                    "Turkish Language Teaching Research Articles",
+                ),
+            ),
+        ),
     )
 }
-"""Journals that passed the v0.2.2 source audit (``source-audit-v0.2.2.md``). Bilgi Dünyası
+"""Journals that passed the v0.2.2 and v0.2.3 source audits (``source-audit-v0.2.2.md``,
+``source-audit-v0.2.3.md``). Bilgi Dünyası
 answers article PDF requests with a bot check and is left out; İbn Haldun Çalışmaları (unclear
 license), Folklor/Edebiyat and Ankara Araştırmaları (no article-level license mark) failed the
 audit. TEAD has no OAI-PMH: its articles come from its volume pages, and its robots.txt address
@@ -483,7 +529,7 @@ def capture_journal(
                 record.identifier,
                 source_doc_id,
                 record.landing_urls[0],
-                record.galley_urls[0] if record.galley_urls else None,
+                record.galley_urls,
                 fetch_date,
             )
             with (
@@ -580,7 +626,7 @@ def _capture_article(
     identifier: str,
     source_doc_id: str,
     landing: str,
-    galley: str | None,
+    galleys: Sequence[str],
     fetch_date: str,
 ) -> dict[str, Any]:
     status, final, headers, body = fetcher.get(landing, _MAX_PAGE_BYTES)
@@ -603,8 +649,8 @@ def _capture_article(
     html, _ = decode_html(body, content_type)
     if page_rejection(article_page(html, [(k, v) for k, v in headers]), profile.scope):
         return row
-    if galley is not None:
-        pdf_url = _download_url(galley)
+    if galleys:
+        pdf_url = _download_url(turkish_galley(html, galleys) or galleys[0])
     else:
         found = _TEAD_PDF.search(html)
         if found is None:

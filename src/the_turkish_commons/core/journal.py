@@ -139,6 +139,9 @@ class Scope:
     page_language: bool = True
     """Whether the page's language tag is the article's (false where it is the site's interface
     language, as on TEAD; language identification on the text still runs)."""
+    research_sections: tuple[str, ...] = ()
+    """Further page sections that hold this journal's research articles, as reviewed (ATED names
+    its research sections by field: "Science Education Research Articles"). Matched exactly."""
 
 
 def oai_rejection(record: OaiRecord, scope: Scope) -> str | None:
@@ -214,7 +217,9 @@ def article_page(html: str, headers: Sequence[tuple[str, str]] = ()) -> ArticleP
         if mark.license is not None and mark.position not in ("footer", "sidebar")
     }
     own.update(name.label for value in rights if (name := license_from_url(value)) is not None)
-    titles = meta("citation_title", "DC.Title")
+    # citation_title is in the article's own language, like citation_language; DC.Title can be
+    # in the site's interface language instead (ATED: English titles of Turkish articles).
+    titles = meta("citation_title") or meta("DC.Title")
     dois = meta("citation_doi", "DC.Identifier.DOI")
     title = titles[0] if titles else None
     doi = dois[0] if dois else None
@@ -237,6 +242,34 @@ def article_page(html: str, headers: Sequence[tuple[str, str]] = ()) -> ArticleP
     )
 
 
+_LINK = re.compile(r"<a\b([^>]*)>(.*?)</a>", re.I | re.S)
+_GALLEY_ID = re.compile(r"/article/(?:view|download)/(\d+)/(\d+)$")
+_TURKISH_LABEL = re.compile(r"\((?:türkçe|turkish)\)", re.I)
+
+
+def turkish_galley(html: str, galleys: Sequence[str]) -> str | None:
+    """The galley in ``galleys`` that the landing page labels as Turkish, if exactly one is.
+
+    OJS adds a galley's language to its link label when it differs from the page's interface
+    language: "pdf (Türkçe)" on an English page. A journal that publishes each article with an
+    English translation can list the translation's galley first (ATED), so the first galley is
+    not always the Turkish text.
+    """
+    labelled: set[tuple[str, str]] = set()
+    for link in _LINK.finditer(html):
+        href = re.search(r'href\s*=\s*"([^"]+)"', link.group(1))
+        found = _GALLEY_ID.search(unescape(href.group(1))) if href else None
+        label = unescape(re.sub(r"<[^>]+>", " ", link.group(2)))
+        if found and _TURKISH_LABEL.search(label):
+            labelled.add((found.group(1), found.group(2)))
+    matches = [
+        galley
+        for galley in galleys
+        if (found := _GALLEY_ID.search(galley)) and (found.group(1), found.group(2)) in labelled
+    ]
+    return matches[0] if len(matches) == 1 else None
+
+
 def page_rejection(page: ArticlePage, scope: Scope) -> tuple[str, str | None] | None:
     """``(reason, detail)`` if the page fails a gate, else None."""
     if is_page_opted_out(page.opt_outs):
@@ -247,7 +280,9 @@ def page_rejection(page: ArticlePage, scope: Scope) -> tuple[str, str | None] | 
     if len(page.own_licenses) > 1:
         return "license_conflict", ", ".join(sorted(page.own_licenses))
     section = page.section.strip()
-    if section in scope.excluded_sections or (section and not RESEARCH_SECTION.match(section)):
+    if section in scope.excluded_sections or (
+        section and not RESEARCH_SECTION.match(section) and section not in scope.research_sections
+    ):
         return "article_type", section[:100]
     if scope.page_language and page.language and not page.language.startswith("tr"):
         return "language", page.language[:20]

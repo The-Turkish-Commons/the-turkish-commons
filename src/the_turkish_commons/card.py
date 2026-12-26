@@ -341,8 +341,30 @@ _JOURNALS: tuple[tuple[str, str, str], ...] = (
     ("ulakbilge", "Ulakbilge Sosyal Bilimler Dergisi", "ulakbilge.com"),
     ("idil", "idil Sanat ve Dil Dergisi", "idildergisi.com"),
     ("tead", "Türk Edebiyatları Araştırma Dergisi (TEAD)", "tea-der.com"),
+    ("tarih_tetkikleri", "Tarih Tetkikleri Dergisi", "tarihtetkikleri.com"),
+    ("sportif_bakis", "Sportif Bakış: Spor ve Eğitim Bilimleri Dergisi", "sportifbakis.com"),
+    ("nortis", "Nortis Journal of Sports Sciences", "nortisjournal.com"),
 )
 """Open-access journals read from their article PDFs (``journals.md``): key, name, host."""
+
+_JOURNAL_NOTE = (
+    "Research articles and notes only, read from the article's own PDF; each article page must "
+    "carry its own {license} mark. References, abstracts in other languages, footnotes and "
+    "tables are removed."
+)
+_JOURNAL_SCOPE: Mapping[str, str] = {
+    "nortis": "Most articles are in English; only those listed and identified as Turkish are "
+    "included.",
+    "ated": "Articles from 2021 onward, which the journal licenses under CC BY-SA 4.0; earlier "
+    "articles carry no license mark of their own and are left out.",
+}
+"""Scope notes of journals that need one, besides the note every journal gets."""
+
+
+def _journal_notes(key: str, license_name: str) -> tuple[str, ...]:
+    note = _JOURNAL_NOTE.format(license=license_name)
+    return (note, _JOURNAL_SCOPE[key]) if key in _JOURNAL_SCOPE else (note,)
+
 
 SOURCES = {
     **SOURCES,
@@ -353,14 +375,18 @@ SOURCES = {
             license="CC BY 4.0",
             license_id="CC-BY-4.0",
             doc="journals.md",
-            notes=(
-                "Research articles and notes only, read from the article's own PDF; each article "
-                "page must carry its own CC BY 4.0 mark. References, abstracts in other "
-                "languages, footnotes and tables are removed.",
-            ),
+            notes=_journal_notes(key, "CC BY 4.0"),
         )
         for key, name, host in _JOURNALS
     },
+    "journal_ated": SourceInfo(
+        name="Araştırma Temelli Etkinlik Dergisi (ATED)",
+        home="https://www.ated.info.tr",
+        license="CC BY-SA 4.0",
+        license_id="CC-BY-SA-4.0",
+        doc="journals.md",
+        notes=_journal_notes("ated", "CC BY-SA 4.0"),
+    ),
 }
 
 SUBSETS: Mapping[str, str] = {

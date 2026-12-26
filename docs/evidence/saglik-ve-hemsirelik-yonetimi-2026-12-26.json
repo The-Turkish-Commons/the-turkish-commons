@@ -1,0 +1,47 @@
+{
+  "source_key": "E10",
+  "journal": "Sağlık ve Hemşirelik Yönetimi Dergisi",
+  "reviewed": "2026-12-26",
+  "group": "E",
+  "decision": "fail: no license on article pages",
+  "findings": [
+    "ASP.NET journal software (jvi.aspx) without OAI-PMH; pages carry no license mark (C5 in source-audit-v0.2.2.md). robots.txt is the comment-only file.",
+    "Health research: participant data risk is high."
+  ],
+  "method": "Direct requests from the TTC user agent, one at a time, at least 1 s apart per host. Bodies are kept privately; this file holds addresses, HTTP status, retrieval time and the SHA-256 of each body as served.",
+  "requests": [
+    {
+      "kind": "home",
+      "url": "https://shydergisi.org/",
+      "final_url": "https://shydergisi.org/jvi.aspx",
+      "status": 200,
+      "retrieved_at": "2026-12-26T19:30:29Z",
+      "size": 15659,
+      "sha256": "e38787b11a5d6c9061dff1d1311e7b7b78017081d70cd7d9d19d40feb4f32df6"
+    },
+    {
+      "kind": "robots_txt",
+      "url": "https://shydergisi.org/robots.txt",
+      "final_url": "https://shydergisi.org/robots.txt",
+      "status": 200,
+      "retrieved_at": "2026-12-26T19:30:59Z",
+      "size": 1248,
+      "sha256": "8fa3036c68bfcbd32365f6225d24333264093b7cd38d306e106b4dbdc934fd5b",
+      "robots": {
+        "groups": 0,
+        "ai_training_crawlers_blocked": [],
+        "content_signal_opt_outs": [],
+        "crawler_list_version": "2026-12-20"
+      }
+    },
+    {
+      "kind": "page",
+      "url": "https://shydergisi.org/?p=Makale",
+      "final_url": "https://shydergisi.org/?p=Makale",
+      "status": 200,
+      "retrieved_at": "2026-12-26T19:31:00Z",
+      "size": 11146,
+      "sha256": "9b0d5cf0897e50244c2bec5bccce8b14b7584e508520a0364e475d1332cec8e9"
+    }
+  ]
+}

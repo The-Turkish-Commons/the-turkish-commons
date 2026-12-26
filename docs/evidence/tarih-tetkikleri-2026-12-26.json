@@ -1,0 +1,106 @@
+{
+  "source_key": "D1",
+  "journal": "Tarih Tetkikleri Dergisi",
+  "reviewed": "2026-12-26",
+  "group": "D",
+  "decision": "pass",
+  "findings": [
+    "OJS 3.3 (Açık Dergi Sistemleri); OAI-PMH at /index.php/pub/oai lists 35 records, all with the CC BY 4.0 address in dc:rights, all Turkish.",
+    "The license page (/index.php/pub/licensing) states that the journal's articles are licensed under CC BY 4.0.",
+    "Sampled article 74 carries DC.Rights CC BY 4.0, a research article section and named authors; it passes the page gate."
+  ],
+  "method": "Direct requests from the TTC user agent, one at a time, at least 1 s apart per host. Bodies are kept privately; this file holds addresses, HTTP status, retrieval time and the SHA-256 of each body as served.",
+  "requests": [
+    {
+      "kind": "home",
+      "url": "https://tarihtetkikleri.com/",
+      "final_url": "https://tarihtetkikleri.com/index.php/pub",
+      "status": 200,
+      "retrieved_at": "2026-12-26T19:28:59Z",
+      "size": 23061,
+      "sha256": "a54f155fd3a65b76e4cf37d38cac9b6d5a5c3d9cf572375c74eacc4f93931275"
+    },
+    {
+      "kind": "oai-listrecords-1",
+      "url": "https://tarihtetkikleri.com/index.php/pub/oai?verb=ListRecords&metadataPrefix=oai_dc",
+      "final_url": "https://tarihtetkikleri.com/index.php/pub/oai?verb=ListRecords&metadataPrefix=oai_dc",
+      "status": 200,
+      "retrieved_at": "2026-12-26T19:29:02Z",
+      "size": 197932,
+      "sha256": "59886e3fc6f55ee122a5f6160e994c4109465cb61d362810a130e73589165620",
+      "oai": {
+        "records_on_page": 35,
+        "complete_list_size": null,
+        "more_pages": false,
+        "languages": {
+          "tur": 35
+        },
+        "licenses": {
+          "CC-BY-4.0": 35
+        },
+        "scope_decisions": {
+          "in_scope": 35
+        },
+        "scope": {
+          "license": "CC-BY-4.0",
+          "min_year": null
+        },
+        "years": [
+          2023,
+          2026
+        ]
+      }
+    },
+    {
+      "kind": "article-page",
+      "url": "https://tarihtetkikleri.com/index.php/pub/article/view/74",
+      "final_url": "https://tarihtetkikleri.com/index.php/pub/article/view/74",
+      "status": 200,
+      "retrieved_at": "2026-12-26T19:29:04Z",
+      "size": 53716,
+      "sha256": "78be544e88c37b1c08cbf0c45aa60acc6d4d5478ee9bdbe02a0bdbb794bd2711",
+      "license_check": {
+        "dc_rights": [
+          "Telif Hakkı (c) 2026 Hilal Petekçi",
+          "https://creativecommons.org/licenses/by/4.0"
+        ],
+        "section": "Makaleler",
+        "language": "tr",
+        "authors_named": true,
+        "own_licenses": [
+          "CC-BY-4.0"
+        ],
+        "page_opt_outs": [],
+        "page_rejection": null,
+        "scope_license": "CC-BY-4.0"
+      }
+    },
+    {
+      "kind": "robots_txt",
+      "url": "https://tarihtetkikleri.com/robots.txt",
+      "final_url": "https://tarihtetkikleri.com/robots.txt",
+      "status": 200,
+      "retrieved_at": "2026-12-26T19:35:11Z",
+      "size": 32,
+      "sha256": "6cfef1df93bdfdf0c17b735d2bfe6344136e0936c9014eb12efd7bacb80a72bf",
+      "robots": {
+        "groups": 1,
+        "ai_training_crawlers_blocked": [],
+        "content_signal_opt_outs": [],
+        "crawler_list_version": "2026-12-20"
+      }
+    },
+    {
+      "kind": "license-page",
+      "url": "https://tarihtetkikleri.com/index.php/pub/licensing",
+      "final_url": "https://tarihtetkikleri.com/index.php/pub/licensing",
+      "status": 200,
+      "retrieved_at": "2026-12-26T19:35:13Z",
+      "size": 18569,
+      "sha256": "6385a7d35ea16cbde1f6c18c70d6915973cb22a20344f7f2a0d9c326b1675c81",
+      "licenses_on_page": [
+        "CC-BY-4.0"
+      ]
+    }
+  ]
+}

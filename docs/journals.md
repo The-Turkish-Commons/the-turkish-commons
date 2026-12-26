@@ -1,9 +1,10 @@
-# Open-access journals (v0.2.2)
+# Open-access journals (v0.2.2, v0.2.3)
 
 Research articles from Turkish open-access journals on Open Journal Systems (OJS), read from each
-article's own PDF galley. The sources passed the v0.2.2 source audit (`source-audit-v0.2.2.md`);
-the PDF reading rules are in `pdf.md`. Code: `sources.journal` (capture and reader),
-`core.journal` (OAI records and article page gates), `core.pdf`.
+article's own PDF galley. The sources passed the v0.2.2 and v0.2.3 source audits
+(`source-audit-v0.2.2.md`, `source-audit-v0.2.3.md`); the PDF reading rules are in `pdf.md`.
+Code: `sources.journal` (capture and reader), `core.journal` (OAI records and article page
+gates), `core.pdf`.
 
 ## Sources
 
@@ -28,6 +29,16 @@ the PDF reading rules are in `pdf.md`. Code: `sources.journal` (capture and read
 | `journal_ulakbilge` | Ulakbilge Sosyal Bilimler Dergisi | issue 98 (2026/1) onward; earlier issues are CC BY-NC-ND |
 | `journal_idil` | idil Sanat ve Dil Dergisi | issue 123 onward; earlier issues are CC BY-NC-ND |
 | `journal_tead` | Türk Edebiyatları Araştırma Dergisi (TEAD) | not OJS: articles from the volume pages, Turkish PDF galley `(tr)` |
+| `journal_tarih_tetkikleri` | Tarih Tetkikleri Dergisi | v0.2.3 |
+| `journal_sportif_bakis` | Sportif Bakış: Spor ve Eğitim Bilimleri Dergisi | v0.2.3 |
+| `journal_nortis` | Nortis Journal of Sports Sciences | v0.2.3; Turkish articles only (most are English) |
+| `journal_ated` | Araştırma Temelli Etkinlik Dergisi (ATED) | v0.2.3; **CC BY-SA 4.0**, articles from 2021 on, in the `cc_by_sa` subset |
+
+Every journal is CC BY 4.0 except ATED, which licenses its articles under CC BY-SA 4.0 from 2021
+on (CC BY 4.0 before, but those records carry no license and stay out). Each gate below checks the
+journal's own license: for ATED, CC BY-SA 4.0 in the OAI record and on the page, and no other
+license statement in the PDF. ATED names its research sections by field ("Science Education
+Research Articles"); its profile lists them (`Scope.research_sections`).
 
 `journal_zemin` reads Zemin's full text (2021 onward, without the "Belgeler" section) under the
 existing source ID `zemin`. An additive release cannot refresh an existing source, so it is
@@ -35,7 +46,8 @@ prepared and reviewed in v0.2.2 and waits for the next full release.
 
 Left out: Bilgi Dünyası (its article PDFs answer with a bot check; the project owner decided on
 2026-12-23 that a persistent block drops a source), İbn Haldun Çalışmaları (license unclear),
-Folklor/Edebiyat and Ankara Araştırmaları (no article-level license mark).
+Folklor/Edebiyat and Ankara Araştırmaları (no article-level license mark). The v0.2.3 audit
+records the candidates that failed its review.
 
 TEAD has no OAI-PMH. Its capture reads the archive page and each volume page (saved in
 `archive/`), takes every article listed, and fetches the article's Turkish PDF (`(tr).pdf`). Its
@@ -54,13 +66,15 @@ uv run ttc journal-capture JOURNAL ROBOTS OUTPUT_DIR --fetch-date YYYY-MM-DD [--
    AI-training crawler; `Crawl-delay` raises the journal's minimum interval (1 s; 2 s for Ulakbilge
    and idil). Requests go one at a time, from the TTC user agent.
 2. The OAI-PMH `ListRecords` responses (`oai_dc`) are saved in `oai/` as served. Each record gets a
-   scope decision in `candidates.jsonl`: `deleted`, `oai_license` (no CC BY 4.0 URL in
-   `dc:rights`), `article_type` (book review, review article, editorial, interview, translation,
-   document edition, notice, correction, obituary), `language`, `no_galley`, `issue_out_of_scope`,
-   `year_out_of_scope`, or in scope.
+   scope decision in `candidates.jsonl`: `deleted`, `oai_license` (no URL of the journal's license
+   in `dc:rights`), `article_type` (book review, review article, editorial, interview,
+   translation, document edition, notice, correction, obituary), `language`, `no_galley`,
+   `issue_out_of_scope`, `year_out_of_scope`, or in scope.
 3. For each record in scope, the article landing page is fetched. If it passes the page gates
    (below), the article's own PDF galley is fetched (`/article/download/ID/GALLEY`); whole-issue
-   files are never requested. Both go into `articles.jsonl.gz`, one gzip member per article.
+   files are never requested. Of several galleys, the one the page labels as Turkish ("pdf
+   (Türkçe)") is read if exactly one is, and otherwise the first (ATED lists each article's
+   English translation first). Both go into `articles.jsonl.gz`, one gzip member per article.
 4. A 401, 403 or 429 answer, or a bot-check page, stops the journal (`blocked.json`, exit code 3).
    Nothing is retried around a block. `--resume` continues an interrupted capture.
 
@@ -69,11 +83,11 @@ uv run ttc journal-capture JOURNAL ROBOTS OUTPUT_DIR --fetch-date YYYY-MM-DD [--
 The reader re-applies every gate, so a capture cannot bring in what the rules leave out.
 
 - **Page license:** the article's own license, from `DC.Rights` or a license mark that is not in
-  the site's footer, header or sidebar, must be exactly CC BY 4.0 and the only license on the page
-  (`license_signal_missing`, `license_mismatch`, `license_conflict`). A site-wide footer is not
-  evidence.
-- **Article type:** the page's section (`DC.Type.articleType`) must be a research article or note
-  (`article_type`).
+  the site's footer, header or sidebar, must be exactly the journal's license (CC BY 4.0; CC BY-SA
+  4.0 for ATED) and the only license on the page (`license_signal_missing`, `license_mismatch`,
+  `license_conflict`). A site-wide footer is not evidence.
+- **Article type:** the page's section (`DC.Type.articleType`) must be a research article or note,
+  or one of the journal's reviewed research sections (`article_type`).
 - **Language:** the page's language tag must be Turkish when present (`language`); the language
   identification step still runs on the text.
 - **Attribution:** the page must name the authors (`author_attribution_missing`). Each document's
@@ -85,7 +99,8 @@ The reader re-applies every gate, so a capture cannot bring in what the rules le
   (under 1,500 characters of body text).
 
 Each kept document has `doc_type` `research_article`, the PDF's SHA-256 as `content_sha256`, and
-the journal's license page as `license_evidence`, with its dated copy's SHA-256.
+the journal's license page as `license_evidence`, with its dated copy's SHA-256. Its title is the
+page's `citation_title`, which is in the article's own language, or `DC.Title` if there is none.
 
 ## Runs
 
@@ -99,4 +114,5 @@ except Zemin it fetches robots.txt and checks it against the reviewed copy, save
 page, captures the journal, runs it with a dated copy of its config, and then assembles the
 additive release on v0.2.1 and runs `scripts/publish-release.sh --check-only`. It uploads
 nothing. A journal that blocks the capture stops the script (exit status 3); it is reported and
-dropped, never retried another way.
+dropped, never retried another way. `scripts/prepare-v023.py` does the same for the four v0.2.3
+journals, on the v0.2.2 parent.
