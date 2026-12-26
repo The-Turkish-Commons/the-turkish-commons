@@ -334,6 +334,14 @@ def galley_links(*labels: str, article: int = 1) -> str:
     )
 
 
+def test_article_title_is_the_citation_title_before_dc_title() -> None:
+    english = '<meta name="DC.Title" content="Reflections from the Learning Environment"/>'
+    page = landing().decode().replace("<head>", "<head>" + english)
+    assert article_page(page).title == "Örnek Makale"
+    without = page.replace('<meta name="citation_title" content="Örnek Makale"/>', "")
+    assert article_page(without).title == "Reflections from the Learning Environment"
+
+
 def test_turkish_galley_is_the_one_the_page_labels_turkish() -> None:
     galleys = (f"{ROOT}/article/view/1/101", f"{ROOT}/article/view/1/102")
     assert turkish_galley(galley_links("pdf", "pdf (Türkçe)"), galleys) == galleys[1]
