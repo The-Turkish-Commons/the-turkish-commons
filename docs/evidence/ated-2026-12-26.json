@@ -1,0 +1,133 @@
+{
+  "source_key": "D4",
+  "journal": "Araştırma Temelli Etkinlik Dergisi (ATED; Journal of Inquiry Based Activities)",
+  "reviewed": "2026-12-26",
+  "group": "D",
+  "decision": "pass for CC BY-SA 4.0 articles from 2021 (cc_by_sa subset)",
+  "findings": [
+    "OJS 3.2 at /index.php/ated; OAI-PMH lists 169 records (completeListSize).",
+    "The policies page says all articles are licensed under CC BY-SA 4.0 and that articles published before 2021 were licensed under CC BY 4.0 (so it names both); the about pages' footer names CC BY-SA 4.0.",
+    "OAI records from 2011-2020 carry only a copyright line and no license address; records from 2021 carry the CC BY-SA 4.0 address. The source takes records with CC BY-SA 4.0 from 2021 on.",
+    "Sampled article 104 carries DC.Rights CC BY-SA 4.0 and the section 'Science Education Research Articles'. ATED names its research sections by field, so the profile lists them (research_sections); with that scope the page passes the gate.",
+    "Earlier review: C3 in source-audit-v0.2.2.md (audit only)."
+  ],
+  "method": "Direct requests from the TTC user agent, one at a time, at least 1 s apart per host. Bodies are kept privately; this file holds addresses, HTTP status, retrieval time and the SHA-256 of each body as served.",
+  "requests": [
+    {
+      "kind": "home",
+      "url": "https://www.ated.info.tr/",
+      "final_url": "https://www.ated.info.tr/index.php/ated",
+      "status": 200,
+      "retrieved_at": "2026-12-26T19:30:08Z",
+      "size": 14910,
+      "sha256": "248870978f72511d10dbbf1920abb255b409818bd76c0b5b3bd7ebbf56424af0"
+    },
+    {
+      "kind": "oai-listrecords-1",
+      "url": "https://www.ated.info.tr/index.php/ated/oai?verb=ListRecords&metadataPrefix=oai_dc",
+      "final_url": "https://www.ated.info.tr/index.php/ated/oai?verb=ListRecords&metadataPrefix=oai_dc",
+      "status": 200,
+      "retrieved_at": "2026-12-26T19:30:10Z",
+      "size": 411381,
+      "sha256": "07a25d303fcba82b76890ea47bfc78f68e38a41c37f6ee19ac5bc172b9e924e9",
+      "oai": {
+        "records_on_page": 100,
+        "complete_list_size": 169,
+        "more_pages": true,
+        "languages": {
+          "tur": 90,
+          "eng": 53
+        },
+        "licenses": {
+          "none": 93,
+          "CC-BY-SA-4.0": 7
+        },
+        "scope_decisions": {
+          "oai_license": 93,
+          "in_scope": 5,
+          "language": 2
+        },
+        "scope": {
+          "license": "CC-BY-SA-4.0",
+          "min_year": 2021
+        },
+        "years": [
+          2011,
+          2021
+        ]
+      }
+    },
+    {
+      "kind": "article-page",
+      "url": "https://www.ated.info.tr/index.php/ated/article/view/104",
+      "final_url": "https://www.ated.info.tr/index.php/ated/article/view/104",
+      "status": 200,
+      "retrieved_at": "2026-12-26T19:30:15Z",
+      "size": 27699,
+      "sha256": "6d9f3edf58d9f33e45d03cf6db23e06007734d18e3ea3141ce2a57a7de5574b5",
+      "license_check": {
+        "dc_rights": [
+          "Copyright (c) 2021 Araştırma Temelli Etkinlik Dergisi",
+          "https://creativecommons.org/licenses/by-sa/4.0"
+        ],
+        "section": "Science Education Research Articles",
+        "language": "tr",
+        "authors_named": true,
+        "own_licenses": [
+          "CC-BY-SA-4.0"
+        ],
+        "page_opt_outs": [],
+        "page_rejection": null,
+        "scope_license": "CC-BY-SA-4.0"
+      }
+    },
+    {
+      "kind": "about-page",
+      "url": "https://www.ated.info.tr/index.php/ated/about",
+      "final_url": "https://www.ated.info.tr/index.php/ated/about",
+      "status": 200,
+      "retrieved_at": "2026-12-26T19:35:20Z",
+      "size": 12381,
+      "sha256": "5fb4c26d6ebb8a672125a25ad18318a852e7633b977d8485221a8545953a7fd7",
+      "licenses_on_page": []
+    },
+    {
+      "kind": "robots_txt",
+      "url": "https://www.ated.info.tr/robots.txt",
+      "final_url": "https://www.ated.info.tr/robots.txt",
+      "status": 200,
+      "retrieved_at": "2026-12-26T19:35:35Z",
+      "size": 32,
+      "sha256": "6cfef1df93bdfdf0c17b735d2bfe6344136e0936c9014eb12efd7bacb80a72bf",
+      "robots": {
+        "groups": 1,
+        "ai_training_crawlers_blocked": [],
+        "content_signal_opt_outs": [],
+        "crawler_list_version": "2026-12-20"
+      }
+    },
+    {
+      "kind": "about-page",
+      "url": "https://www.ated.info.tr/index.php/ated/about/submissions",
+      "final_url": "https://www.ated.info.tr/index.php/ated/about/submissions",
+      "status": 200,
+      "retrieved_at": "2026-12-26T19:35:37Z",
+      "size": 13469,
+      "sha256": "011ad2ff724387af2a4058fe2f836b0fe8686f8c19ac22cdf2dffc8cb6696ca2",
+      "licenses_on_page": []
+    },
+    {
+      "kind": "license-page",
+      "url": "https://www.ated.info.tr/index.php/ated/policies",
+      "final_url": "https://www.ated.info.tr/index.php/ated/policies",
+      "status": 200,
+      "retrieved_at": "2026-12-26T19:35:38Z",
+      "size": 28150,
+      "sha256": "7c9c571e0fe33dc3789b246d112db7cb180e56cbda400caf5452d96cf2e48f0b",
+      "licenses_on_page": [
+        "CC-BY-4.0",
+        "CC-BY-SA-4.0"
+      ]
+    }
+  ]
+}

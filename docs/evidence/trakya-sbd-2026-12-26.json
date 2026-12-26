@@ -1,0 +1,43 @@
+{
+  "source_key": "E4",
+  "journal": "Trakya University Journal of Social Sciences (Trakya SBD)",
+  "reviewed": "2026-12-26",
+  "group": "E",
+  "decision": "fail: not reachable",
+  "findings": [
+    "robots.txt, home page and OAI-PMH: the connection failed with 502 Bad Gateway, as on 2026-12-23 (C7 in source-audit-v0.2.2.md). Nothing was retried."
+  ],
+  "method": "Direct requests from the TTC user agent, one at a time, at least 1 s apart per host. Bodies are kept privately; this file holds addresses, HTTP status, retrieval time and the SHA-256 of each body as served.",
+  "requests": [
+    {
+      "kind": "robots_txt",
+      "url": "https://tujss.org/robots.txt",
+      "final_url": null,
+      "status": null,
+      "retrieved_at": "2026-12-26T19:29:32Z",
+      "size": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "error": "URLError: <urlopen error Tunnel connection failed: 502 Bad Gateway>"
+    },
+    {
+      "kind": "home",
+      "url": "https://tujss.org/",
+      "final_url": null,
+      "status": null,
+      "retrieved_at": "2026-12-26T19:29:33Z",
+      "size": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "error": "URLError: <urlopen error Tunnel connection failed: 502 Bad Gateway>"
+    },
+    {
+      "kind": "oai-listrecords-1",
+      "url": "https://tujss.org/tr/oai?verb=ListRecords&metadataPrefix=oai_dc",
+      "final_url": null,
+      "status": null,
+      "retrieved_at": "2026-12-26T19:29:34Z",
+      "size": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "error": "URLError: <urlopen error Tunnel connection failed: 502 Bad Gateway>"
+    }
+  ]
+}
