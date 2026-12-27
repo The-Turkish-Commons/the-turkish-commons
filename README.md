@@ -10,11 +10,11 @@ which terms it can be reused.
 
 > **Status:** releases are published on Hugging Face as
 > [the-turkish-commons/the-turkish-commons](https://huggingface.co/datasets/the-turkish-commons/the-turkish-commons);
-> **v0.2.2 (2026-12-23)** contains 2,078,758 documents and 217,781,732 words from 37 sources.
-> It adds 19 open-access Turkish academic journals (526 research articles) to v0.2.1 and leaves
-> the v0.2.1 documents unchanged.
-> See the release notes ([v0.2.2](docs/releases/v0.2.2.md), [v0.2.1](docs/releases/v0.2.1.md),
-> [v0.2](docs/releases/v0.2.md)) and
+> **v0.2.3 (2026-12-26)** contains 2,078,898 documents and 218,283,269 words from 41 sources.
+> It adds four open-access Turkish academic journals (140 research articles) to v0.2.2, one of them
+> the first journal in the CC BY-SA subset, and leaves the v0.2.2 documents unchanged.
+> See the release notes ([v0.2.3](docs/releases/v0.2.3.md), [v0.2.2](docs/releases/v0.2.2.md),
+> [v0.2.1](docs/releases/v0.2.1.md), [v0.2](docs/releases/v0.2.md)) and
 > the dataset card for details and limitations.
 > The pipelines are under active development.
 
@@ -60,14 +60,15 @@ The sources of the current release:
 | Konya Open Data Portal (catalog descriptions and guides only) | CC BY 4.0 | `cc_by` |
 | Kılavuzlar by Süleyman Poyraz (current guides only) | CC BY-SA 4.0 | `cc_by_sa` |
 | OpenStreetMap Wiki, Turkish pages (XML dump) | CC BY-SA 2.0 | `cc_by_sa` |
-| 19 open-access Turkish academic journals (research articles and notes, full text from the article PDFs) | CC BY 4.0 | `cc_by` |
+| 22 open-access Turkish academic journals (research articles and notes, full text from the article PDFs) | CC BY 4.0 | `cc_by` |
+| Araştırma Temelli Etkinlik Dergisi (ATED), an open-access education journal (research articles from 2021 on, full text from the article PDFs) | CC BY-SA 4.0 | `cc_by_sa` |
 
 See [OSS documentation](docs/oss-docs.md), [Fedora guides](docs/fedora-docs.md),
 [Wikivoyage](docs/wikivoyage.md), [Common Crawl](docs/commoncrawl.md),
 [open web sources](docs/open-web.md), [OpenStreetMap Wiki](docs/openstreetmap-wiki.md) and
 [open-access journals](docs/journals.md) for source-specific rules, and the source reviews for
-[v0.2.1](docs/source-audit-v0.2.1.md) and [v0.2.2](docs/source-audit-v0.2.2.md) for the sources
-added in those releases.
+[v0.2.1](docs/source-audit-v0.2.1.md), [v0.2.2](docs/source-audit-v0.2.2.md) and
+[v0.2.3](docs/source-audit-v0.2.3.md) for the sources added in those releases.
 
 ## Repository layout
 
