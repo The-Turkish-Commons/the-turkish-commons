@@ -256,3 +256,20 @@ def test_release_refuses_another_schema_version(tmp_path: Path) -> None:
     )
     with pytest.raises(ReleaseError, match=r"columns are not those of schema 0\.4\.0"):
         build_release(processed, tmp_path / "out", name="x")
+
+
+def test_cli_passes_the_timeout_to_the_downloader(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    seen: dict[str, Any] = {}
+
+    def fake_fetch(page: LicensePage, dest: Path, *, downloader: Downloader) -> dict[str, Any]:
+        seen["timeout"] = downloader.timeout
+        return {"evidence": page.evidence}
+
+    monkeypatch.setattr(cli, "fetch_license_snapshot", fake_fetch)
+    output = str(tmp_path / "x.html")
+    assert cli.main(["license-snapshot", "wikipedia", output, "--timeout", "240"]) == 0
+    assert seen["timeout"] == 240.0
+    assert cli.main(["license-snapshot", "wikipedia", output]) == 0
+    assert seen["timeout"] == 60.0
