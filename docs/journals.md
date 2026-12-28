@@ -133,4 +133,6 @@ additive release on v0.2.1 and runs `scripts/publish-release.sh --check-only`. I
 nothing. A journal that blocks the capture stops the script (exit status 3); it is reported and
 dropped, never retried another way. `scripts/prepare-v023.py` does the same for the four v0.2.3
 journals, on the v0.2.2 parent, and `scripts/prepare-v024.py` the five v0.2.4 journals and the
-Zenodo source ([zenodo.md](zenodo.md)) on the v0.2.3 parent.
+Zenodo source ([zenodo.md](zenodo.md)) on the v0.2.3 parent. It tries a host that does not
+answer (a timeout, a reset connection, a server error) three times, 30 s and 120 s apart, and then
+leaves that source out and reports it (`DROPPED KEY: unreachable`) instead of stopping.

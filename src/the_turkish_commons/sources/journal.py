@@ -402,6 +402,9 @@ PROFILES: Mapping[str, JournalProfile] = {
             "https://journal.ihu.edu.tr/index.php/ihu1/copyrightNotice",
             robots="96daae1f3b789bdca9f3ee27b8d31e947a5e40537d7cd69821e69c6b28de8c03",
             scope=Scope(stricter_license="CC-BY-SA-4.0"),
+            # The site answers slowly (about 1.5 minutes for a page on 2026-12-28): one request at
+            # least every 5 s, with a long timeout (scripts/prepare-v024.py, TIMEOUTS).
+            minimum_interval=5.0,
         ),
     )
 }

@@ -39,7 +39,7 @@ the network allowlist. No request went to DergiPark. No site showed an AI traini
 | Uluslararası Ahıska Araştırmaları Dergisi (`aharde.com`) | `/cache/` only | `/licensing`: CC BY 4.0 | 51, all CC BY 4.0 | 33 kept, about 186,000 words; 15 book reviews and other non-research sections, 3 not Turkish | **Pass** |
 | ATLANTİS Uluslararası Tarih Dergisi (`atlantistarih.com`) | `/cache/` only | `/licensing`: CC BY 4.0 | 8; 6 in scope, 2 not Turkish | 6 kept, about 22,000 words | **Pass** |
 | Turkish Management Review (`turmr.com`) | `/cache/` only | `/licensing`: CC BY 4.0 | 37; 36 in scope | 22 kept, about 105,000 words; 7 non-research sections, 5 not Turkish, 2 garbled text layers | **Pass** |
-| FSM İlmî Araştırmalar İnsan ve Toplum Bilimleri Dergisi (`dergi.fsm.edu.tr`) | OJS defaults (search pages closed) | `/about`: license block links CC BY-SA 4.0 under a CC BY 4.0 badge | 657; 220 in scope (CC BY 4.0 in `dc:rights`, research section "Araştırmalar ve İncelemeler") | first 148 of the 220 articles: 112 kept, about 615,000 words; 33 outside the research section, 2 without a PDF galley, 1 not Turkish | **Pass** under the conflicting-signals rule, CC BY-SA 4.0 |
+| FSM İlmî Araştırmalar İnsan ve Toplum Bilimleri Dergisi (`dergi.fsm.edu.tr`) | OJS defaults (search pages closed) | `/about`: license block links CC BY-SA 4.0 under a CC BY 4.0 badge | 657; 220 in scope (CC BY 4.0 in `dc:rights`, research section "Araştırmalar ve İncelemeler") | 213 of the 220 articles (the pilot stopped on a download cut short): 162 kept, about 898,000 words; 48 outside the research section, 2 without a PDF galley, 1 not Turkish | **Pass** under the conflicting-signals rule, CC BY-SA 4.0 |
 | Ulusal Eğitim Dergisi (`uleder.com`) | `/cache/` only | | OAI-PMH answered with a bot-check page ("One moment, please") | | Fail: dropped under the standing rule on persistent blocks |
 | Çocuk ve Gençlik Psikolojisi Dergisi (`cgpdergisi.com`) | `/cache/` only | | 13; 2 in scope | the PDF galley downloads answer with HTML | Fail |
 | Selçuk Üniversitesi Sosyal Bilimler Enstitüsü Dergisi (`dergisosyalbil.selcuk.edu.tr`) | | | OAI-PMH response is not well-formed XML; newer issues are on DergiPark | | Fail |
@@ -62,7 +62,11 @@ reached from the audit host on 2026-12-28 (the connection was reset), so its pag
 again here. `scripts/prepare-v024.py` checks them on the processing host before the capture: the
 robots.txt must be byte for byte the v0.2.2 copy, and the dated copy of the copyright notice must
 still carry the "same license" condition and no NC, ND or "all rights reserved" term; otherwise
-the script stops and the journal is reviewed again.
+the script stops and the journal is reviewed again. The site is slow: on 2026-12-28 a page took about
+1.5 minutes to open for the project owner, and the first build timed out on its robots.txt. The
+script now waits up to 240 s for it, sends at most one request every 5 s, and tries a host that does
+not answer three times; if it still does not, the journal is left out of v0.2.4 and reported, and
+can go into a later release.
 
 ### The conflicting-signals rule
 

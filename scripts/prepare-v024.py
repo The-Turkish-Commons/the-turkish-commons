@@ -23,7 +23,10 @@ is skipped when its output already exists, so the script can be run again after 
 A source that blocks the capture (HTTP 401/403/429 or a bot check) stops the script with exit
 status 3 and is not retried or worked around: report it, and run the script again with
 ``--drop KEY`` (a journal key, or ``zenodo``). A license page that no longer reads as audited stops
-it with exit status 4: the source is reviewed again before it goes in.
+it with exit status 4: the source is reviewed again before it goes in. A host that does not answer
+(a timeout, a refused or reset connection, a server error) is tried twice more, 30 s and 120 s
+later; a source whose host still does not answer is left out (``DROPPED KEY: unreachable``) and
+named in the summary, and the script goes on with the others.
 
 No source is a web source, so no negative index is needed: an additive release needs the
 parent's negative index only for new web sources (``incremental.py``), and the parent's stays
@@ -41,9 +44,12 @@ import re
 import shutil
 import subprocess
 import sys
-from collections import Counter
+import time
+from collections import Counter, deque
+from collections.abc import Sequence
 from datetime import date
 from pathlib import Path
+from urllib.error import HTTPError, URLError
 from urllib.parse import urlsplit
 from urllib.request import Request, urlopen
 
@@ -83,6 +89,21 @@ NOT_ACCEPTED = re.compile(r"licenses/by-nc|licenses/by-nd|tüm hakları saklıd�
 """Terms that must not appear on a license page: NC, ND or all rights reserved."""
 BLOCKED_EXIT = 3
 CHANGED_EXIT = 4
+TIMEOUTS = {"ibn_haldun": 240.0}
+"""Seconds to wait on a slow host (the commands' defaults otherwise: 60 s, 120 s for Zenodo).
+İbn Haldun's site took about 1.5 minutes to answer on 2026-12-28."""
+RETRY_DELAYS = (30, 120)
+"""Seconds to wait before the second and third try of a step whose host did not answer."""
+NETWORK_FAILURE = re.compile(
+    r"request failed|giving up after|unreachable|timed out|URLError|connection (?:reset|refused)|"
+    r"name or service not known|temporary failure in name resolution|HTTP 5\d\d",
+    re.I,
+)
+"""What a failed ttc step prints when the source's host did not answer."""
+
+
+class Unreachable(RuntimeError):
+    """A source's host did not answer after every try: the source is left out and reported."""
 
 
 def cmd(*args: str) -> None:
@@ -101,15 +122,65 @@ def store(path: Path, data: bytes) -> None:
     temporary.replace(path)
 
 
-def fetch(url: str) -> bytes:
-    request = Request(url, headers={"User-Agent": default_user_agent()})
-    with urlopen(request, timeout=60) as response:
-        if urlsplit(response.geturl()).hostname != urlsplit(url).hostname:
-            raise RuntimeError(f"Cross-host redirect: {url}")
-        data: bytes = response.read(1024 * 1024 + 1)
-    if len(data) > 1024 * 1024:
-        raise RuntimeError(f"robots.txt too large: {url}")
-    return data
+def pause(delay: int, what: str) -> None:
+    print(f"RETRY {what} in {delay} s", flush=True)
+    time.sleep(delay)
+
+
+def fetch(url: str, timeout: float = 60.0) -> bytes:
+    """A robots.txt, tried three times when the host does not answer (``Unreachable``)."""
+    problem: Exception | None = None
+    for delay in (0, *RETRY_DELAYS):
+        if delay:
+            pause(delay, url)
+        request = Request(url, headers={"User-Agent": default_user_agent()})
+        try:
+            with urlopen(request, timeout=timeout) as response:
+                if urlsplit(response.geturl()).hostname != urlsplit(url).hostname:
+                    raise RuntimeError(f"Cross-host redirect: {url}")
+                data: bytes = response.read(1024 * 1024 + 1)
+        except HTTPError as error:
+            if error.code < 500:
+                raise
+            problem = error
+            continue
+        except (URLError, TimeoutError, ConnectionError) as error:
+            problem = error
+            continue
+        if len(data) > 1024 * 1024:
+            raise RuntimeError(f"robots.txt too large: {url}")
+        return data
+    raise Unreachable(f"{url}: {problem}")
+
+
+def network_step(name: str, args: Sequence[str], output: Path | None = None) -> int:
+    """Run a ttc step that talks to a source's host and return its exit status (0 or 3).
+
+    A failure that reads as the host not answering is tried again after a pause, with
+    ``--resume`` when ``output`` already holds a partial capture; if every try fails so,
+    ``Unreachable``. Any other failure stops the script."""
+    tail: deque[str] = deque(maxlen=40)
+    for delay in (0, *RETRY_DELAYS):
+        if delay:
+            pause(delay, name)
+        resume = ("--resume",) if output and output.exists() and any(output.iterdir()) else ()
+        command = ["uv", "run", "--locked", "ttc", *args, *resume]
+        print("RUN ttc", " ".join(command[4:]), flush=True)
+        tail.clear()
+        with subprocess.Popen(
+            command, cwd=ROOT, stderr=subprocess.PIPE, text=True, errors="replace"
+        ) as process:
+            assert process.stderr is not None
+            for line in process.stderr:
+                sys.stderr.write(line)
+                tail.append(line)
+        sys.stderr.flush()
+        if process.returncode in (0, BLOCKED_EXIT):
+            return process.returncode
+        if not NETWORK_FAILURE.search("".join(tail)):
+            raise RuntimeError(f"{name} failed with status {process.returncode}")
+    last = next((line.strip() for line in reversed(tail) if line.strip()), "")
+    raise Unreachable(f"{name}: {last}")
 
 
 def verify(path: Path, expected: str) -> None:
@@ -173,20 +244,13 @@ def check_license_page(key: str, path: Path) -> None:
 
 
 def capture(name: str, args: tuple[str, ...], output: Path, day: str) -> None:
-    """Run a capture command once to completion (resuming), stopping the script on a block."""
+    """Run a capture command to completion (resuming), stopping the script on a block."""
     done = output / "done"
     if done.exists():
         return
-    resume = ("--resume",) if output.exists() and any(output.iterdir()) else ()
-    print("RUN ttc", " ".join(args + resume), flush=True)
-    status = subprocess.run(
-        ["uv", "run", "--locked", "ttc", *args, *resume], cwd=ROOT, check=False
-    ).returncode
-    if status == BLOCKED_EXIT:
+    if network_step(f"capture {name}", args, output) == BLOCKED_EXIT:
         print(f"BLOCKED {name}: see {output / 'blocked.json'}", flush=True)
         sys.exit(BLOCKED_EXIT)
-    if status:
-        raise RuntimeError(f"capture {name} failed with status {status}")
     store(done, f"{day}\n".encode())
 
 
@@ -220,18 +284,20 @@ def zenodo_source(day: str) -> Path:
 def journal(key: str, day: str) -> Path:
     """Capture and run one journal; returns its run directory."""
     profile = PROFILES[key]
+    timeout = TIMEOUTS.get(key, 60.0)
+    wait = ("--timeout", str(timeout))
     robots = ROOT / f"data/robots/{key}-robots-{day}.txt"
     if not robots.exists():
-        store(robots, fetch(f"https://{profile.host}/robots.txt"))
+        store(robots, fetch(f"https://{profile.host}/robots.txt", timeout))
     verify(robots, profile.robots_sha256)
     license_page = ROOT / f"data/license-pages/{key}-license-{day}.html"
     if not license_page.exists():
-        ttc("license-snapshot", f"journal_{key}", str(license_page))
+        snapshot = ("license-snapshot", f"journal_{key}", str(license_page), *wait)
+        network_step(f"license page {key}", snapshot)
     check_license_page(key, license_page)
     output = ROOT / f"data/journals/{key}-{day}"
-    capture(
-        key, ("journal-capture", key, str(robots), str(output), "--fetch-date", day), output, day
-    )
+    args = ("journal-capture", key, str(robots), str(output), "--fetch-date", day, *wait)
+    capture(key, args, output, day)
     return run_config(
         f"journal_{key}", f"journal_{key}", f"journal_{key}", f"{key}-{day}-v024", day
     )
@@ -270,17 +336,21 @@ def main() -> None:
             "--revision", PARENT_REV, "--manifest-sha256", PARENT_HASH,
         )  # fmt: skip
     runs = {}
-    for key in JOURNALS:
+    unreachable: dict[str, str] = {}
+    for key in (*JOURNALS, ZENODO):
         if key in dropped:
             print("DROPPED", key, flush=True)
             continue
-        runs[PROFILES[key].source_id] = journal(key, day)
+        try:
+            if key == ZENODO:
+                runs[zenodo.SOURCE_ID] = zenodo_source(day)
+            else:
+                runs[PROFILES[key].source_id] = journal(key, day)
+        except Unreachable as error:
+            unreachable[key] = str(error)
+            print(f"DROPPED {key}: unreachable: {error}", flush=True)
+            continue
         print("DONE", key, flush=True)
-    if ZENODO in dropped:
-        print("DROPPED", ZENODO, flush=True)
-    else:
-        runs[zenodo.SOURCE_ID] = zenodo_source(day)
-        print("DONE", ZENODO, flush=True)
     processed = ROOT / f"data/processed/{NAME}-dev"
     review = ROOT / f"data/review/{NAME}"
     release = ROOT / f"data/release/{NAME}"
@@ -306,6 +376,7 @@ def main() -> None:
     summary = {
         "pipeline_version": manifest.get("pipeline_version"),
         "dropped": sorted(dropped),
+        "unreachable": unreachable,
         "sources": [s for s in manifest["sources"] if s["source_id"] in added],
         "rejections": {sid: rejections(run) for sid, run in runs.items()},
     }
