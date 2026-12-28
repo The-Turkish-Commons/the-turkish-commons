@@ -108,7 +108,7 @@ Notes for the sample review (`review.md`):
 
 - Eleven records by one author form a series on quantum physics models. Six have garbled text
   layers and are rejected; five pass. Nothing in them states that they were generated, so the rules
-  keep them, but they are to be read in the review sample before the release.
+  keep them, but they are to be read before the release (see "Build and review" below).
 - Journal articles deposited on Zenodo may also be in a journal source; the release's
   deduplication keeps one copy.
 
@@ -118,6 +118,39 @@ A Zenodo record (and a Hugging Face dataset) holds a 1931 Turkish history textbo
 under CC0. Whether its text is in the public domain rests on the rule for works whose author is
 not a natural person (70 years from publication), which TTC's policy does not yet have, and the
 text is uncorrected OCR. It is not in v0.2.4.
+
+## Build and review
+
+`scripts/prepare-v024.py` built the release on the processing host on 2026-12-28. İbn Haldun
+Çalışmaları's site did not answer (its robots.txt timed out on three tries), so the journal is not
+in v0.2.4. The other five sources went in: FSM 165 documents, Zenodo 19, AHARDE 27, Turkish
+Management Review 18 and ATLANTİS 6, 235 in all ([release notes](releases/v0.2.4.md)). Five Zenodo
+deposits turned out to be near duplicates of articles already in v0.2.3, and the v0.2.3 copies are
+kept.
+
+### Participant data review
+
+Every text the pilot reader kept for the five sources (250 texts; the FSM pilot covers 213 of its
+220 articles) was searched for e-mail addresses, telephone numbers, ORCID iDs, identity numbers, informant and
+interview wording, ages and years of birth, and every match was read. Findings:
+
+- No kept text holds an e-mail address, telephone number, ORCID iD or identity number; the number
+  matches were table figures.
+- AHARDE's dialect and oral history studies quote informants by age and place only ("49 yaşında ...
+  Antalya'da yaşayan bir Ahıskalı") or under codes (G1-G5 in a study of deportation survivors), and
+  its education studies describe interviewees as groups. FSM's studies use codes (A1, AA1, Ç1;
+  KK-1). They identify no one and are kept, as in v0.2.2 and v0.2.3.
+- The other people named with ages are historical figures or public persons in the sources the
+  articles study.
+
+### The single-author series
+
+Of the author's thirteen records, seven pass the reader and six of those are in the release (five
+on quantum computing, one on computing harmonic series). Three of the five quantum computing texts
+were read in samples, from the opening and the middle: they are coherent Turkish technical writing that cites the author's
+unpublished technical reports at Gebze Technical University, and nothing in them states that they
+were generated. They are kept under the rules; the content policy has no test that tells a human
+author from a generated text without such a statement.
 
 ## Records
 
