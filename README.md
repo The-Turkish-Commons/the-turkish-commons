@@ -10,10 +10,11 @@ which terms it can be reused.
 
 > **Status:** releases are published on Hugging Face as
 > [the-turkish-commons/the-turkish-commons](https://huggingface.co/datasets/the-turkish-commons/the-turkish-commons);
-> **v0.2.3 (2026-12-26)** contains 2,078,898 documents and 218,283,269 words from 41 sources.
-> It adds four open-access Turkish academic journals (140 research articles) to v0.2.2, one of them
-> the first journal in the CC BY-SA subset, and leaves the v0.2.2 documents unchanged.
-> See the release notes ([v0.2.3](docs/releases/v0.2.3.md), [v0.2.2](docs/releases/v0.2.2.md),
+> **v0.2.4 (2026-12-28)** contains 2,079,133 documents and 219,666,582 words from 46 sources.
+> It adds four open-access Turkish academic journals and 19 open-access publications from Zenodo
+> (235 documents) to v0.2.3, and leaves the v0.2.3 documents unchanged.
+> See the release notes ([v0.2.4](docs/releases/v0.2.4.md), [v0.2.3](docs/releases/v0.2.3.md),
+> [v0.2.2](docs/releases/v0.2.2.md),
 > [v0.2.1](docs/releases/v0.2.1.md), [v0.2](docs/releases/v0.2.md)) and
 > the dataset card for details and limitations.
 > The pipelines are under active development.
@@ -60,15 +61,18 @@ The sources of the current release:
 | Konya Open Data Portal (catalog descriptions and guides only) | CC BY 4.0 | `cc_by` |
 | Kılavuzlar by Süleyman Poyraz (current guides only) | CC BY-SA 4.0 | `cc_by_sa` |
 | OpenStreetMap Wiki, Turkish pages (XML dump) | CC BY-SA 2.0 | `cc_by_sa` |
-| 22 open-access Turkish academic journals (research articles and notes, full text from the article PDFs) | CC BY 4.0 | `cc_by` |
+| 25 open-access Turkish academic journals (research articles and notes, full text from the article PDFs) | CC BY 4.0 | `cc_by` |
 | Araştırma Temelli Etkinlik Dergisi (ATED), an open-access education journal (research articles from 2021 on, full text from the article PDFs) | CC BY-SA 4.0 | `cc_by_sa` |
+| FSM İlmî Araştırmalar İnsan ve Toplum Bilimleri Dergisi (research articles, full text from the article PDFs; the stricter of its two license signals) | CC BY-SA 4.0 | `cc_by_sa` |
+| Zenodo, open-access Turkish publications (articles, books, reports and theses from their PDFs) | Each record's own license (CC0, CC BY or CC BY-SA) | By license |
 
 See [OSS documentation](docs/oss-docs.md), [Fedora guides](docs/fedora-docs.md),
 [Wikivoyage](docs/wikivoyage.md), [Common Crawl](docs/commoncrawl.md),
 [open web sources](docs/open-web.md), [OpenStreetMap Wiki](docs/openstreetmap-wiki.md) and
-[open-access journals](docs/journals.md) for source-specific rules, and the source reviews for
-[v0.2.1](docs/source-audit-v0.2.1.md), [v0.2.2](docs/source-audit-v0.2.2.md) and
-[v0.2.3](docs/source-audit-v0.2.3.md) for the sources added in those releases.
+[open-access journals](docs/journals.md) and [Zenodo](docs/zenodo.md) for source-specific rules,
+and the source reviews for [v0.2.1](docs/source-audit-v0.2.1.md),
+[v0.2.2](docs/source-audit-v0.2.2.md), [v0.2.3](docs/source-audit-v0.2.3.md) and
+[v0.2.4](docs/source-audit-v0.2.4.md) for the sources added in those releases.
 
 ## Repository layout
 

@@ -38,7 +38,7 @@ gates), `core.pdf`.
 | `journal_atlantis` | ATLANTİS Uluslararası Tarih Dergisi | v0.2.4 |
 | `journal_turmr` | Turkish Management Review | v0.2.4 |
 | `journal_fsm` | FSM İlmî Araştırmalar İnsan ve Toplum Bilimleri Dergisi | v0.2.4; **CC BY-SA 4.0** by the conflicting-signals rule, `cc_by_sa` subset |
-| `journal_ibn_haldun` | İbn Haldun Çalışmaları | v0.2.4; **CC BY-SA 4.0** by the conflicting-signals rule, `cc_by_sa` subset |
+| `journal_ibn_haldun` | İbn Haldun Çalışmaları | prepared for v0.2.4 (**CC BY-SA 4.0** by the conflicting-signals rule) but not in it: the site did not answer on 2026-12-28 |
 
 FSM İlmî Araştırmalar and İbn Haldun Çalışmaları state CC BY 4.0 on their article records and
 pages, but their own license text points to CC BY-SA 4.0 (FSM's license block on every page links
@@ -62,7 +62,8 @@ prepared and reviewed in v0.2.2 and waits for the next full release.
 Left out: Bilgi Dünyası (its article PDFs answer with a bot check; the project owner decided on
 2026-12-23 that a persistent block drops a source), Folklor/Edebiyat and Ankara Araştırmaları (no
 article-level license mark). İbn Haldun Çalışmaları was left out in v0.2.2 for its conflicting
-license signals and is taken in v0.2.4 under the conflicting-signals rule. The v0.2.3 audit
+license signals; it is prepared under the conflicting-signals rule, but its site did not answer the
+v0.2.4 build, so it waits for a later release. The v0.2.3 audit
 records the candidates that failed its review.
 
 TEAD has no OAI-PMH. Its capture reads the archive page and each volume page (saved in
