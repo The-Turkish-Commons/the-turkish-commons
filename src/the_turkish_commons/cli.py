@@ -42,7 +42,7 @@ from the_turkish_commons.core.warc import WarcFormatError
 from the_turkish_commons.domain_reviews import DEFAULT_PATH as DOMAIN_REVIEWS_PATH
 from the_turkish_commons.domain_reviews import export_reviews, load_domain_reviews
 from the_turkish_commons.domain_reviews import summary as domain_summary
-from the_turkish_commons.download import DownloadError
+from the_turkish_commons.download import Downloader, DownloadError
 from the_turkish_commons.incremental import build_incremental_release
 from the_turkish_commons.license_snapshot import fetch_license_snapshot
 from the_turkish_commons.log import configure_logging
@@ -93,6 +93,9 @@ def _parser() -> argparse.ArgumentParser:
     )
     snapshot.add_argument("source", help="source name, e.g. wikipedia (see 'ttc sources')")
     snapshot.add_argument("output", type=Path, help="file to write (with OUTPUT.json)")
+    snapshot.add_argument(
+        "--timeout", type=float, default=60.0, help="seconds to wait on the server (default 60)"
+    )
     mevzuat_list = commands.add_parser(
         "mevzuat-list", help="save the group A documents listed on mevzuat.gov.tr"
     )
@@ -635,13 +638,13 @@ def _tatoeba_licenses(output: Path) -> int:
     return 0
 
 
-def _license_snapshot(source: str, output: Path) -> int:
+def _license_snapshot(source: str, output: Path, timeout: float = 60.0) -> int:
     configure_logging()
     try:
         page = get_source(source).license_page
         if page is None:
             raise ValueError(f"the license of source {source!r} does not rest on a web page")
-        record = fetch_license_snapshot(page, output)
+        record = fetch_license_snapshot(page, output, downloader=Downloader(timeout=timeout))
     except (FileExistsError, ValueError, DownloadError) as error:
         print(f"ttc: error: {error}", file=sys.stderr)
         return 1
@@ -673,7 +676,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     if args.command == "tatoeba-licenses":
         return _tatoeba_licenses(args.output)
     if args.command == "license-snapshot":
-        return _license_snapshot(args.source, args.output)
+        return _license_snapshot(args.source, args.output, args.timeout)
     if args.command in ("mevzuat-list", "mevzuat-fetch", "mevzuat-pack"):
         return _mevzuat(args)
     if args.command in ("fedora-fetch", "fedora-pack"):
