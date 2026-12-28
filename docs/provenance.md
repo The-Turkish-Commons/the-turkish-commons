@@ -43,6 +43,7 @@ continued: a copy comes from one response.
 | `openstreetmap_wiki` | https://wiki.openstreetmap.org/wiki/Wiki_content_license | the same page |
 | `mevzuat` | the page of Law No. 5846 (FSEK) on mevzuat.gov.tr | the frame that holds the law's text (`/anasayfa/MevzuatFihristDetayIframe?...`), since the page itself only frames it |
 | `wikisource` | `docs/wikisource.md#works` | none: the evidence is the reviewed list in this repository, at the commit in `pipeline_version` |
+| `zenodo_tr` | each record's page, https://zenodo.org/records/ID | none: the record's JSON export is kept in the capture, and its SHA-256 is `license_snapshot_sha256` (`zenodo.md`) |
 | `jsonl` | given in the input | none |
 
 The pages are declared in the code (`SourceSpec.license_page`). The record holds:

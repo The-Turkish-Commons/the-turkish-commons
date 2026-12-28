@@ -62,6 +62,7 @@ from the_turkish_commons.sources.open_web import capture_pages
 from the_turkish_commons.sources.registry import available_sources, get_source
 from the_turkish_commons.sources.tatoeba import fetch_license_exceptions
 from the_turkish_commons.sources.wikipedia import QLEVER_ENDPOINT, fetch_wikidata_humans
+from the_turkish_commons.sources.zenodo import ZenodoBlocked, capture_zenodo
 
 
 def _parser() -> argparse.ArgumentParser:
@@ -147,6 +148,17 @@ def _parser() -> argparse.ArgumentParser:
     journal.add_argument("--timeout", type=float, default=60.0)
     journal.add_argument("--resume", action="store_true", help="continue an interrupted capture")
     journal.add_argument("--limit", type=int, help="capture at most this many articles (pilot)")
+    zenodo = commands.add_parser(
+        "zenodo-capture",
+        help="capture listed Zenodo records (metadata and PDF) under the reviewed robots policy",
+    )
+    zenodo.add_argument("records", type=Path, help="record IDs, one per line (docs/zenodo.md)")
+    zenodo.add_argument("robots", type=Path, help="the pinned zenodo.org robots.txt snapshot")
+    zenodo.add_argument("output", type=Path, help="capture directory to create or resume")
+    zenodo.add_argument("--fetch-date", type=_iso_date, required=True)
+    zenodo.add_argument("--timeout", type=float, default=120.0)
+    zenodo.add_argument("--resume", action="store_true", help="continue an interrupted capture")
+    zenodo.add_argument("--limit", type=int, help="capture at most this many records (pilot)")
     release = commands.add_parser(
         "release", help="title and deduplicate a processed version into a release directory"
     )
@@ -590,6 +602,28 @@ def _journal_capture(args: argparse.Namespace) -> int:
     return 0
 
 
+def _zenodo_capture(args: argparse.Namespace) -> int:
+    configure_logging()
+    try:
+        result = capture_zenodo(
+            args.records,
+            args.robots,
+            args.output,
+            fetch_date=args.fetch_date.isoformat(),
+            resume=args.resume,
+            timeout=args.timeout,
+            limit=args.limit,
+        )
+    except ZenodoBlocked as error:
+        print(f"ttc: blocked, Zenodo capture stopped: {error}", file=sys.stderr)
+        return 3
+    except (FileExistsError, OSError, ValueError) as error:
+        print(f"ttc: error: {error}", file=sys.stderr)
+        return 1
+    print(json.dumps({"output": str(args.output), **result}, indent=2, ensure_ascii=False))
+    return 0
+
+
 def _tatoeba_licenses(output: Path) -> int:
     configure_logging()
     try:
@@ -648,6 +682,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         return _open_web_capture(args)
     if args.command == "journal-capture":
         return _journal_capture(args)
+    if args.command == "zenodo-capture":
+        return _zenodo_capture(args)
     if args.command == "release":
         return _release(args)
     if args.command == "baseline-index":
