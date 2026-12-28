@@ -142,6 +142,20 @@ class Scope:
     research_sections: tuple[str, ...] = ()
     """Further page sections that hold this journal's research articles, as reviewed (ATED names
     its research sections by field: "Science Education Research Articles"). Matched exactly."""
+    stricter_license: str | None = None
+    """The license the documents carry when the journal's own license signals conflict and the
+    stricter accepted license applies (content policy, "Conflicting license signals"): records
+    and pages may then state ``license`` or this one, and documents carry this one."""
+
+    @property
+    def licenses(self) -> frozenset[str]:
+        """The licenses the journal's records, pages and PDFs may state."""
+        return frozenset(name for name in (self.license, self.stricter_license) if name)
+
+    @property
+    def document_license(self) -> str:
+        """The license every kept document carries."""
+        return self.stricter_license or self.license
 
 
 def oai_rejection(record: OaiRecord, scope: Scope) -> str | None:
@@ -151,7 +165,7 @@ def oai_rejection(record: OaiRecord, scope: Scope) -> str | None:
     labels = {
         name.label for value in record.rights if (name := license_from_url(value)) is not None
     }
-    if scope.license not in labels:
+    if not labels & scope.licenses:
         return "oai_license"
     if any(EXCLUDED_TYPE.search(value) for value in record.types):
         return "article_type"
@@ -274,10 +288,12 @@ def page_rejection(page: ArticlePage, scope: Scope) -> tuple[str, str | None] | 
     """``(reason, detail)`` if the page fails a gate, else None."""
     if is_page_opted_out(page.opt_outs):
         return "ai_opt_out", ", ".join(page.opt_outs)
-    if scope.license not in page.own_licenses:
+    if not page.own_licenses & scope.licenses:
         detail = ", ".join(sorted(page.own_licenses)) or None
         return ("license_mismatch" if page.own_licenses else "license_signal_missing"), detail
-    if len(page.own_licenses) > 1:
+    if page.own_licenses - scope.licenses or (
+        scope.stricter_license is None and len(page.own_licenses) > 1
+    ):
         return "license_conflict", ", ".join(sorted(page.own_licenses))
     section = page.section.strip()
     if section in scope.excluded_sections or (

@@ -1,0 +1,33 @@
+# Open-access Turkish publications on Zenodo, read from their PDFs; see docs/zenodo.md.
+# Capture (Crawl-delay 10 s, about 20 s a record):
+#   uv run ttc zenodo-capture configs/zenodo-records-v0.2.4.txt \
+#   ../data/robots/zenodo-robots-2026-12-28.txt ../data/zenodo/zenodo-2026-12-28 \
+#   --fetch-date 2026-12-28
+# Each document's license is its record's; the record page is its license evidence, so the run
+# names no license page copy.
+
+source = "zenodo"
+snapshot = "2026-12-28"
+run_id = "zenodo-2026-12-28-a"
+version = "v0.2.4-dev"
+data_dir = "../data"
+
+[run]
+tasks = 1
+workers = 1
+
+[[inputs]]
+path = "../data/zenodo/zenodo-2026-12-28/articles.jsonl.gz"
+
+[[inputs]]
+path = "../data/robots/zenodo-robots-2026-12-28.txt"
+
+[source_options]
+robots_file = "zenodo-robots-2026-12-28.txt"
+
+[language]
+model = "../models/glotlid/model_v4.bin"
+sha256 = "8885cf6216d3da75aa684fd9f829737f54dc6f26ad865fd1eca85cdbc1358e3c"
+mode = "drop"
+min_score = 0.875
+min_chars = 1
