@@ -1,0 +1,36 @@
+# ATLANTİS Uluslararası Tarih Dergisi: research articles from the article PDFs; see docs/journals.md.
+# Capture: uv run ttc journal-capture atlantis ../data/robots/atlantis-robots-2026-12-28.txt \
+#   ../data/journals/atlantis-2026-12-28 --fetch-date 2026-12-28
+
+source = "journal_atlantis"
+snapshot = "2026-12-28"
+run_id = "atlantis-2026-12-28-a"
+version = "v0.2.4-dev"
+data_dir = "../data"
+license_snapshot = "atlantis-license-2026-12-28.html"
+
+[run]
+tasks = 1
+workers = 1
+
+[[inputs]]
+path = "../data/journals/atlantis-2026-12-28/articles.jsonl.gz"
+
+[[inputs]]
+path = "../data/robots/atlantis-robots-2026-12-28.txt"
+
+[[inputs]]
+path = "../data/license-pages/atlantis-license-2026-12-28.html"
+
+[[inputs]]
+path = "../data/license-pages/atlantis-license-2026-12-28.html.json"
+
+[source_options]
+robots_file = "atlantis-robots-2026-12-28.txt"
+
+[language]
+model = "../models/glotlid/model_v4.bin"
+sha256 = "8885cf6216d3da75aa684fd9f829737f54dc6f26ad865fd1eca85cdbc1358e3c"
+mode = "drop"
+min_score = 0.875
+min_chars = 1

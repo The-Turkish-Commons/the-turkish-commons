@@ -37,6 +37,17 @@ the `SchemaValidator` step before anything is written (see [schema.md](schema.md
 | Unlicensed / unclear | No license statement, or a statement that cannot be verified | No |
 | News | Every page of a news publisher, and news-type pages on other sites, whatever the license | No (see [News](#news)) |
 
+## Conflicting license signals
+
+Decision of the project owner, 2026-12-28 (v0.2.4). When a source's own license signals disagree
+and every one of them is a license TTC accepts (for example CC BY 4.0 on the article records and
+pages, and a CC BY-SA 4.0 link or a "same license" condition in the journal's license text), TTC
+takes the stricter one, CC BY-SA, and puts the documents in the `cc_by_sa` subset. Whoever follows
+the CC BY-SA terms also meets those of CC BY. The rule does not apply when any of the signals is
+NC, ND, "all rights reserved" or any other license that is not accepted: the source, or the
+document, is then left out as before. Each source that uses the rule names it in its profile and
+on the dataset card (`journals.md`).
+
 ## News
 
 News is content that reports current events, or that is written to be passed on to the press and
@@ -233,7 +244,9 @@ goes on the block list by its SURT prefix and leaves the next version.
 
 ## Later sources
 
-- CC-licensed academic articles (CC0, CC BY, CC BY-SA only), licensed per article.
+- CC-licensed academic articles (CC0, CC BY, CC BY-SA only), licensed per article. Since v0.2.4
+  this includes open-access publications deposited on Zenodo, each under its own record's
+  license ([zenodo.md](zenodo.md)).
 - Public-domain books from other archives, after their terms are checked.
 
 ## Personal data

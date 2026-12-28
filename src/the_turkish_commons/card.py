@@ -344,6 +344,9 @@ _JOURNALS: tuple[tuple[str, str, str], ...] = (
     ("tarih_tetkikleri", "Tarih Tetkikleri Dergisi", "tarihtetkikleri.com"),
     ("sportif_bakis", "Sportif Bakış: Spor ve Eğitim Bilimleri Dergisi", "sportifbakis.com"),
     ("nortis", "Nortis Journal of Sports Sciences", "nortisjournal.com"),
+    ("aharde", "Uluslararası Ahıska Araştırmaları Dergisi (AHARDE)", "aharde.com"),
+    ("atlantis", "ATLANTİS Uluslararası Tarih Dergisi", "atlantistarih.com"),
+    ("turmr", "Turkish Management Review", "turmr.com"),
 )
 """Open-access journals read from their article PDFs (``journals.md``): key, name, host."""
 
@@ -359,6 +362,13 @@ _JOURNAL_SCOPE: Mapping[str, str] = {
     "articles carry no license mark of their own and are left out.",
 }
 """Scope notes of journals that need one, besides the note every journal gets."""
+
+
+_STRICTER_NOTE = (
+    "The journal's own license signals conflict (CC BY 4.0 on the articles, a ShareAlike "
+    "condition or a CC BY-SA 4.0 link in its license text); TTC takes the stricter accepted "
+    'license, CC BY-SA 4.0 (content policy, "Conflicting license signals").'
+)
 
 
 def _journal_notes(key: str, license_name: str) -> tuple[str, ...]:
@@ -386,6 +396,38 @@ SOURCES = {
         license_id="CC-BY-SA-4.0",
         doc="journals.md",
         notes=_journal_notes("ated", "CC BY-SA 4.0"),
+    ),
+    **{
+        f"journal_{key}": SourceInfo(
+            name=name,
+            home=f"https://{host}",
+            license="CC BY-SA 4.0",
+            license_id="CC-BY-SA-4.0",
+            doc="journals.md",
+            notes=(*_journal_notes(key, "CC BY 4.0 or CC BY-SA 4.0"), _STRICTER_NOTE),
+        )
+        for key, name, host in (
+            (
+                "fsm",
+                "FSM İlmî Araştırmalar İnsan ve Toplum Bilimleri Dergisi",
+                "dergi.fsm.edu.tr",
+            ),
+            ("ibn_haldun", "İbn Haldun Çalışmaları", "journal.ihu.edu.tr"),
+        )
+    },
+    "zenodo_tr": SourceInfo(
+        name="Zenodo (open-access Turkish publications)",
+        home="https://zenodo.org",
+        license="CC BY 4.0 (per record)",
+        license_id="CC-BY-4.0",
+        doc="zenodo.md",
+        notes=(
+            "Each document carries the license of its own Zenodo record (`license`), the record "
+            "page as `license_evidence` and the SHA-256 of the record as captured as "
+            "`license_snapshot_sha256`. PDFs whose text states another license, or all rights "
+            "reserved, are left out.",
+        ),
+        other_license_ids=("CC0-1.0", "CC-BY-SA-4.0", "CC-BY-3.0", "CC-BY-SA-3.0"),
     ),
 }
 

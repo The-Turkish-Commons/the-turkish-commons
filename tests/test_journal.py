@@ -520,6 +520,79 @@ def test_ated_scope_starts_in_2021_under_cc_by_sa() -> None:
     assert oai_rejection(record, scope) == "oai_license"  # CC BY 4.0 only: not this source
 
 
+def test_conflicting_accepted_signals_take_the_stricter_license(tmp_path: Path) -> None:
+    """FSM: CC BY 4.0 on records and pages, CC BY-SA 4.0 in the site's license text. Either
+    accepted mark passes the gates; documents carry CC BY-SA 4.0; NC still fails."""
+    by_sa = "https://creativecommons.org/licenses/by-sa/4.0"
+    profile = dataclasses.replace(PROFILES["fsm"], host=HOST)
+    scope = profile.scope
+    assert scope.document_license == "CC-BY-SA-4.0"
+    assert scope.licenses == {"CC-BY-4.0", "CC-BY-SA-4.0"}
+    for number, rights in ((1, [BY]), (2, [by_sa])):
+        record = parse_oai_page(
+            oai_page([{"id": f"oai:t:article/{number}", "dc": dc(number, rights=rights)}])
+        )[0][0]
+        assert oai_rejection(record, scope) is None
+    nc = "https://creativecommons.org/licenses/by-nc/4.0"
+    record = parse_oai_page(oai_page([{"id": "oai:t:article/3", "dc": dc(3, rights=[nc])}]))[0][0]
+    assert oai_rejection(record, scope) == "oai_license"
+    research = "Araştırmalar ve İncelemeler"
+    raw = tmp_path / "raw"
+    raw.mkdir()
+    (raw / "robots.txt").write_bytes(ROBOTS)
+    rows = [
+        row(1, landing(rights=BY, section=research), article_pdf()),
+        row(2, landing(rights=by_sa, section=research), article_pdf()),
+        row(
+            3,
+            landing(rights=BY, section=research),
+            article_pdf(
+                "This work is licensed under a Creative Commons Attribution-ShareAlike 4.0 "
+                "International License."
+            ),
+        ),
+        row(
+            4,
+            landing(rights=BY, section=research),
+            article_pdf(
+                "This work is licensed under Creative Commons "
+                "Attribution-NonCommercial 4.0 License."
+            ),
+        ),
+        row(5, landing(rights=nc, section=research), article_pdf()),
+    ]
+    (raw / "a.jsonl").write_text("".join(json.dumps(item) + "\n" for item in rows))
+    paths = tmp_path / "paths.txt"
+    paths.write_text("a.jsonl\n")
+    robots_ok = dataclasses.replace(profile, robots_sha256=hashlib.sha256(ROBOTS).hexdigest())
+    documents = list(
+        JournalReader(raw, paths, robots_ok, "robots.txt", "2026-12-28").read_file("a.jsonl")
+    )
+    outcome = {
+        doc.metadata["source_doc_id"]: (doc.metadata.get(REJECTION_KEY) or {}).get("reason")
+        for doc in documents
+    }
+    assert outcome == {
+        "1": None,
+        "2": None,
+        "3": None,  # CC BY-SA in the PDF: the stricter of the journal's own two licenses
+        "4": "pdf_license_conflict",
+        "5": "license_mismatch",
+    }
+    assert {doc.metadata["license"] for doc in documents[:3]} == {"CC-BY-SA-4.0"}
+
+
+def test_a_journal_without_the_rule_still_rejects_a_second_license() -> None:
+    by_sa = "https://creativecommons.org/licenses/by-sa/4.0"
+    page = (
+        landing().decode().replace("</head>", f'<meta name="DC.Rights" content="{by_sa}"/></head>')
+    )
+    gate = page_rejection(article_page(page), Scope())
+    assert gate is not None and gate[0] == "license_conflict"
+    stricter = Scope(stricter_license="CC-BY-SA-4.0")
+    assert page_rejection(article_page(page), stricter) is None
+
+
 def test_every_journal_is_a_registered_source() -> None:
     for key, profile in PROFILES.items():
         spec = get_source(profile.source)
@@ -537,7 +610,7 @@ def test_every_journal_has_a_card_entry_with_its_name() -> None:
             continue  # the existing source; its full text waits for the next full release
         assert CARD[profile.source_id].name == profile.name
         assert CARD[profile.source_id].home == f"https://{profile.host}"
-        assert CARD[profile.source_id].license_id == profile.scope.license
+        assert CARD[profile.source_id].license_id == profile.scope.document_license
 
 
 def test_tead_capture_reads_volume_pages_and_the_turkish_pdf(
