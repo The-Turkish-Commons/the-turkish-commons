@@ -51,6 +51,11 @@ BUILTIN_SOURCES: dict[str, str] = {
             "sportif_bakis",
             "nortis",
             "ated",
+            "aharde",
+            "atlantis",
+            "turmr",
+            "fsm",
+            "ibn_haldun",
         )
     },
     "mevzuat": "the_turkish_commons.sources.mevzuat",
@@ -67,6 +72,7 @@ BUILTIN_SOURCES: dict[str, str] = {
     "wikisource": "the_turkish_commons.sources.wikisource",
     "wikivoyage": "the_turkish_commons.sources.wikivoyage",
     "wiktionary": "the_turkish_commons.sources.wiktionary",
+    "zenodo": "the_turkish_commons.sources.zenodo",
 }
 """Source name -> module defining ``SOURCE``, or ``SOURCES`` (name -> spec) for a module that
 defines several sources (the journals)."""

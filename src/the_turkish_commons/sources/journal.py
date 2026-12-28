@@ -114,8 +114,20 @@ class JournalProfile:
 
     @property
     def license_name(self) -> LicenseName:
-        family, version = self.scope.license.removeprefix("CC-").lower().rsplit("-", 1)
-        return LicenseName(family, version)
+        return _license_name(self.scope.license)
+
+    def pdf_conflicts(self, text: str) -> list[str]:
+        """License statements in a PDF that fit none of the journal's licenses."""
+        conflicts, _supporting = pdf_license_conflicts(text, self.license_name)
+        if self.scope.stricter_license:
+            stricter, _ = pdf_license_conflicts(text, _license_name(self.scope.stricter_license))
+            conflicts = sorted(set(conflicts) & set(stricter))
+        return conflicts
+
+
+def _license_name(license_id: str) -> LicenseName:
+    family, version = license_id.removeprefix("CC-").lower().rsplit("-", 1)
+    return LicenseName(family, version)
 
 
 _CACHE_ONLY = "6cfef1df93bdfdf0c17b735d2bfe6344136e0936c9014eb12efd7bacb80a72bf"
@@ -341,14 +353,65 @@ PROFILES: Mapping[str, JournalProfile] = {
                 ),
             ),
         ),
+        # v0.2.4 (source-audit-v0.2.4.md): journals from the ttc-1000 source list.
+        _ojs(
+            "aharde",
+            "Uluslararası Ahıska Araştırmaları Dergisi (AHARDE)",
+            "aharde.com",
+            "/index.php/pub",
+            "https://aharde.com/index.php/pub/licensing",
+        ),
+        _ojs(
+            "atlantis",
+            "ATLANTİS Uluslararası Tarih Dergisi",
+            "atlantistarih.com",
+            "/index.php/pub",
+            "https://atlantistarih.com/index.php/pub/licensing",
+        ),
+        _ojs(
+            "turmr",
+            "Turkish Management Review",
+            "turmr.com",
+            "/index.php/turmr",
+            "https://turmr.com/index.php/turmr/licensing",
+        ),
+        # The article records and pages say CC BY 4.0; the site's license block links CC BY-SA
+        # 4.0 (with a CC BY badge). By the conflicting-signals rule the documents carry CC BY-SA
+        # 4.0 and go to the cc_by_sa subset. Its research section is "Araştırmalar ve
+        # İncelemeler"; the license block is on every page, the about page included.
+        _ojs(
+            "fsm",
+            "FSM İlmî Araştırmalar İnsan ve Toplum Bilimleri Dergisi",
+            "dergi.fsm.edu.tr",
+            "/index.php/ia/tr",
+            "https://dergi.fsm.edu.tr/index.php/ia/tr/about",
+            robots="994d2ec745ec4910894b1d6ea92a28b71f44d5929619a2bc4b6df4a18d8a4cd7",
+            scope=Scope(
+                stricter_license="CC-BY-SA-4.0",
+                research_sections=("Araştırmalar ve İncelemeler",),
+            ),
+        ),
+        # A4 of the v0.2.2 audit, left out then: its copyright notice gives a CC BY 4.0 badge
+        # and adds a "same license" (ShareAlike) condition. By the conflicting-signals rule the
+        # documents carry CC BY-SA 4.0 (cc_by_sa subset).
+        _ojs(
+            "ibn_haldun",
+            "İbn Haldun Çalışmaları",
+            "journal.ihu.edu.tr",
+            "/index.php/ihu1",
+            "https://journal.ihu.edu.tr/index.php/ihu1/copyrightNotice",
+            robots="96daae1f3b789bdca9f3ee27b8d31e947a5e40537d7cd69821e69c6b28de8c03",
+            scope=Scope(stricter_license="CC-BY-SA-4.0"),
+        ),
     )
 }
-"""Journals that passed the v0.2.2 and v0.2.3 source audits (``source-audit-v0.2.2.md``,
-``source-audit-v0.2.3.md``). Bilgi Dünyası
-answers article PDF requests with a bot check and is left out; İbn Haldun Çalışmaları (unclear
-license), Folklor/Edebiyat and Ankara Araştırmaları (no article-level license mark) failed the
-audit. TEAD has no OAI-PMH: its articles come from its volume pages, and its robots.txt address
-serves an HTML page with no rules (pinned as served)."""
+"""Journals that passed the v0.2.2, v0.2.3 and v0.2.4 source audits (``source-audit-v0.2.2.md``,
+``source-audit-v0.2.3.md``, ``source-audit-v0.2.4.md``). Bilgi Dünyası answers article PDF
+requests with a bot check and is left out; Folklor/Edebiyat and Ankara Araştırmaları (no
+article-level license mark) failed the audit. İbn Haldun Çalışmaları failed the v0.2.2 audit
+(conflicting license signals) and returns in v0.2.4 under CC BY-SA 4.0. TEAD has no OAI-PMH: its
+articles come from its volume pages, and its robots.txt address serves an HTML page with no rules
+(pinned as served)."""
 
 
 class JournalBlocked(RuntimeError):
@@ -753,7 +816,7 @@ class JournalReader(JsonlReader):
             "fetch_date": row["fetch_date"],
             "content_sha256": hashlib.sha256(pdf or page).hexdigest(),
             "rights_basis": "open_license",
-            "license": profile.scope.license,
+            "license": profile.scope.document_license,
             "license_evidence": profile.evidence,
             "attribution": None,
             "doc_type": "research_article",
@@ -792,7 +855,7 @@ class JournalReader(JsonlReader):
         except PdfRejected as error:
             return reject(error.reason, error.detail)
         whole = full_text(pages)
-        conflicts, _supporting = pdf_license_conflicts(whole, profile.license_name)
+        conflicts = profile.pdf_conflicts(whole)
         if conflicts:
             return reject("pdf_license_conflict", ", ".join(conflicts))
         statement = ai_generation_statement(whole)
