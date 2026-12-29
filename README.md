@@ -10,10 +10,11 @@ which terms it can be reused.
 
 > **Status:** releases are published on Hugging Face as
 > [the-turkish-commons/the-turkish-commons](https://huggingface.co/datasets/the-turkish-commons/the-turkish-commons);
-> **v0.2.4 (2026-12-28)** contains 2,079,133 documents and 219,666,582 words from 46 sources.
-> It adds four open-access Turkish academic journals and 19 open-access publications from Zenodo
-> (235 documents) to v0.2.3, and leaves the v0.2.3 documents unchanged.
-> See the release notes ([v0.2.4](docs/releases/v0.2.4.md), [v0.2.3](docs/releases/v0.2.3.md),
+> **v0.2.5 (2026-12-29)** contains 2,079,938 documents and 223,639,329 words from 47 sources.
+> It adds 805 open-access Turkish publications from Zenodo (about 4 million words) to v0.2.4, and
+> leaves the v0.2.4 documents unchanged.
+> See the release notes ([v0.2.5](docs/releases/v0.2.5.md), [v0.2.4](docs/releases/v0.2.4.md),
+> [v0.2.3](docs/releases/v0.2.3.md),
 > [v0.2.2](docs/releases/v0.2.2.md),
 > [v0.2.1](docs/releases/v0.2.1.md), [v0.2](docs/releases/v0.2.md)) and
 > the dataset card for details and limitations.
@@ -64,15 +65,16 @@ The sources of the current release:
 | 25 open-access Turkish academic journals (research articles and notes, full text from the article PDFs) | CC BY 4.0 | `cc_by` |
 | Araştırma Temelli Etkinlik Dergisi (ATED), an open-access education journal (research articles from 2021 on, full text from the article PDFs) | CC BY-SA 4.0 | `cc_by_sa` |
 | FSM İlmî Araştırmalar İnsan ve Toplum Bilimleri Dergisi (research articles, full text from the article PDFs; the stricter of its two license signals) | CC BY-SA 4.0 | `cc_by_sa` |
-| Zenodo, open-access Turkish publications (articles, books, reports and theses from their PDFs) | Each record's own license (CC0, CC BY or CC BY-SA) | By license |
+| Zenodo, open-access Turkish publications (articles, books, reports and theses from their PDFs; two reviewed lists, `zenodo_tr` and `zenodo_tr_2`) | Each record's own license (CC0, CC BY or CC BY-SA) | By license |
 
 See [OSS documentation](docs/oss-docs.md), [Fedora guides](docs/fedora-docs.md),
 [Wikivoyage](docs/wikivoyage.md), [Common Crawl](docs/commoncrawl.md),
 [open web sources](docs/open-web.md), [OpenStreetMap Wiki](docs/openstreetmap-wiki.md) and
 [open-access journals](docs/journals.md) and [Zenodo](docs/zenodo.md) for source-specific rules,
 and the source reviews for [v0.2.1](docs/source-audit-v0.2.1.md),
-[v0.2.2](docs/source-audit-v0.2.2.md), [v0.2.3](docs/source-audit-v0.2.3.md) and
-[v0.2.4](docs/source-audit-v0.2.4.md) for the sources added in those releases.
+[v0.2.2](docs/source-audit-v0.2.2.md), [v0.2.3](docs/source-audit-v0.2.3.md),
+[v0.2.4](docs/source-audit-v0.2.4.md) and [v0.2.5](docs/source-audit-v0.2.5.md) for the sources
+added in those releases.
 
 ## Repository layout
 
