@@ -53,23 +53,31 @@ export and its file download address only. No request goes to DergiPark or to a 
 ## Triage
 
 Before the build, the records' metadata was read through Zenodo's REST API (`/api/records/ID`),
-one request at a time, as for the v0.2.4 audit; the capture does not use the API. Of the first 624
-records read, all are open access under CC BY 4.0. Most are journal articles (522); the others are
-books, book sections, conference papers, theses, preprints and reports, and a few types the source
-does not take: whole journal issues (11), "other" (13) and records with no subtype (8), which the
-type gate rejects (`resource_type`). Eleven records give English as their language, which the
-language gate rejects. Many articles come from journals that deposit their own issues on Zenodo
-(Theosophia, MAS Journal of Applied Sciences, ISPEC, Chronicles of Precision Medical Researchers
-and others); a few are from journals that are already TTC sources (AHARDE, Nesir, Türk Dünyası ve
-Türkçe Öğretimi), and the release's deduplication against v0.2.4 keeps the copies already
-published.
+one request at a time, as for the v0.2.4 audit; the capture does not use the API. All 1,030 records
+are open access under CC BY 4.0. Most are journal articles (886); the others are book sections,
+books, conference papers, theses, reports, preprints and technical notes, and 35 records of types
+the source does not take: "other" (15), whole journal issues (11), no subtype (8) and a peer
+review (1). Many articles come from journals that deposit their own issues on Zenodo (Theosophia,
+MAS Journal of Applied Sciences, ISPEC, Chronicles of Precision Medical Researchers and others); a
+few are from journals that are already TTC sources (AHARDE, Nesir, Türk Dünyası ve Türkçe
+Öğretimi).
 
-Five of these records hold two PDFs. One holds a Turkish and an English version, and the list names the
-Turkish one. The other four hold two slightly different copies of the same article with no sign of
-which is final; the list names neither, so the gate leaves them out (`several_pdfs`).
+Six records hold two PDFs. One holds a Turkish and an English version, and the list names the
+Turkish one. The other five hold two different copies of one article with no sign of which is
+final; the list names neither, so the gate leaves them out (`several_pdfs`).
 
 ## Build and review
 
-`scripts/prepare-v025.py` builds the release on the processing host and stops before anything is
-uploaded. Its outcome is recorded here after the build, with the participant data review
-(`scripts/scan-participants.py`).
+`scripts/prepare-v025.py` built the release on the processing host on 2026-12-29 at pipeline
+revision `ffa6927`. The capture kept 978 records in scope and rejected 47 by type and 5 with two
+PDFs. The type rejections include the 12 theses on the list: Zenodo's ID for the type it shows as
+"Thesis" is `publication-dissertation`, which the source did not list (it does from the next list
+on). Of the 978, the reader rejected 84 (36 garbled text layers, 28 PDFs whose text states all
+rights reserved or an NC or ND license, 19 without a text layer, 1 too short), the quality and
+language steps removed 64, and 25 were already in v0.2.4. The release holds 805 documents and
+3,972,747 words, all under CC BY 4.0 ([release notes](releases/v0.2.5.md)).
+
+`scripts/scan-participants.py` read the 805 documents for participant data. Ten had a finding:
+six name historical or public figures with their years, or a story signed "Anonim"; three are
+published case reports that give only a patient's age and sex; one is a false match. The project
+owner decided on 2026-12-29 to keep all ten.
