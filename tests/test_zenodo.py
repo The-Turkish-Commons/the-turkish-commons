@@ -334,3 +334,88 @@ def test_zenodo_is_a_registered_source_with_a_card_entry() -> None:
     assert spec.source_id({"robots_file": "robots.txt"}) == "zenodo_tr"
     assert spec.license_page is None  # each record is its own license evidence
     assert CARD["zenodo_tr"].home == "https://zenodo.org"
+
+
+# -- second list (v0.2.5) -------------------------------------------------------------------
+
+
+def read_as(tmp_path: Path, rows: list[dict[str, Any]], source_id: str) -> list[Any]:
+    raw = tmp_path / "raw"
+    raw.mkdir()
+    (raw / "robots.txt").write_bytes(ROBOTS)
+    (raw / "a.jsonl").write_text("".join(json.dumps(item) + "\n" for item in rows))
+    paths = tmp_path / "paths.txt"
+    paths.write_text("a.jsonl\n")
+    reader = ZenodoReader(raw, paths, "robots.txt", "2026-12-29", source_id=source_id)
+    return list(reader.read_file("a.jsonl"))
+
+
+def test_each_record_list_is_a_source_of_its_own() -> None:
+    from the_turkish_commons.card import SOURCES as CARD
+
+    spec = get_source("zenodo")
+    options = {"robots_file": "robots.txt", "source_id": "zenodo_tr_2"}
+    spec.check_options(options)
+    assert spec.source_id(options) == "zenodo_tr_2"
+    assert spec.source_id({"robots_file": "robots.txt"}) == "zenodo_tr"
+    with pytest.raises(ValueError, match="source_id"):
+        spec.source_id({"robots_file": "robots.txt", "source_id": "zenodo_other"})
+    assert set(zenodo.SOURCE_IDS) <= set(CARD)
+    assert "CC-BY-SA-4.0" in CARD["zenodo_tr_2"].other_license_ids
+
+
+def test_reader_refuses_an_unknown_source_id(tmp_path: Path) -> None:
+    with pytest.raises(ValueError, match="source_id"):
+        read_as(tmp_path, [], "zenodo_other")
+
+
+def test_second_list_documents_carry_their_source(tmp_path: Path) -> None:
+    (tmp_path / "second").mkdir()
+    rows = [row("101", record("101"), article_pdf())]
+    kept = read_as(tmp_path / "second", rows, "zenodo_tr_2")[0]
+    assert REJECTION_KEY not in kept.metadata
+    assert kept.metadata["source_id"] == "zenodo_tr_2"
+    assert kept.id != read(tmp_path, rows)[0].id
+
+
+SA = "This work is licensed under a Creative Commons Attribution-ShareAlike 4.0 License."
+NC_SA = (
+    "This work is licensed under a Creative Commons Attribution-NonCommercial-ShareAlike 4.0 "
+    "License."
+)
+
+
+def test_second_list_takes_the_stricter_license(tmp_path: Path) -> None:
+    rows = [
+        row("201", record("201"), article_pdf(SA)),
+        row("202", record("202"), article_pdf(NC_SA)),
+        row("203", record("203"), article_pdf(SA + " All rights reserved.")),
+        row("204", record("204", rights=("cc-by-3.0",)), article_pdf(SA)),
+        row("205", record("205", rights=("cc-by-sa-4.0",)), article_pdf(SA)),
+    ]
+    documents = read_as(tmp_path, rows, "zenodo_tr_2")
+    outcome = {
+        doc.metadata["source_doc_id"]: (
+            (doc.metadata.get(REJECTION_KEY) or {}).get("reason"),
+            doc.metadata["license"],
+        )
+        for doc in documents
+    }
+    assert outcome["201"] == (None, "CC-BY-SA-4.0")
+    assert outcome["202"][0] == "pdf_license_conflict"
+    assert outcome["203"][0] == "pdf_license_conflict"
+    assert outcome["204"][0] == "pdf_license_conflict"  # only CC BY 4.0 records
+    assert outcome["205"] == (None, "CC-BY-SA-4.0")
+
+
+def test_first_list_keeps_the_rule_it_was_built_with(tmp_path: Path) -> None:
+    document = read(tmp_path, [row("201", record("201"), article_pdf(SA))])[0]
+    assert document.metadata[REJECTION_KEY]["reason"] == "pdf_license_conflict"
+
+
+def test_the_reviewed_lists_parse_and_do_not_overlap() -> None:
+    configs = Path(__file__).resolve().parents[1] / "configs"
+    first = {item.id for item in read_record_list(configs / "zenodo-records-v0.2.4.txt")}
+    second = read_record_list(configs / "zenodo-records-v0.2.5.txt")
+    assert len(second) == 1030
+    assert not first & {item.id for item in second}

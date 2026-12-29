@@ -22,6 +22,10 @@ The PDF fields are null when the record failed a gate. ``--resume`` continues an
 capture. ``ZenodoReader`` re-applies every gate and reads the PDF with ``core.pdf``, under the
 license of the record itself: each document carries its record's license, the record page as
 ``license_evidence`` and the SHA-256 of the captured record as ``license_snapshot_sha256``.
+
+Each reviewed record list is a source of its own (``SOURCE_IDS``, chosen with the ``source_id``
+option), because an additive release adds only sources its parent does not have
+(``incremental.py``): ``zenodo_tr`` holds the v0.2.4 list, ``zenodo_tr_2`` the v0.2.5 list.
 """
 
 from __future__ import annotations
@@ -83,6 +87,18 @@ from the_turkish_commons.sources.journal import MIN_BODY_CHARS
 from the_turkish_commons.sources.registry import SourceInputs, SourceSpec
 
 SOURCE_ID = "zenodo_tr"
+"""The source of the first record list (v0.2.4), and the default."""
+SOURCE_IDS: Mapping[str, str] = {
+    "zenodo_tr": "the v0.2.4 list: the Zenodo publications of the ttc-1000 source list",
+    "zenodo_tr_2": "the v0.2.5 list: the TTC-ready Zenodo publications of the ttc-policy list",
+}
+"""The Zenodo sources, one per reviewed record list (``docs/zenodo.md``)."""
+STRICTER_SOURCES: frozenset[str] = frozenset({"zenodo_tr_2"})
+"""Sources that apply the content policy's conflicting-signals rule to their documents: a CC BY
+4.0 record whose PDF states CC BY-SA 4.0 (and nothing else that TTC does not accept) is kept
+under CC BY-SA 4.0. The v0.2.4 source keeps the rule it was built with (such a PDF is rejected)."""
+STRICTER_FROM = "CC-BY-4.0"
+STRICTER_LICENSE = "CC-BY-SA-4.0"
 ROBOTS_SHA256 = "56e9fc51dcc0170c0cea188ef1f8d8906e1123f5a061a68d17d3067b781b04da"
 """zenodo.org/robots.txt as reviewed on 2026-12-28: ``/api``, ``/search`` and record previews
 closed to every crawler (``/api/records/*/files`` open), ``Crawl-delay: 10``, no AI opt-out."""
@@ -352,11 +368,20 @@ class ZenodoReader(JsonlReader):
     name = "ttc:zenodo"
 
     def __init__(
-        self, raw_dir: str | Path, paths_file: str | Path, robots_file: str, snapshot: str
+        self,
+        raw_dir: str | Path,
+        paths_file: str | Path,
+        robots_file: str,
+        snapshot: str,
+        source_id: str = SOURCE_ID,
     ) -> None:
         super().__init__(
             str(raw_dir), paths_file=str(paths_file), compression="infer", add_file_path=False
         )
+        if source_id not in SOURCE_IDS:
+            raise ValueError(f"source_id must be one of {sorted(SOURCE_IDS)}")
+        self.source_id = source_id
+        self.stricter = source_id in STRICTER_SOURCES
         self.snapshot = snapshot
         robots_path = Path(raw_dir) / robots_file
         if robots_path.is_symlink() or not robots_path.is_file():
@@ -389,7 +414,7 @@ class ZenodoReader(JsonlReader):
         except (ValueError, binascii.Error) as error:
             raise ValueError(f"{source_doc_id}: malformed capture row") from error
         metadata: dict[str, Any] = {
-            "source_id": SOURCE_ID,
+            "source_id": self.source_id,
             "source_doc_id": source_doc_id,
             "url": record_url(source_doc_id),
             "title": None,
@@ -407,7 +432,9 @@ class ZenodoReader(JsonlReader):
             "lang_score": None,
             "lid_score": None,
         }
-        document = Document(text="", id=document_id(SOURCE_ID, source_doc_id), metadata=metadata)
+        document = Document(
+            text="", id=document_id(self.source_id, source_doc_id), metadata=metadata
+        )
         self.stat_update("records_seen")
 
         def reject(reason: str, detail: str | None = None) -> Document:
@@ -448,6 +475,13 @@ class ZenodoReader(JsonlReader):
             return reject(error.reason, error.detail)
         whole = full_text(pages)
         conflicts, _supporting = pdf_license_conflicts(whole, license_name(record.license))
+        if conflicts and self.stricter and record.license == STRICTER_FROM:
+            stricter, _ = pdf_license_conflicts(whole, license_name(STRICTER_LICENSE))
+            if not set(conflicts) & set(stricter):
+                # Every statement is CC BY 4.0 or CC BY-SA 4.0: the stricter license applies.
+                conflicts = []
+                metadata["license"] = STRICTER_LICENSE
+                self.stat_update("stricter_license")
         if conflicts:
             return reject("pdf_license_conflict", ", ".join(conflicts))
         statement = ai_generation_statement(whole)
@@ -472,8 +506,21 @@ def _robots_file(options: Mapping[str, Any]) -> str:
     return value
 
 
+def _source_id(options: Mapping[str, Any]) -> str:
+    value = options.get("source_id", SOURCE_ID)
+    if value not in SOURCE_IDS:
+        raise ValueError(f"source_id must be one of {sorted(SOURCE_IDS)}")
+    return str(value)
+
+
 def _build_reader(inputs: SourceInputs, options: Mapping[str, Any]) -> ZenodoReader:
-    return ZenodoReader(inputs.raw_dir, inputs.paths_file, _robots_file(options), inputs.snapshot)
+    return ZenodoReader(
+        inputs.raw_dir,
+        inputs.paths_file,
+        _robots_file(options),
+        inputs.snapshot,
+        source_id=_source_id(options),
+    )
 
 
 def _filters(options: Mapping[str, Any]) -> Sequence[Any]:
@@ -485,10 +532,11 @@ def _filters(options: Mapping[str, Any]) -> Sequence[Any]:
 SOURCE = SourceSpec(
     name="zenodo",
     description="Open-access Turkish publications on Zenodo (PDF full text, per-record license)",
-    source_id=lambda _options: SOURCE_ID,
+    source_id=_source_id,
     build_reader=_build_reader,
     filters=_filters,
     flag_steps=frozenset({"fineweb_quality", "gopher_quality"}),
     side_inputs=lambda options: frozenset({_robots_file(options)}),
     required_options=frozenset({"robots_file"}),
+    optional_options=frozenset({"source_id"}),
 )
