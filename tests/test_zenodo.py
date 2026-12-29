@@ -113,6 +113,7 @@ def test_parse_record_reads_the_facts() -> None:
         ({}, None, None),
         ({"rights": ("cc-zero",)}, None, None),
         ({"resource": "publication-book"}, None, None),
+        ({"resource": "publication-dissertation"}, None, None),
         ({"rights": ("cc-by-nc-4.0",)}, None, "license"),
         ({"rights": ("cc-by-4.0", "cc-by-sa-4.0")}, None, "license"),
         ({"rights": ("mit",)}, None, "license"),
@@ -419,3 +420,8 @@ def test_the_reviewed_lists_parse_and_do_not_overlap() -> None:
     second = read_record_list(configs / "zenodo-records-v0.2.5.txt")
     assert len(second) == 1030
     assert not first & {item.id for item in second}
+
+
+def test_a_zenodo_thesis_is_a_thesis() -> None:
+    facts = parse_record(record(resource="publication-dissertation"))
+    assert facts.doc_type == "thesis"
