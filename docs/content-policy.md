@@ -125,6 +125,15 @@ Excluded sources: Wikiquote (copyrighted quotations), Wikinews (news), Common Vo
 (platform terms and provenance concerns), parliamentary proceedings (FSEK Art. 32 limits reuse to
 news reporting).
 
+DergiPark (`dergipark.org.tr`, the Turkish journal platform run by TÜBİTAK ULAKBİM) is excluded too.
+Decision of the project owner, 2026-12-29. DergiPark's robots.txt sets out rules for automated
+tools: search is for individual queries made on behalf of a user, not for bulk harvesting, crawling
+or archiving; requests go one at a time, at most one every two seconds; and full-text PDFs are not
+to be bulk downloaded. Building a corpus is bulk harvesting, so TTC sends DergiPark no requests for
+corpus work and takes no full text from it, even of articles under an accepted CC license, and
+DergiPark is not planned as a direct source. A journal whose articles are only on DergiPark fails
+the source audit for that reason.
+
 ## Software and copyleft licenses
 
 Text under a software license or a copyleft license is not included for now:
