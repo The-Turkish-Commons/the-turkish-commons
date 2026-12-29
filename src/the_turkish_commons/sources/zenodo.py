@@ -293,6 +293,7 @@ def capture_zenodo(
                     break
                 row, reason = _capture_record(fetcher, item, fetch_date)
                 decisions.write(json.dumps({"id": item.id, "reason": reason}) + "\n")
+                decisions.flush()
                 counts[reason or "in_scope"] = counts.get(reason or "in_scope", 0) + 1
                 with (
                     articles.open("ab") as raw,

@@ -40,9 +40,11 @@ DOC_TYPES: Mapping[str, str] = {
     "publication-workingpaper": "report",
     "publication-deliverable": "report",
     "publication-thesis": "thesis",
+    "publication-dissertation": "thesis",
 }
-"""Zenodo resource types in scope, with the ``doc_type`` their documents get. Other types
-(datasets, software documentation, patents, proposals, "other") are out of scope
+"""Zenodo resource types in scope, with the ``doc_type`` their documents get. Zenodo's ID for
+the type it shows as "Thesis" is ``publication-dissertation``. Other types (datasets, software
+documentation, patents, proposals, whole journal issues, "other") are out of scope
 (``resource_type``)."""
 
 

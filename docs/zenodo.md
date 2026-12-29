@@ -68,7 +68,8 @@ The reader re-applies every gate.
   (`not_open`).
 - **Type:** the resource type must be a publication: article, preprint, book, book section,
   conference paper or proceedings, report, technical note, working paper, deliverable or thesis
-  (`resource_type`). Datasets, software, posters, presentations, proposals and "other" are out.
+  (`resource_type`). Zenodo's ID for a thesis is `publication-dissertation`; v0.2.5 rejected its
+  12 theses for want of that ID, which later lists take. Datasets, software, posters, presentations, proposals and "other" are out.
 - **License:** above (`license`, `pdf_license_conflict`).
 - **Language:** when the record gives languages, Turkish (`tur`) must be among them (`language`);
   the language identification step still runs on the text.
