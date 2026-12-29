@@ -429,6 +429,23 @@ SOURCES = {
         ),
         other_license_ids=("CC0-1.0", "CC-BY-SA-4.0", "CC-BY-3.0", "CC-BY-SA-3.0"),
     ),
+    "zenodo_tr_2": SourceInfo(
+        name="Zenodo (open-access Turkish publications, second list)",
+        home="https://zenodo.org",
+        license="CC BY 4.0 (per record)",
+        license_id="CC-BY-4.0",
+        doc="zenodo.md",
+        notes=(
+            "The second reviewed list of Zenodo records (v0.2.5), read like `zenodo_tr`: each "
+            "document carries the license of its own record (`license`), the record page as "
+            "`license_evidence` and the SHA-256 of the record as captured as "
+            "`license_snapshot_sha256`. PDFs whose text states an NC or ND license, another "
+            "license, or all rights reserved, are left out.",
+            "Where a CC BY 4.0 record's PDF states CC BY-SA 4.0, the document carries CC BY-SA "
+            "4.0 and is in the `cc_by_sa` subset (content policy, conflicting license signals).",
+        ),
+        other_license_ids=("CC0-1.0", "CC-BY-SA-4.0", "CC-BY-3.0", "CC-BY-SA-3.0"),
+    ),
 }
 
 SUBSETS: Mapping[str, str] = {
