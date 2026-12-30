@@ -96,6 +96,9 @@ license (`license_id`). CC licenses ask that a copy or the address of the licens
 documents, so the card links the legal text of every open license, in the sources table and once
 more under "Licenses and attribution". The addresses come from the license allow-list
 (`LicenseRule.license_url` in `core.licenses`); an open license cannot be added there without one.
+"Licenses and attribution" opens with the compilation license, CC BY-SA 4.0, and the attribution
+line of the release (`card.attribution_line`); see
+[Compilation license](content-policy.md#compilation-license).
 
 ## Publishing
 

@@ -286,7 +286,40 @@ information block and the names, ages and places of fieldwork informants; see [p
 ## Publication
 
 Datasets are published as separate configurations by rights basis and license (for example
-`pd_official`, `cc_by`, `cc_by_sa`), so that share-alike terms bind only their own subset.
+`pd_official`, `cc_by`, `cc_by_sa`), so that the share-alike terms of the documents bind only their
+own subset. The compilation layer is CC BY-SA 4.0 as a whole (see
+[Compilation license](#compilation-license)).
+
+## Compilation license
+
+Decision of the project owner, 2026-12-30 (policy v0.19 §6.2), for every release.
+
+- **Scope:** the compilation of The Turkish Commons (the selection and arrangement of the
+  documents, and any database right under FSEK Additional Art. 8), the dataset card TTC writes and
+  the provenance records.
+- **License:** [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/legalcode).
+- **Attribution:** "The Turkish Commons (vX.Y),
+  https://huggingface.co/datasets/the-turkish-commons/the-turkish-commons, CC BY-SA 4.0", with
+  the release name in place of vX.Y.
+- **Documents keep their own licenses:** `cc_by` documents their CC BY license, `cc_by_sa`
+  documents their CC BY-SA license, `pd_official` documents the public domain or FSEK Art. 31. The
+  compilation license adds no conditions to the documents and claims no rights in public-domain or
+  official texts. The code stays under the Apache License 2.0.
+- **Why one license:** TTC is not the rights holder of the documents, and CC BY and CC BY-SA forbid
+  imposing further restrictions on recipients, so an NC license or a "commercial use only for TTC"
+  condition is not possible. A compilation that contains `cc_by_sa` documents can in practice only
+  be licensed under CC BY-SA 4.0 (Section 4(b)), and a single license was chosen for the whole
+  compilation.
+- **Cost:** whoever redistributes `cc_by` or `pd_official` documents as a substantial part of the
+  compilation shares that compilation layer under CC BY-SA 4.0. Single documents, and text taken
+  from their sources, are not bound by this.
+- **Limits (not legal advice):** it is unclear whether TTC holds a right in the compilation under
+  FSEK Art. 6 or Additional Art. 8; without one, the license has no basis at this layer. The
+  attribution condition arises when the material is shared; it most likely does not reach someone
+  who only trains a model on the data without redistributing it.
+- **Where it is stated:** `ttc release` writes the compilation license and the attribution line
+  into the "Licenses and attribution" section of the dataset card; the card's YAML keeps
+  `license: other`, because the documents are mixed-licensed.
 
 ## Takedown
 
