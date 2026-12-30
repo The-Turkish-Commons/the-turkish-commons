@@ -139,9 +139,20 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) for conventions.
 ## License
 
 - **Code:** [Apache License 2.0](LICENSE). Redistributions must keep the [NOTICE](NOTICE) file.
-- **Datasets:** each subset carries the license of its sources (for example CC BY-SA 4.0 for the
-  `cc_by_sa` subset). Dataset licenses are documented on each dataset card, which `ttc release`
-  writes with the release (see [docs/release.md](docs/release.md)).
+- **Compilation:** the compilation of The Turkish Commons (the selection and arrangement of the
+  documents, and any database right in them), the dataset card and the provenance records are
+  licensed under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/legalcode), in
+  every release. Attribute it as: "The Turkish Commons (vX.Y),
+  https://huggingface.co/datasets/the-turkish-commons/the-turkish-commons, CC BY-SA 4.0", with the
+  release name in place of vX.Y.
+- **Documents:** each document keeps its own license or legal status, and each subset carries the
+  license of its sources (CC BY for `cc_by`, CC BY-SA for `cc_by_sa`, public domain or FSEK Art. 31
+  for `pd_official`). The compilation license adds no conditions to the documents and claims no
+  rights in public-domain or official texts. Dataset licenses are documented on each dataset card,
+  which `ttc release` writes with the release (see [docs/release.md](docs/release.md)).
+
+See [Compilation license](docs/content-policy.md#compilation-license) in the content policy for the
+scope, the reasons and the limits.
 
 ## Takedown requests
 

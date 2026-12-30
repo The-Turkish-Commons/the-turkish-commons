@@ -13,7 +13,7 @@ import pyarrow as pa
 import pyarrow.parquet as pq
 import pytest
 
-from the_turkish_commons.card import SOURCES, dataset_card
+from the_turkish_commons.card import SOURCES, _license_texts, attribution_line, dataset_card
 from the_turkish_commons.cli import main
 from the_turkish_commons.core.licenses import license_rule
 from the_turkish_commons.core.release import keep_order, text_key, titled_text
@@ -272,6 +272,37 @@ def test_dataset_card_links_the_license_texts(tmp_path: Path, processed: Path) -
     # The license section names each license text once, in the order of the sources.
     assert f"License texts: {by_fr}, {by_sa}. Give the license" in card
     assert "The documents differ from their sources" in card
+
+
+def test_dataset_card_states_the_compilation_license(tmp_path: Path, processed: Path) -> None:
+    record = build_release(processed, tmp_path / "out", name="v0.1").record
+    card = dataset_card(record)
+    line = (
+        "The Turkish Commons (v0.1), "
+        "https://huggingface.co/datasets/the-turkish-commons/the-turkish-commons, CC BY-SA 4.0"
+    )
+    assert attribution_line("v0.1") == line
+    section = card.split("## Licenses and attribution\n", 1)[1].split("\n## ", 1)[0]
+    # The compilation license and the attribution line open the section.
+    assert section.startswith(
+        "\nThe Turkish Commons as a compilation (the selection and arrangement of the documents"
+    )
+    assert (
+        "licensed under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/legalcode), "
+        "in every release. Attribute it as:\n\n> " + line + "\n"
+    ) in section
+    assert "Each document keeps its own license or legal status" in section
+    assert "[Apache License 2.0](" in section
+    # The documents keep mixed licenses, so the YAML license stays `other`.
+    assert "\nlicense: other\n" in card
+
+
+def test_license_texts_name_each_license_by_its_id() -> None:
+    texts = dict(_license_texts([{"source_id": "zenodo_tr"}]))
+    # Zenodo records may carry CC0: its text is named CC0 1.0, not the source's CC BY label.
+    assert texts["CC0 1.0"] == "https://creativecommons.org/publicdomain/zero/1.0/legalcode"
+    assert texts["CC BY 4.0"] == "https://creativecommons.org/licenses/by/4.0/legalcode"
+    assert "CC BY 4.0 (per record)" not in texts
 
 
 def test_dataset_card_loading(tmp_path: Path, processed: Path) -> None:

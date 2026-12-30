@@ -22,6 +22,18 @@ DOCS = f"{REPOSITORY}/blob/main/docs"
 HUB_DATASET = "the-turkish-commons/the-turkish-commons"
 """The dataset repository on the Hugging Face Hub (decision F2-7)."""
 
+COMPILATION_LICENSE = "CC-BY-SA-4.0"
+"""The license of the compilation, the dataset card and the provenance records, in every release
+(content policy, compilation license)."""
+
+
+def attribution_line(name: str) -> str:
+    """How to attribute the compilation of release ``name``, for example ``v0.2.6``."""
+    return (
+        f"The Turkish Commons ({name}), https://huggingface.co/datasets/{HUB_DATASET}, "
+        f"{_cc_name(COMPILATION_LICENSE)}"
+    )
+
 
 @dataclass(frozen=True)
 class SourceInfo:
@@ -644,6 +656,8 @@ def dataset_card(record: Mapping[str, Any]) -> str:
         "",
         "## Licenses and attribution",
         "",
+        *_compilation_lines(str(record["name"])),
+        "",
         "Every document carries its `license`, the address of the license's text "
         "(`license_url`), `license_evidence` and, where the license asks for it, its "
         "`attribution`. When you redistribute documents of the `cc_by` or `cc_by_sa` "
@@ -902,6 +916,29 @@ def _citation(record: Mapping[str, Any]) -> list[str]:
     ]
 
 
+def _compilation_lines(name: str) -> list[str]:
+    """The compilation license and how to attribute the release."""
+    rule = license_rule(COMPILATION_LICENSE)
+    license_name = _cc_name(COMPILATION_LICENSE)
+    linked = f"[{license_name}]({rule.license_url})" if rule and rule.license_url else license_name
+    return [
+        "The Turkish Commons as a compilation (the selection and arrangement of the documents, "
+        "and any database right in them), this dataset card and the provenance records are "
+        f"licensed under {linked}, in every release. Attribute it as:",
+        "",
+        f"> {attribution_line(name)}",
+        "",
+        "Each document keeps its own license or legal status: `cc_by` documents their CC BY "
+        "license, `cc_by_sa` documents their CC BY-SA license, and `pd_official` documents the "
+        "public domain or Article 31 of the Turkish Copyright Law (FSEK). The compilation "
+        "license adds no conditions to the documents and claims no rights in public-domain or "
+        "official texts. Whoever redistributes the compilation, or a substantial part of it, "
+        f"shares that compilation layer under {license_name}; single documents, and text taken "
+        "from their sources, keep only their own terms. The code that builds the dataset is "
+        f"licensed under the [Apache License 2.0]({REPOSITORY}/blob/main/LICENSE).",
+    ]
+
+
 def _published(subsets: Mapping[str, Mapping[str, int]]) -> list[str]:
     """The subsets that have documents, sorted."""
     return sorted(subset for subset, counts in subsets.items() if counts["documents"])
@@ -972,9 +1009,19 @@ def _license_texts(sources: list[Mapping[str, Any]]) -> list[tuple[str, str]]:
             rule = license_rule(license_id)
             if license_id in texts or rule is None or not rule.license_url:
                 continue
-            name = _cc_name(license_id) if license_id.startswith("CC-") else info.license
-            texts[license_id] = (name, rule.license_url)
+            texts[license_id] = (_license_name(license_id, info), rule.license_url)
     return list(texts.values())
+
+
+def _license_name(license_id: str, info: SourceInfo) -> str:
+    """The name of a license, from its ID, or the source's own name for it."""
+    if license_id == "CC0-1.0":
+        return "CC0 1.0"
+    if license_id == CC_BY_2_0_FR:
+        return "CC BY 2.0 FR"
+    if license_id.startswith("CC-"):
+        return _cc_name(license_id)
+    return info.license
 
 
 def _cc_name(license_id: str) -> str:
