@@ -1,4 +1,4 @@
-# Zenodo publications (v0.2.4, v0.2.5)
+# Zenodo publications (v0.2.4, v0.2.5, v0.2.6)
 
 Open-access Turkish publications deposited on [Zenodo](https://zenodo.org), read from each
 record's own PDF. The records come from reviewed lists; the capture and the reader apply every
@@ -9,6 +9,7 @@ additive release adds only sources that its parent does not have (`release.md`):
 |---|---|---|
 | `zenodo_tr` | `configs/zenodo-records-v0.2.4.txt`: the 56 Zenodo publications of the ttc-1000 source list ([source-audit-v0.2.4.md](source-audit-v0.2.4.md)) | v0.2.4 |
 | `zenodo_tr_2` | `configs/zenodo-records-v0.2.5.txt`: the TTC-ready Zenodo publications of the ttc-policy source list ([source-audit-v0.2.5.md](source-audit-v0.2.5.md)) | v0.2.5 |
+| `zenodo_tr_3` | `configs/zenodo-records-v0.2.6.txt`: the TTC-ready Zenodo publications of the ttc-v026 source list ([source-audit-v0.2.6.md](source-audit-v0.2.6.md)) | v0.2.6 |
 
 A run names its source with the `source_id` option (`zenodo_tr` when it names none).
 Code: `sources.zenodo` (capture and reader), `core.zenodo` (record facts and gates), `core.pdf`.
@@ -23,7 +24,7 @@ NC or ND term, or "all rights reserved" / "tüm hakları saklıdır" is rejected
 (`pdf_license_conflict`, `pdf.md`), which is where most books on Zenodo fail: they are deposited
 under CC BY with a publisher's copyright page inside.
 
-`zenodo_tr_2` applies the content policy's rule for conflicting license signals
+`zenodo_tr_2` and `zenodo_tr_3` apply the content policy's rule for conflicting license signals
 ([content-policy.md](content-policy.md)): when a CC BY 4.0 record's PDF states CC BY-SA 4.0, and
 nothing in it states a license that TTC does not accept or "all rights reserved", the document
 carries CC BY-SA 4.0 and goes to the `cc_by_sa` subset. Any other disagreement still rejects the
@@ -92,7 +93,8 @@ from its resource type: `research_article`, `preprint`, `book`, `book_section`, 
 
 ## Runs
 
-`configs/zenodo_tr.toml` (`zenodo_tr`) and `configs/zenodo_tr_2.toml` (`zenodo_tr_2`) run the
-source on a capture; the robots.txt copy goes in `data/robots/`. `scripts/prepare-v024.py` and
-`scripts/prepare-v025.py` fetch robots.txt, check it against the reviewed copy, capture the
-listed records and run the source as part of the v0.2.4 and v0.2.5 candidates.
+`configs/zenodo_tr.toml` (`zenodo_tr`), `configs/zenodo_tr_2.toml` (`zenodo_tr_2`) and
+`configs/zenodo_tr_3.toml` (`zenodo_tr_3`) run the source on a capture; the robots.txt copy goes in
+`data/robots/`. `scripts/prepare-v024.py`, `scripts/prepare-v025.py` and `scripts/prepare-v026.py`
+fetch robots.txt, check it against the reviewed copy, capture the listed records and run the
+source as part of the v0.2.4, v0.2.5 and v0.2.6 candidates.

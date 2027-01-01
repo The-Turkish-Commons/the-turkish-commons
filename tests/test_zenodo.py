@@ -363,6 +363,10 @@ def test_each_record_list_is_a_source_of_its_own() -> None:
         spec.source_id({"robots_file": "robots.txt", "source_id": "zenodo_other"})
     assert set(zenodo.SOURCE_IDS) <= set(CARD)
     assert "CC-BY-SA-4.0" in CARD["zenodo_tr_2"].other_license_ids
+    third = {"robots_file": "robots.txt", "source_id": "zenodo_tr_3"}
+    spec.check_options(third)
+    assert spec.source_id(third) == "zenodo_tr_3"
+    assert "CC-BY-SA-4.0" in CARD["zenodo_tr_3"].other_license_ids
 
 
 def test_reader_refuses_an_unknown_source_id(tmp_path: Path) -> None:
@@ -409,6 +413,22 @@ def test_second_list_takes_the_stricter_license(tmp_path: Path) -> None:
     assert outcome["205"] == (None, "CC-BY-SA-4.0")
 
 
+def test_third_list_takes_the_stricter_license_and_its_own_ids(tmp_path: Path) -> None:
+    rows = [
+        row("301", record("301"), article_pdf(SA)),
+        row("302", record("302"), article_pdf(NC_SA)),
+    ]
+    (tmp_path / "third").mkdir()
+    kept, rejected = read_as(tmp_path / "third", rows, "zenodo_tr_3")
+    assert kept.metadata["source_id"] == "zenodo_tr_3"
+    assert kept.metadata["license"] == "CC-BY-SA-4.0"
+    assert REJECTION_KEY not in kept.metadata
+    assert rejected.metadata[REJECTION_KEY]["reason"] == "pdf_license_conflict"
+    (tmp_path / "second").mkdir()
+    second = read_as(tmp_path / "second", rows[:1], "zenodo_tr_2")[0]
+    assert kept.id != second.id
+
+
 def test_first_list_keeps_the_rule_it_was_built_with(tmp_path: Path) -> None:
     document = read(tmp_path, [row("201", record("201"), article_pdf(SA))])[0]
     assert document.metadata[REJECTION_KEY]["reason"] == "pdf_license_conflict"
@@ -420,6 +440,9 @@ def test_the_reviewed_lists_parse_and_do_not_overlap() -> None:
     second = read_record_list(configs / "zenodo-records-v0.2.5.txt")
     assert len(second) == 1030
     assert not first & {item.id for item in second}
+    third = read_record_list(configs / "zenodo-records-v0.2.6.txt")
+    assert len(third) == 11318
+    assert not (first | {item.id for item in second}) & {item.id for item in third}
 
 
 def test_a_zenodo_thesis_is_a_thesis() -> None:
