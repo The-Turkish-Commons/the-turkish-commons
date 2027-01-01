@@ -46,9 +46,9 @@ takes the stricter one, CC BY-SA, and puts the documents in the `cc_by_sa` subse
 the CC BY-SA terms also meets those of CC BY. The rule does not apply when any of the signals is
 NC, ND, "all rights reserved" or any other license that is not accepted: the source, or the
 document, is then left out as before. Each source that uses the rule names it in its profile and
-on the dataset card (`journals.md`). From v0.2.5 the Zenodo source of the second record list,
-`zenodo_tr_2`, applies it to each document: a CC BY 4.0 record whose PDF states CC BY-SA 4.0
-(`zenodo.md`).
+on the dataset card (`journals.md`). From v0.2.5 the Zenodo sources of the second and later
+record lists (`zenodo_tr_2`, `zenodo_tr_3`) apply it to each document: a CC BY 4.0 record whose PDF
+states CC BY-SA 4.0 (`zenodo.md`).
 
 ## News
 

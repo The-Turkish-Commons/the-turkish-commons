@@ -25,7 +25,8 @@ license of the record itself: each document carries its record's license, the re
 
 Each reviewed record list is a source of its own (``SOURCE_IDS``, chosen with the ``source_id``
 option), because an additive release adds only sources its parent does not have
-(``incremental.py``): ``zenodo_tr`` holds the v0.2.4 list, ``zenodo_tr_2`` the v0.2.5 list.
+(``incremental.py``): ``zenodo_tr`` holds the v0.2.4 list, ``zenodo_tr_2`` the v0.2.5 list and
+``zenodo_tr_3`` the v0.2.6 list.
 """
 
 from __future__ import annotations
@@ -91,9 +92,10 @@ SOURCE_ID = "zenodo_tr"
 SOURCE_IDS: Mapping[str, str] = {
     "zenodo_tr": "the v0.2.4 list: the Zenodo publications of the ttc-1000 source list",
     "zenodo_tr_2": "the v0.2.5 list: the TTC-ready Zenodo publications of the ttc-policy list",
+    "zenodo_tr_3": "the v0.2.6 list: the TTC-ready Zenodo publications of the ttc-v026 list",
 }
 """The Zenodo sources, one per reviewed record list (``docs/zenodo.md``)."""
-STRICTER_SOURCES: frozenset[str] = frozenset({"zenodo_tr_2"})
+STRICTER_SOURCES: frozenset[str] = frozenset({"zenodo_tr_2", "zenodo_tr_3"})
 """Sources that apply the content policy's conflicting-signals rule to their documents: a CC BY
 4.0 record whose PDF states CC BY-SA 4.0 (and nothing else that TTC does not accept) is kept
 under CC BY-SA 4.0. The v0.2.4 source keeps the rule it was built with (such a PDF is rejected)."""
